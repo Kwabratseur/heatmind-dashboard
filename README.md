@@ -10,9 +10,16 @@ Lovelace cards for the **HeatMind (MoPreCont)** custom integration
 
 ## Install
 
-HACS → Custom repositories → `https://github.com/Kwabratseur/heatmind-dashboard` (this repo),
+[![Open your Home Assistant instance and add this repository inside HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Kwabratseur&repository=heatmind-dashboard&category=frontend)
+
+Or manually: HACS → Custom repositories → `https://github.com/Kwabratseur/heatmind-dashboard` (this repo),
 category **Frontend** → Install → restart Home Assistant. HACS registers the JS resource
 automatically.
+
+## ⚠️ Disclaimer — work in progress
+
+The cards are read-only views: the marker switch (`switch.mpc_heating_active`) determines
+who is in control — on: the HACS integration, off: AppDaemon.
 
 ## Use
 
@@ -52,5 +59,9 @@ Note: HACS only auto-installs the JS resource (`heatmind-dashboard.js`) with the
 cards above. The HTML pages are served from `/config/www/` as usual (copy them there,
 the `view_*.yaml` examples reference `/local/house/...`). The old static house image
 (`house_section.svg`) is intentionally left out — the generated page is the replacement.
+
+## AI disclosure
+
+Developed with AI assistance — see [AI_USAGE.md](AI_USAGE.md).
 
 MIT license.
