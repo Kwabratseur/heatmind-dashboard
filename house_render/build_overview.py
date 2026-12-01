@@ -75,7 +75,7 @@ nav .scheiding{width:1px;height:18px;background:var(--rand);margin:0 4px}
 </head>
 <body>
 <div id="ctl"></div>
-<script src="huis_bediening.js?v=5" data-page="huis" data-other="regeling" data-other-label="Regeling"></script>
+<script src="huis_bediening.js?v=6" data-page="huis" data-other="regeling" data-other-label="Regeling"></script>
 <div class="kop">
   <h1>House overview</h1>
   <span class="sub">auto-generated from house.yaml + installation.yaml &middot; snapshot %%TIJD%%</span>

@@ -101,37 +101,57 @@
       this._title = cfg.title || (this._page === "mpc" ? "Regeling (MPC)" : "Huisoverzicht");
     }
     getCardSize() { return 12; }
-    _candidates() {
+    _file(page) { return page === "mpc" ? "mpc.html" : "house_overview.html"; }
+    _marker(page) { return page === "mpc" ? "Regelstrategie" : 'id="section"'; }
+    _candidates(page) {
       if (this._url) return [this._url];
-      const file = this._page === "mpc" ? "mpc.html" : "house_overview.html";
       return [
-        `/hacsfiles/heatmind-dashboard/www/house/${file}`,
-        `/local/community/heatmind-dashboard/www/house/${file}`,
-        `/local/house/${file}`,
+        `/hacsfiles/heatmind-dashboard/www/house/${this._file(page)}`,
+        `/local/community/heatmind-dashboard/www/house/${this._file(page)}`,
+        `/local/house/${this._file(page)}`,
       ];
     }
-    _marker() { return this._page === "mpc" ? "Regelstrategie" : 'id="section"'; }
-    async _render() {
-      const marker = this._marker();
+    async _resolve(page) {
       const bust = s => s + (s.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
-      let src = null;
-      for (const c of this._candidates()) {
+      for (const c of this._candidates(page)) {
         try {
           const r = await fetch(bust(c), { cache: "no-store" });
           const txt = await r.text();
-          if (r.ok && txt.includes(marker)) { src = c; break; }
+          if (r.ok && txt.includes(this._marker(page))) return c;
         } catch (e) { /* probeer volgende candidate */ }
       }
+      return null;
+    }
+    async _show(page) {
+      this._page = page;
+      const frame = this.querySelector("iframe");
+      const src = await this._resolve(page);
       if (!src) {
-        this.innerHTML = `<ha-card><div style="padding:12px;color:#E2675A">` +
-          `<b>${this._title}</b> kon niet geladen worden (geprobeerd: <code>${this._candidates().join("</code>, <code>")}</code>).<br>` +
-          `Voer in HACS een <b>Update</b> uit voor <code>heatmind-dashboard</code> en ververs daarna het dashboard ` +
-          `(app-cache legen). Alternatief: kopieer <code>www/house/</code> naar <code>/config/www/house/</code> ` +
-          `en zet in de card <code>url: /local/house/${this._page === "mpc" ? "mpc.html" : "house_overview.html"}</code>.</div></ha-card>`;
+        this.querySelector(".hm-body").innerHTML =
+          `<div style="padding:12px;color:#E2675A"><b>${this._title}</b> kon niet geladen worden ` +
+          `(geprobeerd: <code>${this._candidates(page).join("</code>, <code>")}</code>).<br>` +
+          `HACS → <b>Update</b> op <code>heatmind-dashboard</code>, ververs daarna het dashboard (app-cache legen).</div>`;
         return;
       }
-      this.innerHTML = `<ha-card><div style="padding:10px;font-weight:600">${this._title}</div>` +
-        `<iframe src="${bust(src)}" style="width:100%;border:0;min-height:70vh" title="${this._title}"></iframe></ha-card>`;
+      this._base = src.slice(0, src.lastIndexOf("/") + 1);   // directory of the working URL
+      const label = this.querySelectorAll(".hm-toggle button");
+      label.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === page)));
+      if (frame) frame.src = src + (src.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
+    }
+    async _render() {
+      this.innerHTML = `<ha-card>
+        <div style="padding:10px;display:flex;align-items:center;gap:8px">
+          <span style="font-weight:600">${this._title}</span>
+          <span class="hm-toggle" style="margin-left:auto;display:flex;gap:4px">
+            <button data-page="house" aria-pressed="${this._page !== "mpc"}" style="font:inherit;font-size:12px;padding:3px 10px;border-radius:12px;border:1px solid #3B4955;background:#22303B;color:#9DB0BF;cursor:pointer">Huis</button>
+            <button data-page="mpc" aria-pressed="${this._page === "mpc"}" style="font:inherit;font-size:12px;padding:3px 10px;border-radius:12px;border:1px solid #3B4955;background:#22303B;color:#9DB0BF;cursor:pointer">MPC</button>
+          </span>
+        </div>
+        <div class="hm-body"><iframe style="width:100%;border:0;min-height:70vh" title="${this._title}"></iframe></div>
+      </ha-card>`;
+      this.querySelectorAll(".hm-toggle button").forEach(b =>
+        b.addEventListener("click", () => this._show(b.dataset.page)));
+      await this._show(this._page);
     }
     connectedCallback() { this._render(); }
   }

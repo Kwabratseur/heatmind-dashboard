@@ -97,8 +97,7 @@
     // In een iframe (bijv. de custom:heatmind-page card) togglet de knop binnen de pagina zelf
     // tussen huisoverzicht en MPC — geen navigatie van het parent-dashboard naar een andere view.
     if (window.top !== window.self) {
-      const cur = location.pathname.split("/").pop();
-      const otherFile = cur === "mpc.html" ? "house_overview.html" : "mpc.html";
+      const otherFile = other === "huis" ? "house_overview.html" : "mpc.html";
       location.href = new URL(otherFile, location.href).href;
       return;
     }
