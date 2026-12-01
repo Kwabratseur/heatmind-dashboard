@@ -81,12 +81,12 @@ the HTML pages are auto-served from `/hacsfiles/heatmind-dashboard/www/house/`. 
 static house image (`house_section.svg`) is intentionally left out — the generated page
 is the replacement.
 
-**Troubleshooting:** if a page card shows Home Assistant's first dashboard instead of the
-page, the `/hacsfiles/...` path was not served (HA's SPA fallback answers unknown paths with
-the dashboard). Fix: in HACS, run **Update** on `heatmind-dashboard` so the latest files are
-downloaded. The `custom:heatmind-page` card detects this and shows an error message; you can
-also set an explicit `url:` (e.g. `/local/house/house_overview.html` after copying the files
-to `/config/www/house/` manually).
+**Troubleshooting:** the `custom:heatmind-page` card tries several URLs in order —
+`/hacsfiles/heatmind-dashboard/www/house/...`, `/local/community/heatmind-dashboard/www/house/...`
+(HACS stores frontend repos under `www/community/`), and `/local/house/...` — and only embeds
+the iframe when the page is really served. If none work it shows an error: run **Update** on
+`heatmind-dashboard` in HACS, refresh the dashboard (clear app cache), or copy `www/house/`
+to `/config/www/house/` and set `url: /local/house/...` explicitly.
 
 ## AI disclosure
 
