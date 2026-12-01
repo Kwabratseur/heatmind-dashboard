@@ -1,5 +1,8 @@
 # HeatMind Dashboard (HACS frontend plugin)
 
+<img src="logo.svg" alt="HeatMind" width="120">
+
+
 Lovelace cards for the **HeatMind (MoPreCont)** custom integration
 ([Kwabratseur/HeatMind](https://github.com/Kwabratseur/HeatMind)):
 
@@ -91,5 +94,10 @@ to `/config/www/house/` and set `url: /local/house/...` explicitly.
 ## AI disclosure
 
 Developed with AI assistance — see [AI_USAGE.md](AI_USAGE.md).
+
+## Versioning
+
+Releases use plain semver tags like the HeatMind repo: `v1.0.0`, `v1.0.1`, … (HACS shows
+the tag as the version). Current: `v1.0.0`.
 
 MIT license.
