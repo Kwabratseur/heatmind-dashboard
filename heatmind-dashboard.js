@@ -109,19 +109,27 @@
     _marker() { return this._page === "mpc" ? "Regelstrategie" : 'id="section"'; }
     async _render() {
       const src = this._src();
+      const bust = src + (src.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
       this.innerHTML = `<ha-card><div style="padding:10px;font-weight:600">${this._title}</div>` +
-        `<iframe src="${src}" style="width:100%;border:0;min-height:70vh" title="${this._title}"></iframe></ha-card>`;
-      // guard: HA's SPA fallback serves the first dashboard for unknown paths — detect and report
-      // instead of silently showing the wrong page inside the iframe
+        `<iframe src="${bust}" style="width:100%;border:0;min-height:70vh" title="${this._title}"></iframe></ha-card>`;
+      // guard: HA's SPA fallback answers unknown/failed paths with the app itself (loading screen /
+      // first dashboard inside the iframe) — detect that and show a clear error instead
       try {
-        const r = await fetch(src, { cache: "no-store" });
+        const r = await fetch(bust, { cache: "no-store" });
         const txt = await r.text();
-        if (r.ok && !txt.includes(this._marker())) {
+        if (!r.ok || !txt.includes(this._marker())) {
           this.innerHTML = `<ha-card><div style="padding:12px;color:#E2675A">` +
-            `<b>${this._title}</b> kon niet geladen worden via <code>${src}</code>.<br>` +
-            `Voer in HACS een <b>Update</b> uit voor <code>heatmind-dashboard</code> (of gebruik <code>url: /local/house/${this._page === "mpc" ? "mpc.html" : "house_overview.html"}</code> als je de bestanden handmatig naar <code>/config/www/</code> hebt gekopieerd).</div></ha-card>`;
+            `<b>${this._title}</b> kon niet geladen worden via <code>${src}</code> ` +
+            `(HTTP ${r.status}).<br>Voer in HACS een <b>Update</b> uit voor <code>heatmind-dashboard</code> ` +
+            `en ververs daarna het dashboard in de app (cache legen).<br>` +
+            `Alternatief: kopieer <code>www/house/</code> naar <code>/config/www/house/</code> en zet in de card ` +
+            `<code>url: /local/house/${this._page === "mpc" ? "mpc.html" : "house_overview.html"}</code>.</div></ha-card>`;
         }
-      } catch (e) { /* offline or blocked: keep the iframe */ }
+      } catch (e) {
+        this.innerHTML = `<ha-card><div style="padding:12px;color:#E2675A">` +
+          `<b>${this._title}</b>: pagina kon niet opgevraagd worden (<code>${src}</code>). ` +
+          `Controleer of HACS <code>heatmind-dashboard</code> is geüpdatet.</div></ha-card>`;
+      }
     }
     connectedCallback() { this._render(); }
   }
