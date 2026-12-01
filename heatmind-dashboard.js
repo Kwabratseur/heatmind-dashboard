@@ -73,14 +73,19 @@
           const t = r.temp != null ? r.temp : 20;
           const hue = Math.max(0, Math.min(210, 210 - (t - 15) * 18)); // cold blue -> warm red-ish
           const fill = r.controlled ? `hsl(${hue} 60% 32%)` : `hsl(${hue} 25% 22%)`;
-          svg += `<rect x="${x}" y="${y}" width="${cellW - 4}" height="${rowH}" rx="4" fill="${fill}" stroke="#0008"/>` +
+          const ent = r.entity ? ` data-ent="${r.entity}" style="cursor:pointer"` : "";
+          svg += `<g${ent}><rect x="${x}" y="${y}" width="${cellW - 4}" height="${rowH}" rx="4" fill="${fill}" stroke="#0008"/>` +
                  `<text x="${x + 5}" y="${y + 12}" font-size="9" fill="#fff">${r.name}</text>` +
-                 `<text x="${x + 5}" y="${y + 22}" font-size="8" fill="#fffc">${r.temp != null ? r.temp + "°" : ""}</text>`;
+                 `<text x="${x + 5}" y="${y + 22}" font-size="8" fill="#fffc">${r.temp != null ? r.temp + "°" : ""}</text></g>`;
         });
         svg += `<text x="${width - 4}" y="${y + 12}" font-size="8" fill="#aaa" text-anchor="end">floor ${fl}</text>`;
       });
       svg += "</svg>";
       this.innerHTML = `<ha-card><div style="padding:10px"><div style="font-weight:600">${this._title}</div>${svg}</div></ha-card>`;
+      this.querySelectorAll("[data-ent]").forEach(el => {
+        el.addEventListener("click", () =>
+          this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: el.dataset.ent }, bubbles: true, composed: true })));
+      });
     }
   }
 

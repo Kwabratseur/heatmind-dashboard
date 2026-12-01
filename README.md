@@ -5,8 +5,10 @@ Lovelace cards for the **HeatMind (MoPreCont)** custom integration
 
 - `custom:heatmind-card` — MPC status, per-zone shadow plan (measured vs planned setpoint,
   kWh/cost/supply/heat-need), marker switch toggle, `fit_now` / `refresh` buttons.
-- `custom:heatmind-house-card` — generated house cross-section (floors → rooms, temperature-
-  colored, controlled vs uncontrolled) from the integration's `layout` attribute.
+- `custom:heatmind-house-card` — house cross-section generated from the integration's
+  `layout` attribute (floors → rooms, temperature-colored, controlled vs uncontrolled;
+  click a room for its native more-info popup). The layout comes straight from the
+  HeatMind config flow (rooms, floors, climate/sensor entities).
 
 ## Install
 
