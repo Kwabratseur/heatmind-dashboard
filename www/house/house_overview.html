@@ -470,21 +470,24 @@ function liveUpdate() {
 setInterval(liveUpdate, 2000);
 // clicking a pill (or room): inside HA the native more-info popup (as in house.html);
 // outside HA it opens the entity history in a new tab (ha_url from installation.yaml)
+function haRoot() {
+  try { return parent.document.querySelector('home-assistant'); } catch (e) { return null; }
+}
 function openMoreInfo(ent) {
-  try {
-    parent.document.querySelector('home-assistant')
-      .dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: ent },
-                                                        bubbles: true, composed: true }));
-    return true;
-  } catch (e) { return false; }
+  const root = haRoot();
+  if (!root) return false;                    // not embedded in HA: no native popup
+  root.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: ent },
+                                                         bubbles: true, composed: true }));
+  return true;
 }
 let sleepKlik = false;   // true als er net gesleept/ingezoomd is: klik dan niets open
 document.addEventListener('click', e => {
   if (sleepKlik) { sleepKlik = false; return; }   // na een sleep geen popup
   const p = e.target.closest ? e.target.closest('[data-entity]') : null;
   if (!p || !p.dataset.entity) return;
-  if (getHass() && openMoreInfo(p.dataset.entity)) return;      // in HA: native popup
-  if (HA_URL) window.open(HA_URL + '/history?entity_id=' + encodeURIComponent(p.dataset.entity), '_blank');
+  if (openMoreInfo(p.dataset.entity)) return;      // in HA: native popup, no external link
+  const base = HA_URL || (/^https?:$/.test(location.protocol) ? location.origin : '');
+  if (base) window.open(base + '/history?entity_id=' + encodeURIComponent(p.dataset.entity), '_blank');
 });
 document.querySelectorAll('.kamer').forEach(r => {
   r.addEventListener('mousemove', e => {
