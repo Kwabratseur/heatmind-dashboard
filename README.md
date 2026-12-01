@@ -40,6 +40,20 @@ Requires the HeatMind integration (domain `mpc_heating`) to be set up: it provid
 `sensor.mpc_heating_status` (incl. `layout`), `sensor.mpc_heating_plan` and
 `switch.mpc_heating_active`.
 
+## Full UI pages (served automatically via HACS)
+
+HACS serves **every file of this repo** at `/hacsfiles/heatmind-dashboard/`, so the rich
+dynamic pages need no manual copy to `/config/www/`:
+
+- `custom:heatmind-page` card with `page: house` or `page: mpc` embeds the full page in a
+  Lovelace card (see Use below), or use the iframe views in `view_*.yaml` which point at
+  `/hacsfiles/heatmind-dashboard/www/house/...`.
+- `www/house/house_overview.html` — the generated house picture. Inside HA it syncs its
+  rooms/entities live from `sensor.mpc_heating_status` `layout`, which the HeatMind
+  integration builds from its **config flow** (rooms, floors, climate/sensor entities) —
+  so the picture follows the config flow on every install/refresh.
+- `www/house/mpc.html` — the rich MPC control page ("Regeling").
+
 ## Full UI pages (reference copies)
 
 Next to the HACS cards, this repo also carries the complete UI elements from the
@@ -57,10 +71,15 @@ together with the dashboard:
 - `view_huisoverzicht.yaml`, `view_mpc.yaml`, `view_mpc_hacs.yaml` — ready-to-paste
   Lovelace view examples (raw configuration editor).
 
-Note: HACS only auto-installs the JS resource (`heatmind-dashboard.js`) with the two
-cards above. The HTML pages are served from `/config/www/` as usual (copy them there,
-the `view_*.yaml` examples reference `/local/house/...`). The old static house image
-(`house_section.svg`) is intentionally left out — the generated page is the replacement.
+```yaml
+type: custom:heatmind-page
+page: mpc      # or: house
+```
+
+Note: HACS auto-installs the JS resource (`heatmind-dashboard.js`) with the cards above;
+the HTML pages are auto-served from `/hacsfiles/heatmind-dashboard/www/house/`. The old
+static house image (`house_section.svg`) is intentionally left out — the generated page
+is the replacement.
 
 ## AI disclosure
 

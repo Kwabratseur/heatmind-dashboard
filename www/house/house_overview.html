@@ -468,6 +468,24 @@ function liveUpdate() {
   sankeyLive();
 }
 setInterval(liveUpdate, 2000);
+// config-flow sync: inside HA the rooms/floors/entities come from the HeatMind integration
+// (sensor.mpc_heating_status attr layout, fed by its config flow). Room rects are matched by
+// slug(name); their click target and temperature source are repointed to the configured entity.
+function slugNl(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'room'; }
+function syncLayout() {
+  const H = getHass(); if (!H) return;
+  const a = (H.states['sensor.mpc_heating_status'] || {}).attributes || {};
+  const layout = a.layout || []; if (!layout.length) return;
+  const bySlug = {}; for (const r of layout) bySlug[slugNl(r.name)] = r;
+  document.querySelectorAll('rect.kamer').forEach(r => {
+    const room = bySlug[slugNl(r.dataset.zone)] || bySlug[slugNl(r.dataset.naam)];
+    if (!room) return;
+    if (room.entity) r.dataset.entity = room.entity;
+    if (room.name) r.dataset.naam = room.name;
+    const z = ZONES[r.dataset.zone]; if (z && room.entity) z.t = room.entity;
+  });
+}
+syncLayout();
 // clicking a pill (or room): inside HA the native more-info popup (as in house.html);
 // outside HA it opens the entity history in a new tab (ha_url from installation.yaml)
 function haRoot() {
