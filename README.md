@@ -97,8 +97,9 @@ Developed with AI assistance — see [AI_USAGE.md](AI_USAGE.md).
 
 ## Versioning
 
-Releases are annotated semver tags like the HeatMind repo: `v1.0.0`, `v1.0.1`, … (an
-annotated tag shows up as a GitHub release, and HACS displays the latest release as the
+Releases are annotated semver tags like the HeatMind repo: `v1.0.0`, `v1.0.1`, … To publish:
+`bash tools/release.sh 1.0.2` — this pushes tag `v1.0.2`, and `.github/workflows/release.yml`
+turns it into the GitHub release automatically (HACS then shows `1.0.2` as the available
 version). Current: `v1.0.1`.
 
 MIT license.
