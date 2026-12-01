@@ -101,35 +101,37 @@
       this._title = cfg.title || (this._page === "mpc" ? "Regeling (MPC)" : "Huisoverzicht");
     }
     getCardSize() { return 12; }
-    _src() {
-      if (this._url) return this._url;
+    _candidates() {
+      if (this._url) return [this._url];
       const file = this._page === "mpc" ? "mpc.html" : "house_overview.html";
-      return `/hacsfiles/heatmind-dashboard/www/house/${file}`;
+      return [
+        `/hacsfiles/heatmind-dashboard/www/house/${file}`,
+        `/local/community/heatmind-dashboard/www/house/${file}`,
+        `/local/house/${file}`,
+      ];
     }
     _marker() { return this._page === "mpc" ? "Regelstrategie" : 'id="section"'; }
     async _render() {
-      const src = this._src();
-      const bust = src + (src.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
-      this.innerHTML = `<ha-card><div style="padding:10px;font-weight:600">${this._title}</div>` +
-        `<iframe src="${bust}" style="width:100%;border:0;min-height:70vh" title="${this._title}"></iframe></ha-card>`;
-      // guard: HA's SPA fallback answers unknown/failed paths with the app itself (loading screen /
-      // first dashboard inside the iframe) — detect that and show a clear error instead
-      try {
-        const r = await fetch(bust, { cache: "no-store" });
-        const txt = await r.text();
-        if (!r.ok || !txt.includes(this._marker())) {
-          this.innerHTML = `<ha-card><div style="padding:12px;color:#E2675A">` +
-            `<b>${this._title}</b> kon niet geladen worden via <code>${src}</code> ` +
-            `(HTTP ${r.status}).<br>Voer in HACS een <b>Update</b> uit voor <code>heatmind-dashboard</code> ` +
-            `en ververs daarna het dashboard in de app (cache legen).<br>` +
-            `Alternatief: kopieer <code>www/house/</code> naar <code>/config/www/house/</code> en zet in de card ` +
-            `<code>url: /local/house/${this._page === "mpc" ? "mpc.html" : "house_overview.html"}</code>.</div></ha-card>`;
-        }
-      } catch (e) {
-        this.innerHTML = `<ha-card><div style="padding:12px;color:#E2675A">` +
-          `<b>${this._title}</b>: pagina kon niet opgevraagd worden (<code>${src}</code>). ` +
-          `Controleer of HACS <code>heatmind-dashboard</code> is geüpdatet.</div></ha-card>`;
+      const marker = this._marker();
+      const bust = s => s + (s.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
+      let src = null;
+      for (const c of this._candidates()) {
+        try {
+          const r = await fetch(bust(c), { cache: "no-store" });
+          const txt = await r.text();
+          if (r.ok && txt.includes(marker)) { src = c; break; }
+        } catch (e) { /* probeer volgende candidate */ }
       }
+      if (!src) {
+        this.innerHTML = `<ha-card><div style="padding:12px;color:#E2675A">` +
+          `<b>${this._title}</b> kon niet geladen worden (geprobeerd: <code>${this._candidates().join("</code>, <code>")}</code>).<br>` +
+          `Voer in HACS een <b>Update</b> uit voor <code>heatmind-dashboard</code> en ververs daarna het dashboard ` +
+          `(app-cache legen). Alternatief: kopieer <code>www/house/</code> naar <code>/config/www/house/</code> ` +
+          `en zet in de card <code>url: /local/house/${this._page === "mpc" ? "mpc.html" : "house_overview.html"}</code>.</div></ha-card>`;
+        return;
+      }
+      this.innerHTML = `<ha-card><div style="padding:10px;font-weight:600">${this._title}</div>` +
+        `<iframe src="${bust(src)}" style="width:100%;border:0;min-height:70vh" title="${this._title}"></iframe></ha-card>`;
     }
     connectedCallback() { this._render(); }
   }
