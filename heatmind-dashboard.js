@@ -97,14 +97,31 @@
     set hass(h) { this._hass = h; }
     setConfig(cfg) {
       this._page = cfg.page === "mpc" ? "mpc" : "house";
+      this._url = cfg.url || null;
       this._title = cfg.title || (this._page === "mpc" ? "Regeling (MPC)" : "Huisoverzicht");
     }
     getCardSize() { return 12; }
-    _render() {
+    _src() {
+      if (this._url) return this._url;
       const file = this._page === "mpc" ? "mpc.html" : "house_overview.html";
+      return `/hacsfiles/heatmind-dashboard/www/house/${file}`;
+    }
+    _marker() { return this._page === "mpc" ? "Regelstrategie" : 'id="section"'; }
+    async _render() {
+      const src = this._src();
       this.innerHTML = `<ha-card><div style="padding:10px;font-weight:600">${this._title}</div>` +
-        `<iframe src="/hacsfiles/heatmind-dashboard/www/house/${file}" ` +
-        `style="width:100%;border:0;min-height:70vh" title="${this._title}"></iframe></ha-card>`;
+        `<iframe src="${src}" style="width:100%;border:0;min-height:70vh" title="${this._title}"></iframe></ha-card>`;
+      // guard: HA's SPA fallback serves the first dashboard for unknown paths — detect and report
+      // instead of silently showing the wrong page inside the iframe
+      try {
+        const r = await fetch(src, { cache: "no-store" });
+        const txt = await r.text();
+        if (r.ok && !txt.includes(this._marker())) {
+          this.innerHTML = `<ha-card><div style="padding:12px;color:#E2675A">` +
+            `<b>${this._title}</b> kon niet geladen worden via <code>${src}</code>.<br>` +
+            `Voer in HACS een <b>Update</b> uit voor <code>heatmind-dashboard</code> (of gebruik <code>url: /local/house/${this._page === "mpc" ? "mpc.html" : "house_overview.html"}</code> als je de bestanden handmatig naar <code>/config/www/</code> hebt gekopieerd).</div></ha-card>`;
+        }
+      } catch (e) { /* offline or blocked: keep the iframe */ }
     }
     connectedCallback() { this._render(); }
   }
