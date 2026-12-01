@@ -89,10 +89,32 @@
     }
   }
 
+  /* ---------------- full-page card: serves the rich HTML pages straight from HACS ----------------
+   * HACS serves every file of this repo at /hacsfiles/heatmind-dashboard/, so the dynamic
+   * pages need no manual copy to /config/www. The pages self-fit their iframe height
+   * (iframe_fit.js) and open native more-info popups for pills/rooms when embedded in HA. */
+  class HeatmindPageCard extends HTMLElement {
+    set hass(h) { this._hass = h; }
+    setConfig(cfg) {
+      this._page = cfg.page === "mpc" ? "mpc" : "house";
+      this._title = cfg.title || (this._page === "mpc" ? "Regeling (MPC)" : "Huisoverzicht");
+    }
+    getCardSize() { return 12; }
+    _render() {
+      const file = this._page === "mpc" ? "mpc.html" : "house_overview.html";
+      this.innerHTML = `<ha-card><div style="padding:10px;font-weight:600">${this._title}</div>` +
+        `<iframe src="/hacsfiles/heatmind-dashboard/www/house/${file}" ` +
+        `style="width:100%;border:0;min-height:70vh" title="${this._title}"></iframe></ha-card>`;
+    }
+    connectedCallback() { this._render(); }
+  }
+
   customElements.define("heatmind-card", HeatmindCard);
   customElements.define("heatmind-house-card", HeatmindHouseCard);
+  customElements.define("heatmind-page", HeatmindPageCard);
   window.customCards = window.customCards || [];
   window.customCards.push(
     { type: "heatmind-card", name: "HeatMind — MPC status/plan", description: "Shadow plan, marker switch, fit_now" },
-    { type: "heatmind-house-card", name: "HeatMind — house overview", description: "Generated cross-section from the integration layout" });
+    { type: "heatmind-house-card", name: "HeatMind — house overview", description: "Generated cross-section from the integration layout" },
+    { type: "heatmind-page", name: "HeatMind — full page (house / MPC)", description: "Serves house_overview.html or mpc.html automatically via /hacsfiles (page: house|mpc)" });
 })();

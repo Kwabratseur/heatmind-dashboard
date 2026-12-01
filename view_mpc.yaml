@@ -17,13 +17,13 @@ cards:
   - type: vertical-stack
     cards:
       - type: iframe
-        url: /local/house/mpc.html?v=41
+        url: /hacsfiles/heatmind-dashboard/www/house/mpc.html
         aspect_ratio: 130%
         visibility:
           - condition: screen
             media_query: "(min-width: 768px)"
       - type: iframe
-        url: /local/house/mpc.html?v=41
+        url: /hacsfiles/heatmind-dashboard/www/house/mpc.html
         aspect_ratio: 520%
         visibility:
           - condition: screen

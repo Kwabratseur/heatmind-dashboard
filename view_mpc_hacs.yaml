@@ -65,5 +65,5 @@ cards:
       url_path: /huis
   # Fallback tot de custom card er is: de volledige mpc.html (detail/netwerk/params/learn/health)
   - type: iframe
-    url: /local/house/mpc.html?v=41
+    url: /hacsfiles/heatmind-dashboard/www/house/mpc.html
     aspect_ratio: 130%
