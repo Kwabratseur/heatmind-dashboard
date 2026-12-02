@@ -84,6 +84,7 @@ nav .scheiding{width:1px;height:18px;background:var(--rand);margin:0 4px}
 <nav>
   <span class="scheiding"></span>
   <button id="knop-sankey" aria-pressed="false">Sankey</button>
+  <button id="knop-presence" aria-pressed="true" title="Aanwezig/afwezig — bij afwezigheid verlaagt MPC de setpoints">Aanwezig</button>
   <button class="zoom" data-vb="0 0 1600 1500" aria-pressed="true">Overview</button>
   <button class="zoom" data-vb="14 58 356 340" aria-pressed="false">Info</button>
   <button class="zoom" data-vb="300 340 1060 330" aria-pressed="false">Attic</button>
@@ -465,6 +466,29 @@ function liveUpdate() {
     c.style.display = (s && s.state === 'on') ? '' : 'none';
   });
   syncLayout();
+// presence-knop: schakelt input_boolean.mpc_presence (override) of de geconfigureerde presence-entiteit
+function presenceTarget() {
+  const H = getHass(); if (!H) return null;
+  const p = (H.states['sensor.mpc_heating_status'] || {}).attributes?.presence || {};
+  if (p.override_entity) return p.override_entity;
+  if ((p.entity || '').startsWith('input_boolean.') || (p.entity || '').startsWith('switch.')) return p.entity;
+  if (H.states['input_boolean.mpc_presence']) return 'input_boolean.mpc_presence';
+  return null;
+}
+function presenceLabel() {
+  const H = getHass(), b = document.getElementById('knop-presence'); if (!H || !b) return;
+  const t = presenceTarget(); if (!t) { b.style.display = 'none'; return; }
+  const st = H.states[t] && H.states[t].state;
+  const on = st === 'on' || st === 'home';
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.textContent = on ? 'Aanwezig' : 'Afwezig';
+}
+const pk = document.getElementById('knop-presence');
+if (pk) pk.addEventListener('click', () => {
+  const H = getHass(), t = presenceTarget();
+  if (H && t) H.callService(t.split('.')[0], 'toggle', { entity_id: t });
+});
+setInterval(presenceLabel, 5000); presenceLabel();
   coolStrip();
   sankeyLive();
 }

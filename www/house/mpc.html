@@ -1248,10 +1248,22 @@ function helperControl(target, e, label, note, fmt) {
 function renderGoals() {
   const G = D.goals;
   const gs = $("#goalset"); gs.innerHTML = "";
-  if (D.presence && D.presence.entity) {
-    const p = document.createElement("p"); p.className = "note";
-    p.textContent = `Presence (${D.presence.entity}): ${D.presence.present ? "aanwezig" : "niemand thuis"} — bij afwezigheid worden de setpoints verlaagd (presence_away_k).`;
-    gs.append(p);
+  const PR = D.presence;
+  if (PR && (PR.entity || PR.override_entity)) {
+    const card = document.createElement("div"); card.className = "goalrow"; card.id = "presenceCard";
+    const away = PR.away_k != null ? PR.away_k : 2;
+    const drop = PR.drop_applied_k || 0;
+    const h = hass();
+    const persons = h ? Object.keys(h.states).filter(e => e.startsWith("person.")) : [];
+    const cur = (D.zones || []).map(z => `${z.name} ${z.sp != null && z.sp.length ? num(z.sp[0], 1) : "?"}°C`).join(", ");
+    const awayTxt = (D.zones || []).map(z => `${z.name} ${z.sp != null && z.sp.length ? num(z.sp[0] - drop, 1) : "?"}°C`).join(", ");
+    card.innerHTML = `<span><b>Presence</b><br>
+      <small>entiteit: ${PR.entity || "–"}${PR.override_entity ? ` · override: ${PR.override_entity} (${PR.override_state || "?"})` : ""}<br>
+      status: <b>${PR.present === null || PR.present === undefined ? "onbekend (niets geconfigureerd)" : (PR.present ? "aanwezig" : "afwezig")}</b><br>
+      bij afwezigheid: setpoints −${away} K × massafactor ${PR.mass_factor != null ? PR.mass_factor : 1} → nu −${drop} K<br>
+      huidig: ${cur}<br>bij afwezig: ${awayTxt}<br>
+      personen in HA: ${persons.join(", ") || "geen person.* entiteiten"}</small></span>`;
+    gs.append(card);
   }
   if (!G || !G.terms) { if (!gs.innerHTML) gs.innerHTML = `<p class="note">Nog geen doelen-data (HACS publiceert plan/health, geen goals-profiel).</p>`; return; }
   const E = G.entities || {};
@@ -1900,6 +1912,20 @@ function header() {
     b.onclick = () => { ui.view = v; header(); render(); };
     vb.append(b);
   });
+  // presence-chip: schakelt de override (input_boolean/switch) of de presence-entiteit zelf
+  const PR = D.presence || {};
+  const pTarget = PR.override_entity || ((PR.entity || '').startsWith('input_boolean.') || (PR.entity || '').startsWith('switch.') ? PR.entity : null)
+                  || (h && h.states['input_boolean.mpc_presence'] ? 'input_boolean.mpc_presence' : null);
+  if (pTarget) {
+    const on = PR.present === true || (PR.override_state === 'on') || (h && h.states[pTarget] && h.states[pTarget].state === 'on');
+    const pb = document.createElement("button");
+    pb.className = "chip"; pb.id = "presenceChip";
+    pb.setAttribute("aria-pressed", on ? "true" : "false");
+    pb.textContent = on ? "Aanwezig" : "Afwezig";
+    pb.title = `presence: ${pTarget} — bij afwezigheid worden alle setpoints ${PR.away_k != null ? PR.away_k : 2} K verlaagd (massafactor ${PR.mass_factor != null ? PR.mass_factor : 1})`;
+    pb.onclick = () => { const hh = hass(); if (hh) hh.callService(pTarget.split('.')[0], 'toggle', { entity_id: pTarget }); };
+    vb.append(pb);
+  }
   // zone + range chips
   const zb = $("#zones"); zb.innerHTML = "";
   [...(D.zones || []), ...(D.uncontrolled || [])].forEach((z, i) => {
