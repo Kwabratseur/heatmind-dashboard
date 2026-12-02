@@ -464,26 +464,70 @@ function liveUpdate() {
     const s = st(c.dataset.rad);
     c.style.display = (s && s.state === 'on') ? '' : 'none';
   });
+  syncLayout();
   coolStrip();
   sankeyLive();
 }
 setInterval(liveUpdate, 2000);
 // config-flow sync: inside HA the rooms/floors/entities come from the HeatMind integration
-// (sensor.mpc_heating_status attr layout, fed by its config flow). Room rects are matched by
-// slug(name); their click target and temperature source are repointed to the configured entity.
+// (sensor.mpc_heating_status attr layout, fed by its config flow). The room layer of the section
+// is re-rendered from that layout (added/removed/renamed rooms included) whenever it changes —
+// syncLayout() runs on load and on every live tick, so a config-flow change shows up automatically.
 function slugNl(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'room'; }
+function wkColor(t) { const f = Math.max(0, Math.min(1, (t - 18) / 7));
+  return 'rgb(' + Math.round(43 + f * 52) + ',' + Math.round(58 + f * 12) + ',' + Math.round(74 - f * 26) + ')'; }
+function bindKamerHover(r) {
+  r.addEventListener('mousemove', e => {
+    const naam = r.dataset.naam, zz = ZONES[r.dataset.zone] || {}, H = getHass();
+    const s = zz.t && H && H.states[zz.t], T = s && parseFloat(s.state);
+    tip.innerHTML = `<b>${naam}</b><div class="r"><span>temperature</span><span>${isNaN(T) ? '–' : T.toFixed(1)} °C</span></div>`;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 16, innerWidth - 270) + 'px';
+    tip.style.top = (e.clientY + 14) + 'px';
+  });
+  r.addEventListener('mouseleave', () => tip.style.display = 'none');
+}
+function renderLayoutRooms(layout) {
+  const svg = document.getElementById('section'); if (!svg) return;
+  let g = document.getElementById('roomlayer');
+  if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('id', 'roomlayer'); svg.appendChild(g); }
+  g.innerHTML = '';
+  document.querySelectorAll('rect.kamer').forEach(r => r.remove());   // baked rects replaced by the config-flow layout
+  const floors = {};
+  for (const r of layout) (floors[r.floor] = floors[r.floor] || []).push(r);
+  const keys = Object.keys(floors).map(Number).sort((a, b) => b - a);   // top floor first
+  const NS = 'http://www.w3.org/2000/svg', cellW = 500, cellH = 250, x0 = 60, y0 = 330;
+  keys.forEach((fl, fi) => floors[fl].forEach((r, ci) => {
+    const x = x0 + ci * (cellW + 20), y = y0 + fi * (cellH + 20);
+    const id = slugNl(r.name), t = parseFloat(r.temp);
+    const rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('class', 'kamer'); rect.setAttribute('data-zone', id); rect.setAttribute('data-naam', r.name);
+    if (r.entity) rect.setAttribute('data-entity', r.entity);
+    rect.setAttribute('x', x); rect.setAttribute('y', y); rect.setAttribute('width', cellW - 20);
+    rect.setAttribute('height', cellH - 20); rect.setAttribute('rx', 4);
+    rect.setAttribute('fill', isNaN(t) ? '#232B33' : wkColor(t)); rect.setAttribute('fill-opacity', '.9');
+    rect.setAttribute('stroke', r.controlled ? '#EAF0F4' : '#9DB0BF'); rect.setAttribute('stroke-width', '2');
+    if (!r.controlled) rect.setAttribute('stroke-dasharray', '8 6');
+    const t1 = document.createElementNS(NS, 'text');
+    t1.setAttribute('x', x + 10); t1.setAttribute('y', y + 28); t1.setAttribute('font-size', '15'); t1.setAttribute('fill', '#fff');
+    t1.textContent = r.name;
+    const t2 = document.createElementNS(NS, 'text');
+    t2.setAttribute('x', x + 10); t2.setAttribute('y', y + 52); t2.setAttribute('font-size', '13'); t2.setAttribute('fill', '#fffc');
+    t2.textContent = isNaN(t) ? '' : t.toFixed(1) + ' °C';
+    g.appendChild(rect); g.appendChild(t1); g.appendChild(t2);
+    if (!ZONES[id]) ZONES[id] = { t: r.entity || null, rad: null }; else if (r.entity) ZONES[id].t = r.entity;
+    bindKamerHover(rect);
+  }));
+}
+let lastLayoutJson = '';
 function syncLayout() {
   const H = getHass(); if (!H) return;
   const a = (H.states['sensor.mpc_heating_status'] || {}).attributes || {};
-  const layout = a.layout || []; if (!layout.length) return;
-  const bySlug = {}; for (const r of layout) bySlug[slugNl(r.name)] = r;
-  document.querySelectorAll('rect.kamer').forEach(r => {
-    const room = bySlug[slugNl(r.dataset.zone)] || bySlug[slugNl(r.dataset.naam)];
-    if (!room) return;
-    if (room.entity) r.dataset.entity = room.entity;
-    if (room.name) r.dataset.naam = room.name;
-    const z = ZONES[r.dataset.zone]; if (z && room.entity) z.t = room.entity;
-  });
+  const layout = a.layout || []; if (!layout.length) return;   // outside HA: keep the baked static rooms
+  const js = JSON.stringify(layout);
+  if (js === lastLayoutJson) return;                           // unchanged: no re-render
+  lastLayoutJson = js;
+  renderLayoutRooms(layout);
 }
 syncLayout();
 // clicking a pill (or room): inside HA the native more-info popup (as in house.html);

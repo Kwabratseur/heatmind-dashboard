@@ -266,7 +266,8 @@
         `<td style="font-size:11px">${e.status}</td></tr>`).join("");
       this.innerHTML = `<ha-card><div style="padding:12px">
         <div style="font-weight:600">${this._title} — niveau ${hl.level != null ? hl.level : "?"}` +
-          (hl.level_text ? ` <span style="font-weight:400;opacity:.8">(${hl.level_text})</span>` : "") + `</div>
+          (hl.level_text ? ` <span style="font-weight:400;opacity:.8">(${hl.level_text})</span>` : "") + ` <span style="font-size:10px;padding:1px 6px;border-radius:8px;background:#2E7D32;color:#fff">HACS</span></div>
+        <div style="font-size:10px;opacity:.6;margin-top:2px">bron: sensor.mpc_heating_status${a.source ? " · " + a.source : ""}</div>
         ${checks || '<div style="font-size:12px;opacity:.7;margin-top:4px">nog geen health-rapport (integratie < v1.1?)</div>'}
         ${ents ? `<details style="margin-top:6px"><summary style="font-size:12px;cursor:pointer">entiteiten (${(hl.entities || []).filter(e => e.entity).length})</summary>
           <table style="border-collapse:collapse;margin-top:4px"><tr><th align="left">rol</th><th align="left">entiteit</th><th align="left">status</th></tr>${ents}</table></details>` : ""}
