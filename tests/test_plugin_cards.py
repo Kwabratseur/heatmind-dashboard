@@ -58,6 +58,12 @@ def test_card_editor_presets():
     assert "config-changed" in s, "editor vuurt geen config-changed event"
 
 
+def test_pages_bundle_ingebouwd():
+    s = _js()
+    assert "window.__HEATMAMD_PAGES" in s, "pages-bundle ontbreekt: run python3 tools/embed_pages.py"
+    assert "Regelstrategie" in s and 'id=\"section\"' in s, "bundle bevat niet beide pagina's"
+
+
 def test_balanced_braces_and_backticks():
     s = _js()
     assert s.count("`") % 2 == 0, "oneven aantal backticks"
