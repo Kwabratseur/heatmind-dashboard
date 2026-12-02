@@ -226,7 +226,8 @@
         this.querySelector(".hm-body").innerHTML =
           `<div style="padding:12px;color:#E2675A"><b>${this._title}</b> kon niet geladen worden ` +
           `(geprobeerd: <code>${this._candidates(page).join("</code>, <code>")}</code>).<br>` +
-          `HACS → <b>Update</b> op <code>heatmind-dashboard</code>, ververs daarna het dashboard (app-cache legen).</div>` + (this._probe && this._probe.length ? `<div style="font-size:10px;opacity:.7;margin-top:6px">${this._probe.join("<br>")}</div>` : "");
+          `HACS → <b>Update</b> op <code>heatmind-dashboard</code>, ververs daarna het dashboard (app-cache legen).</div>` +
+          `<div style="font-size:11px;margin-top:4px">De pagina&#39;s staan in de repo onder <code>www/house/</code>. Staat alleen de JS in <code>/config/www/community/heatmind-dashboard/</code>? Kopieer dan www/house daarheen (SSH/File editor, vanuit de repo-clone).</div>` + (this._probe && this._probe.length ? `<div style="font-size:10px;opacity:.7;margin-top:6px">${this._probe.join("<br>")}</div>` : "");
         return;
       }
       this._base = src.slice(0, src.lastIndexOf("/") + 1);   // directory of the working URL
