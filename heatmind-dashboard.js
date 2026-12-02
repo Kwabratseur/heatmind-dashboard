@@ -13,7 +13,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.3.4";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
+  window.__heatmindDashV = "1.3.5";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
 
   function st(hass, eid) { return (hass && hass.states[eid]) || {}; }
 
