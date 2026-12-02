@@ -1,9 +1,12 @@
 /* HeatMind Dashboard — HACS frontend plugin (cards for the mpc_heating integration).
  *
- * Cards (both registered by this one file):
- *   - custom:heatmind-card        status + shadow plan + marker/fit/refresh buttons
- *   - custom:heatmind-house-card  generated house cross-section from the integration's
- *                                 layout attribute (floors, rooms, temps, controlled)
+ * Cards (all registered by this one file):
+ *   - custom:heatmind-card         status + live strip + shadow plan + marker/fit/refresh buttons
+ *   - custom:heatmind-house-card   generated house cross-section from the integration's
+ *                                  layout attribute (floors, rooms, temps, controlled)
+ *   - custom:heatmind-health-card  health/level report (health attribute) + house scan button
+ *   - custom:heatmind-outlook-card 7-day outlook (cold snap, EV windows, battery, island,
+ *                                  comfort alerts) + outlook_now button
  *
  * Data source: sensor.mpc_heating_status / sensor.mpc_heating_plan / switch.mpc_heating_active
  * (provided by the HeatMind custom integration, repo Kwabratseur/HeatMind).
@@ -26,11 +29,20 @@
       const marker = st(h, "switch.mpc_heating_active");
       const markerOn = marker.state === "on";
       const p = plan.attributes || {};
+      const live = (status.attributes || {}).live || {};
       const zones = Object.entries(p.zones || {}).map(([n, z]) =>
         `<tr><td>${n}</td><td>${(p.measured && p.measured[n] != null) ? p.measured[n] + " °C" : "—"}</td>` +
         `<td>${z.sp_now != null ? z.sp_now + " °C" : "—"}</td></tr>`).join("");
+      const liveBits = [
+        live.t_out != null ? `buiten ${live.t_out} °C` : null,
+        live.price != null ? `prijs €${Number(live.price).toFixed(3)}` : null,
+        live.hp_power_w != null ? `WP ${Math.round(live.hp_power_w)} W` : null,
+        live.battery_soc != null ? `accu ${live.battery_soc}%` : null,
+        live.next_cycle_in_s != null ? `volgende cyclus over ${Math.round(live.next_cycle_in_s / 60)} min` : null,
+      ].filter(Boolean).join(" · ");
       this.innerHTML = `<ha-card><div style="padding:12px">
         <div style="font-weight:600">${this._title || "HeatMind"} — ${markerOn ? "active (HACS)" : "shadow (AppDaemon in control)"}</div>
+        ${liveBits ? `<div style="font-size:11px;opacity:.75;margin-top:2px">live: ${liveBits}</div>` : ""}
         <table style="border-collapse:collapse;font-size:13px;margin-top:6px">
           <tr><th align="left">zone</th><th align="left">measured</th><th align="left">plan sp</th></tr>${zones}
         </table>
@@ -157,12 +169,99 @@
     connectedCallback() { this._render(); }
   }
 
+  /* ---------------- health card: level + checks + entities + house scan ----------------
+   * Reads the `health` attribute of sensor.mpc_heating_status (integration v1.1+):
+   * level 0-4 with level_text, the checks (ok/info/warn/fail) and the entity list. */
+  class HeatmindHealthCard extends HTMLElement {
+    set hass(h) { this._hass = h; this._render(); }
+    setConfig(cfg) { this._title = cfg.title || "Gezondheid"; }
+    getCardSize() { return 4; }
+    _render() {
+      const h = this._hass; if (!h) return;
+      const a = st(h, "sensor.mpc_heating_status").attributes || {};
+      const hl = a.health || {};
+      const scan = a.house_scan || null;
+      const badge = { ok: "#4CAF50", info: "#5B9BD5", warn: "#E2A93B", fail: "#E2675A" };
+      const checks = (hl.checks || []).map(c =>
+        `<div style="margin-top:4px"><span style="display:inline-block;min-width:44px;padding:1px 6px;border-radius:8px;` +
+        `background:${badge[c.status] || "#888"};color:#fff;font-size:11px;text-align:center">${c.status}</span> ` +
+        `<b style="font-size:12px">${c.title || c.id}</b>` +
+        (c.detail ? `<div style="font-size:11px;opacity:.8">${c.detail}</div>` : "") +
+        (c.advice ? `<div style="font-size:11px;opacity:.65;font-style:italic">${c.advice}</div>` : "") + `</div>`).join("");
+      const ents = (hl.entities || []).filter(e => e.entity).map(e =>
+        `<tr style="${e.critical && e.status !== "ok" ? "color:#E2675A" : ""}">` +
+        `<td style="font-size:11px">${e.role}</td><td style="font-size:11px;opacity:.7">${e.entity}</td>` +
+        `<td style="font-size:11px">${e.status}</td></tr>`).join("");
+      this.innerHTML = `<ha-card><div style="padding:12px">
+        <div style="font-weight:600">${this._title} — niveau ${hl.level != null ? hl.level : "?"}` +
+          (hl.level_text ? ` <span style="font-weight:400;opacity:.8">(${hl.level_text})</span>` : "") + `</div>
+        ${checks || '<div style="font-size:12px;opacity:.7;margin-top:4px">nog geen health-rapport (integratie < v1.1?)</div>'}
+        ${ents ? `<details style="margin-top:6px"><summary style="font-size:12px;cursor:pointer">entiteiten (${(hl.entities || []).filter(e => e.entity).length})</summary>
+          <table style="border-collapse:collapse;margin-top:4px"><tr><th align="left">rol</th><th align="left">entiteit</th><th align="left">status</th></tr>${ents}</table></details>` : ""}
+        <div style="margin-top:8px;display:flex;gap:6px;align-items:center">
+          <mwc-button id="scan">Huis scannen</mwc-button>
+          ${scan ? `<span style="font-size:11px;opacity:.8">scan: ${scan.kamers} kamers${scan.nieuw && scan.nieuw.length ? ", nieuw: " + scan.nieuw.join(", ") : ""}</span>` : ""}
+        </div></div></ha-card>`;
+      this.querySelector("#scan").onclick = () => this._hass.callService("mpc_heating", "discover_house", {});
+    }
+  }
+
+  /* ---------------- outlook card: 7-day outlook (cold snap, EV, battery, island, alerts) ----
+   * Reads the `outlook` attribute of sensor.mpc_heating_status (integration v1.1+, hourly). */
+  class HeatmindOutlookCard extends HTMLElement {
+    set hass(h) { this._hass = h; this._render(); }
+    setConfig(cfg) { this._title = cfg.title || "Vooruitblik 7 dagen"; }
+    getCardSize() { return 4; }
+    _render() {
+      const h = this._hass; if (!h) return;
+      const a = st(h, "sensor.mpc_heating_status").attributes || {};
+      const o = a.outlook || null;
+      if (!o) {
+        this.innerHTML = `<ha-card><div style="padding:12px"><div style="font-weight:600">${this._title}</div>
+          <div style="font-size:12px;opacity:.7;margin-top:4px">nog geen vooruitblik berechnet</div>
+          <div style="margin-top:8px"><mwc-button id="now">outlook_now</mwc-button></div></div></ha-card>`;
+        this.querySelector("#now").onclick = () => this._hass.callService("mpc_heating", "outlook_now", {});
+        return;
+      }
+      const cs = o.cold_snap || {};
+      const csTxt = cs.strength > 0
+        ? `koufront: p10 zakt naar ${cs.min_p10} °C over ${cs.at_h} u (sterkte ${cs.strength})`
+        : "geen koufront binnen 5 dagen (p10)";
+      const ev = (o.ev_windows || []).slice(0, 3).map(d =>
+        `<div style="font-size:11px"><b>${d.date}</b> ${d.kwh} kWh: ` +
+        (d.windows || []).map(w => `${w.start.slice(11, 16)} (+${w.hours} u, ${w.kwh} kWh)`).join(", ") + `</div>`).join("");
+      const bat = o.battery || null;
+      const batTxt = bat ? `accu ${bat.cap_kwh} kWh: besparing €${bat.week_saving_eur}/week, eind-SoC ${bat.end_soc_kwh} kWh`
+        : "geen thuisbatterij geconfigureerd";
+      const isl = (o.island || []).slice(0, 3).map(r =>
+        `<tr><td style="font-size:11px">${r.date}</td><td style="font-size:11px">${r.hours_p50 != null ? r.hours_p50 + " u" : "—"}</td>` +
+        `<td style="font-size:11px">${r.hours_p10 != null ? r.hours_p10 + " u" : "—"}</td>` +
+        `<td style="font-size:11px">${r.coast_h_p50 != null ? r.coast_h_p50 + " u" : "—"}</td></tr>`).join("");
+      const alerts = (o.comfort_alerts || []).map(al =>
+        `<div style="font-size:11px;color:#E2A93B">${al.zone}: p10 zakt naar ${al.min_p10} °C (setpoint ${al.sp} °C) over ${al.at_h} u</div>`).join("");
+      this.innerHTML = `<ha-card><div style="padding:12px">
+        <div style="font-weight:600">${this._title}</div>
+        <div style="font-size:12px;margin-top:4px">${csTxt}</div>
+        ${ev ? `<div style="margin-top:6px"><b style="font-size:12px">EV-laadvensters</b>${ev}</div>` : ""}
+        <div style="font-size:12px;margin-top:6px;opacity:.85">${batTxt}</div>
+        ${isl ? `<table style="border-collapse:collapse;margin-top:6px"><tr><th align="left">dag</th><th align="left">uren p50</th><th align="left">uren p10</th><th align="left">zonder verwarming</th></tr>${isl}</table>
+          <div style="font-size:10px;opacity:.6">eilandbedrijf bij stroomuitval aan begin van de dag</div>` : ""}
+        ${alerts ? `<div style="margin-top:6px"><b style="font-size:12px">comfortrisico's</b>${alerts}</div>` : ""}
+        <div style="margin-top:8px"><mwc-button id="now">outlook_now</mwc-button></div></div></ha-card>`;
+      this.querySelector("#now").onclick = () => this._hass.callService("mpc_heating", "outlook_now", {});
+    }
+  }
+
   customElements.define("heatmind-card", HeatmindCard);
   customElements.define("heatmind-house-card", HeatmindHouseCard);
+  customElements.define("heatmind-health-card", HeatmindHealthCard);
+  customElements.define("heatmind-outlook-card", HeatmindOutlookCard);
   customElements.define("heatmind-page", HeatmindPageCard);
   window.customCards = window.customCards || [];
   window.customCards.push(
-    { type: "heatmind-card", name: "HeatMind — MPC status/plan", description: "Shadow plan, marker switch, fit_now" },
+    { type: "heatmind-card", name: "HeatMind — MPC status/plan", description: "Live strip, shadow plan, marker switch, fit_now" },
     { type: "heatmind-house-card", name: "HeatMind — house overview", description: "Generated cross-section from the integration layout" },
+    { type: "heatmind-health-card", name: "HeatMind — gezondheid", description: "Niveau 0-4, health-checks, entiteiten, huis scannen" },
+    { type: "heatmind-outlook-card", name: "HeatMind — vooruitblik 7 dagen", description: "Koufront, EV-vensters, accuplan, eilandbedrijf, comfortrisico's" },
     { type: "heatmind-page", name: "HeatMind — full page (house / MPC)", description: "Serves house_overview.html or mpc.html automatically via /hacsfiles (page: house|mpc)" });
 })();

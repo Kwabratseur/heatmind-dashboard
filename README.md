@@ -6,12 +6,18 @@
 Lovelace cards for the **HeatMind (MoPreCont)** custom integration
 ([Kwabratseur/HeatMind](https://github.com/Kwabratseur/HeatMind)):
 
-- `custom:heatmind-card` — MPC status, per-zone shadow plan (measured vs planned setpoint,
+- `custom:heatmind-card` — MPC status, live strip (buitistemperatuur, prijs, WP-vermogen, accu,
+  countdown naar de volgende cyclus), per-zone shadow plan (measured vs planned setpoint,
   kWh/cost/supply/heat-need), marker switch toggle, `fit_now` / `refresh` buttons.
 - `custom:heatmind-house-card` — house cross-section generated from the integration's
   `layout` attribute (floors → rooms, temperature-colored, controlled vs uncontrolled;
   click a room for its native more-info popup). The layout comes straight from the
   HeatMind config flow (rooms, floors, climate/sensor entities).
+- `custom:heatmind-health-card` — health-rapport uit het `health`-attribuut (niveau 0–4,
+  checks met status, entiteitenlijst) + knop **Huis scannen** (`mpc_heating.discover_house`).
+- `custom:heatmind-outlook-card` — 7-daagse vooruitblik uit het `outlook`-attribuut:
+  koufront (p10), EV-laadvensters, accuplan met weekbesparing, eilandbedrijf per dag
+  (p50/p10) en comfortrisico's + knop `mpc_heating.outlook_now`.
 
 ## Install
 

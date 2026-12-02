@@ -1,0 +1,60 @@
+"""Static checks for the HACS frontend plugin (heatmind-dashboard.js): every card must be
+registered with customElements.define, listed in window.customCards, and read the sensor
+attributes the HeatMind integration provides (live / health / outlook / layout). No browser
+or node needed; run: python3 tests/test_plugin_cards.py
+"""
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+JS = os.path.join(ROOT, "heatmind-dashboard.js")
+
+
+def _js():
+    with open(JS, encoding="utf-8") as f:
+        return f.read()
+
+
+CARDS = ["heatmind-card", "heatmind-house-card", "heatmind-health-card",
+         "heatmind-outlook-card", "heatmind-page"]
+
+
+def test_all_cards_registered():
+    s = _js()
+    for c in CARDS:
+        assert f'customElements.define("{c}"' in s, f"{c} niet geregistreerd"
+
+
+def test_all_cards_in_custom_cards():
+    s = _js()
+    for c in CARDS:
+        assert re.search(rf'type:\s*"{c}"', s), f"{c} niet in window.customCards"
+
+
+def test_cards_read_integration_attributes():
+    s = _js()
+    assert "sensor.mpc_heating_status" in s
+    assert "sensor.mpc_heating_plan" in s
+    assert "switch.mpc_heating_active" in s
+    for attr in ("live", "health", "outlook", "layout", "house_scan"):
+        assert attr in s, f"attribuut {attr} wordt niet uitgelezen"
+
+
+def test_new_services_exposed():
+    s = _js()
+    for svc in ("fit_now", "refresh", "discover_house", "outlook_now"):
+        assert f'"mpc_heating", "{svc}"' in s, f"service mpc_heating.{svc} niet aangeroepen"
+
+
+def test_balanced_braces_and_backticks():
+    s = _js()
+    assert s.count("`") % 2 == 0, "oneven aantal backticks"
+    assert s.count("{") == s.count("}"), "accolades niet in balans"
+    assert s.count("(") == s.count(")"), "haakjes niet in balans"
+
+
+if __name__ == "__main__":
+    for name, fn in sorted({k: v for k, v in globals().items() if k.startswith("test_")}.items()):
+        fn()
+        print(f"  ok {name}")
