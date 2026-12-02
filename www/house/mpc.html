@@ -1954,17 +1954,28 @@ function header() {
   if (mlis[8] && z.d_hist) liSpark(mlis[8], z.d_hist, C("plan"));
 }
 
+// databronnen: de HACS-integratie (mpc_heating) schrijft www/house/mpc.json; de AppDaemon-app deed dat eerst.
+// Kandidaten op volgorde: /local/house (gedeelde www), relatief (als de pagina zelf uit /local/house/ komt), hacsfiles.
+async function fetchFirstJson(rel) {
+  const cands = ["/local/house/" + rel, rel, "/hacsfiles/heatmind-dashboard/www/house/" + rel];
+  for (const c of cands) {
+    try {
+      const r = await fetch(c + "?t=" + Date.now(), { cache: "no-store" });
+      if (r.ok) return await r.json();
+    } catch (e) { /* volgende kandidaat */ }
+  }
+  throw new Error("geen " + rel + " gevonden");
+}
+
 async function load() {
   try {
-    const r = await fetch("mpc.json?t=" + Date.now(), { cache: "no-store" });
-    if (!r.ok) throw new Error(r.status);
-    D = await r.json();
+    D = await fetchFirstJson("mpc.json");
     header();
     render();
     watchLive();
     document.querySelectorAll("[data-busy]").forEach(b => { delete b.dataset.busy; b.removeAttribute("aria-disabled"); });
   } catch (e) {
-    $("#charts").innerHTML = `<p class="err">Geen MPC-data gevonden. Controleer of de AppDaemon-app mpc_engine draait (${e.message}).</p>`;
+    $("#charts").innerHTML = `<p class="err">Geen MPC-data gevonden. Draait de mpc_heating-integratie (HACS) of de AppDaemon-app mpc_engine? (${e.message})</p>`;
   }
 }
 
@@ -1981,9 +1992,8 @@ setInterval(load, 30000);
 // 15-min cyclus. Poll elke 5 s, maar herteken alleen als de waarden echt anders zijn (~1x per minuut).
 async function loadLive() {
   try {
-    const r = await fetch("live.json?t=" + Date.now(), { cache: "no-store" });
-    if (!r.ok || !D) return;
-    const j = await r.json();
+    const j = await fetchFirstJson("live.json");
+    if (!D) return;
     L = j;
     const ls = $("liveStatus");
     if (ls && j.t) ls.textContent = "live " + Math.max(0, Math.round((Date.now() - j.t * 1000) / 1000)) + " s geleden" +
