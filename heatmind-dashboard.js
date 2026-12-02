@@ -13,7 +13,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.3.5";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
+  window.__heatmindDashV = "1.3.7";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
 
   function st(hass, eid) { return (hass && hass.states[eid]) || {}; }
 
@@ -220,12 +220,16 @@
       const label = this.querySelectorAll(".hm-toggle button");
       label.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === page)));
       if (frame) frame.src = src + (src.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
+      const cap = this.querySelector(".hm-src");
+      if (cap) cap.textContent = `bron: ${src} · v${window.__heatmindDashV || "?"}` +
+        (src.includes("/local/house") ? "  ⚠ verouderde kopie uit /local/house — HACS-update + cache legen" : "");
     }
     async _render() {
       this.innerHTML = `<ha-card>
         <div style="padding:10px;display:flex;align-items:center;gap:8px">
           <img src="/hacsfiles/heatmind-dashboard/logo.png" alt="" width="24" height="24" style="border-radius:6px">
           <span style="font-weight:600">${this._title}</span>
+          <span class="hm-src" style="font-size:10px;opacity:.55"></span>
           <span class="hm-toggle" style="margin-left:auto;display:flex;gap:4px">
             <button data-page="house" aria-pressed="${this._page !== "mpc"}" style="font:inherit;font-size:12px;padding:3px 10px;border-radius:12px;border:1px solid #3B4955;background:#22303B;color:#9DB0BF;cursor:pointer">Huis</button>
             <button data-page="mpc" aria-pressed="${this._page === "mpc"}" style="font:inherit;font-size:12px;padding:3px 10px;border-radius:12px;border:1px solid #3B4955;background:#22303B;color:#9DB0BF;cursor:pointer">MPC</button>
