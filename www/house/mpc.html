@@ -1255,6 +1255,7 @@ function renderGoals() {
     const drop = PR.drop_applied_k || 0;
     const h = hass();
     const persons = h ? Object.keys(h.states).filter(e => e.startsWith("person.")) : [];
+    const pTxt = persons.length ? persons.map(p => `${p.split(".").pop()}: ${h.states[p].state}`).join(", ") : "geen person.* entiteiten";
     const cur = (D.zones || []).map(z => `${z.name} ${z.sp != null && z.sp.length ? num(z.sp[0], 1) : "?"}°C`).join(", ");
     const awayTxt = (D.zones || []).map(z => `${z.name} ${z.sp != null && z.sp.length ? num(z.sp[0] - drop, 1) : "?"}°C`).join(", ");
     card.innerHTML = `<span><b>Presence</b><br>
@@ -1262,7 +1263,7 @@ function renderGoals() {
       status: <b>${PR.present === null || PR.present === undefined ? "onbekend (niets geconfigureerd)" : (PR.present ? "aanwezig" : "afwezig")}</b><br>
       bij afwezigheid: setpoints −${away} K × massafactor ${PR.mass_factor != null ? PR.mass_factor : 1} → nu −${drop} K<br>
       huidig: ${cur}<br>bij afwezig: ${awayTxt}<br>
-      personen in HA: ${persons.join(", ") || "geen person.* entiteiten"}</small></span>`;
+      personen in HA: ${pTxt}${PR.auto ? "<br>auto-modus: iemand home = aanwezig; schakel met de Presence-chip bovenin (override)" : ""}</small></span>`;
     gs.append(card);
   }
   if (!G || !G.terms) { if (!gs.innerHTML) gs.innerHTML = `<p class="note">Nog geen doelen-data (HACS publiceert plan/health, geen goals-profiel).</p>`; return; }
@@ -1921,7 +1922,7 @@ function header() {
     const pb = document.createElement("button");
     pb.className = "chip"; pb.id = "presenceChip";
     pb.setAttribute("aria-pressed", on ? "true" : "false");
-    pb.textContent = (!(h && h.states[pTarget])) ? "Presence…" : (on ? "Aanwezig" : "Afwezig");
+    pb.textContent = (PR.present === null || PR.present === undefined) ? "Presence…" : (on ? "Aanwezig" : "Afwezig");
     pb.title = `presence: ${pTarget} — bij afwezigheid worden alle setpoints ${PR.away_k != null ? PR.away_k : 2} K verlaagd (massafactor ${PR.mass_factor != null ? PR.mass_factor : 1})`;
     pb.onclick = () => { const hh = hass(); if (hh) hh.callService(pTarget.split('.')[0], 'toggle', { entity_id: pTarget }); };
     vb.append(pb);
