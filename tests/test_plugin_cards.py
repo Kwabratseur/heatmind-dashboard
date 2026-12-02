@@ -66,6 +66,7 @@ def test_pages_bundle_ingebouwd():
 
 def test_balanced_braces_and_backticks():
     s = _js()
+    s = re.sub(r"\n;window\.__HEATMAMD_PAGES = \{.*\};\n?$", "\n", s, flags=re.S)  # bundle bevat html als string
     assert s.count("`") % 2 == 0, "oneven aantal backticks"
     assert s.count("{") == s.count("}"), "accolades niet in balans"
     assert s.count("(") == s.count(")"), "haakjes niet in balans"
