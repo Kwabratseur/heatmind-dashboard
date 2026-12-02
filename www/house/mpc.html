@@ -1998,13 +1998,15 @@ function header() {
 // Kandidaten op volgorde: /local/house (gedeelde www), relatief (als de pagina zelf uit /local/house/ komt), hacsfiles.
 async function fetchFirstJson(rel) {
   const cands = ["/local/house/" + rel, rel, "/hacsfiles/heatmind-dashboard/www/house/" + rel];
+  const probe = [];
   for (const c of cands) {
     try {
       const r = await fetch(c + "?t=" + Date.now(), { cache: "no-store" });
+      probe.push(`${c} -> HTTP ${r.status}`);
       if (r.ok) return await r.json();
-    } catch (e) { /* volgende kandidaat */ }
+    } catch (e) { probe.push(`${c} -> fout: ${e.message}`); }
   }
-  throw new Error("geen " + rel + " gevonden");
+  throw new Error("geen " + rel + " gevonden (" + probe.join(" · ") + ")");
 }
 
 async function load() {
