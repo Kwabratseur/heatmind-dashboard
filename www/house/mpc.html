@@ -212,6 +212,7 @@
   </div>
   <div id="health" hidden>
     <div id="ladder" class="ladder"></div>
+    <p class="note" id="healthSource" style="margin:4px 0"></p>
     <div class="cols">
       <div><h2>Controles</h2><ul class="list checks" id="checks"></ul></div>
       <div><h2>Entiteiten</h2><ul class="list" id="ents"></ul>
@@ -1624,6 +1625,8 @@ function renderControls() {
 
 function renderHealth() {
   const lv = D.level || { level: -1, level_text: {}, level_gains: {}, next: [], entities: [] };
+  const src = document.getElementById("healthSource");
+  if (src) src.textContent = D.source ? "bron: " + D.source : "bron onbekend (geen source in mpc.json)";
   $("#ladder").innerHTML = [0, 1, 2, 3, 4].map(i => `<div class="step ${i <= lv.level ? "on" : i === lv.level + 1 ? "next" : ""}">
       <b>Niveau ${i}</b>${lv.level_text[i] || ""}<br><span>${lv.level_gains[i] || ""}</span>
       ${i === lv.level + 1 && lv.next.length ? `<br><span style="color:${C("sp")}">Nodig: ${lv.next.join(", ")}</span>` : ""}</div>`).join("");
