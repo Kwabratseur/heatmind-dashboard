@@ -16,10 +16,76 @@
 
   function st(hass, eid) { return (hass && hass.states[eid]) || {}; }
 
+  /* ---------------- card-editor presets ----------------
+   * getStubConfig() on each card gives the Lovelace card picker a working default;
+   * getConfigElement() opens a small visual editor (preset dropdown + title, and for
+   * heatmind-page also page/url) that fires the standard config-changed event. */
+  const PRESETS = {
+    "heatmind-card": [
+      { name: "Status + live + plan", config: { title: "HeatMind" } },
+      { name: "Compacte status", config: { title: "MPC status" } },
+    ],
+    "heatmind-house-card": [
+      { name: "Huisoverzicht (verdiepingen)", config: { title: "Huis" } },
+    ],
+    "heatmind-health-card": [
+      { name: "Gezondheid + checks", config: { title: "Gezondheid" } },
+    ],
+    "heatmind-outlook-card": [
+      { name: "Vooruitblik 7 dagen", config: { title: "Vooruitblik 7 dagen" } },
+    ],
+    "heatmind-page": [
+      { name: "Huisoverzicht (pagina)", config: { page: "house", title: "Huisoverzicht" } },
+      { name: "Regeling / MPC (pagina)", config: { page: "mpc", title: "Regeling (MPC)" } },
+    ],
+  };
+
+  class HeatmindConfigEditor extends HTMLElement {
+    set hass(h) { this._hass = h; }
+    set config(cfg) { this._config = Object.assign({}, cfg); this._render(); }
+    _render() {
+      if (!this._config) return;
+      const type = (this._config.type || "").replace(/^custom:/, "");
+      const presets = PRESETS[type] || [];
+      const opts = presets.map((p, i) => `<option value="${i}">${p.name}</option>`).join("");
+      const pageBits = type === "heatmind-page"
+        ? `<label style="font-size:12px">Pagina<select id="page" style="font:inherit;width:100%">` +
+          `<option value="house"${this._config.page === "house" ? " selected" : ""}>Huisoverzicht</option>` +
+          `<option value="mpc"${this._config.page !== "house" ? " selected" : ""}>Regeling (MPC)</option></select></label>` +
+          `<label style="font-size:12px">Eigen URL (optioneel)<input id="url" type="text" style="font:inherit;width:100%"` +
+          ` value="${this._config.url || ""}" placeholder="/local/house/mpc.html"></label>`
+        : "";
+      this.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;padding:4px 0">` +
+        (opts ? `<label style="font-size:12px">Preset<select id="preset" style="font:inherit;width:100%">${opts}</select></label>` : "") +
+        `<label style="font-size:12px">Titel<input id="title" type="text" style="font:inherit;width:100%" value="${this._config.title || ""}"></label>` +
+        pageBits + `</div>`;
+      const fire = () => {
+        const cfg = Object.assign({}, this._config);
+        const t = this.querySelector("#title");
+        if (t) cfg.title = t.value;
+        const pg = this.querySelector("#page");
+        if (pg && (pg.value === "house" || pg.value === "mpc")) cfg.page = pg.value;
+        const u = this.querySelector("#url");
+        if (u) { if (u.value) cfg.url = u.value; else delete cfg.url; }
+        this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
+      };
+      const sel = this.querySelector("#preset");
+      if (sel) sel.onchange = () => {
+        const p = presets[Number(sel.value)];
+        if (p) { this._config = Object.assign({}, this._config, p.config); this._render(); fire(); }
+      };
+      this.querySelector("#title").oninput = fire;
+      const pg = this.querySelector("#page"); if (pg) pg.onchange = fire;
+      const u = this.querySelector("#url"); if (u) u.oninput = fire;
+    }
+  }
+
   /* ---------------- status / plan card ---------------- */
   class HeatmindCard extends HTMLElement {
     set hass(h) { this._hass = h; this._render(); }
     setConfig(cfg) { this._title = cfg.title || "HeatMind"; }
+    static getStubConfig() { return Object.assign({}, PRESETS["heatmind-card"][0].config); }
+    getConfigElement() { return document.createElement("heatmind-config-editor"); }
     getCardSize() { return 4; }
     _call(d, s, data) { this._hass.callService(d, s, data); }
     _render() {
@@ -65,6 +131,8 @@
   class HeatmindHouseCard extends HTMLElement {
     set hass(h) { this._hass = h; this._render(); }
     setConfig(cfg) { this._title = cfg.title || "House"; }
+    static getStubConfig() { return Object.assign({}, PRESETS["heatmind-house-card"][0].config); }
+    getConfigElement() { return document.createElement("heatmind-config-editor"); }
     getCardSize() { return 6; }
     _render() {
       const h = this._hass; if (!h) return;
@@ -112,6 +180,8 @@
       this._url = cfg.url || null;
       this._title = cfg.title || (this._page === "mpc" ? "Regeling (MPC)" : "Huisoverzicht");
     }
+    static getStubConfig() { return Object.assign({}, PRESETS["heatmind-page"][0].config); }
+    getConfigElement() { return document.createElement("heatmind-config-editor"); }
     getCardSize() { return 12; }
     _file(page) { return page === "mpc" ? "mpc.html" : "house_overview.html"; }
     _marker(page) { return page === "mpc" ? "Regelstrategie" : 'id="section"'; }
@@ -175,6 +245,8 @@
   class HeatmindHealthCard extends HTMLElement {
     set hass(h) { this._hass = h; this._render(); }
     setConfig(cfg) { this._title = cfg.title || "Gezondheid"; }
+    static getStubConfig() { return Object.assign({}, PRESETS["heatmind-health-card"][0].config); }
+    getConfigElement() { return document.createElement("heatmind-config-editor"); }
     getCardSize() { return 4; }
     _render() {
       const h = this._hass; if (!h) return;
@@ -211,6 +283,8 @@
   class HeatmindOutlookCard extends HTMLElement {
     set hass(h) { this._hass = h; this._render(); }
     setConfig(cfg) { this._title = cfg.title || "Vooruitblik 7 dagen"; }
+    static getStubConfig() { return Object.assign({}, PRESETS["heatmind-outlook-card"][0].config); }
+    getConfigElement() { return document.createElement("heatmind-config-editor"); }
     getCardSize() { return 4; }
     _render() {
       const h = this._hass; if (!h) return;
@@ -252,6 +326,7 @@
     }
   }
 
+  customElements.define("heatmind-config-editor", HeatmindConfigEditor);
   customElements.define("heatmind-card", HeatmindCard);
   customElements.define("heatmind-house-card", HeatmindHouseCard);
   customElements.define("heatmind-health-card", HeatmindHealthCard);
