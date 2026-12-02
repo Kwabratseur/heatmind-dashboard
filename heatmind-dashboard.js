@@ -13,7 +13,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.3.8";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
+  window.__heatmindDashV = "1.3.9";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
 
   function st(hass, eid) { return (hass && hass.states[eid]) || {}; }
 
@@ -189,12 +189,18 @@
     _candidates(page) {
       if (this._url) return [this._url];
       const f = this._file(page);
-      return [
+      const out = [];
+      // 1) leid het pad af van onze eigen script-URL: waar HACS de JS serveert, serveert het ook www/
+      const self = document.querySelector('script[src*="heatmind-dashboard"]');
+      if (self && self.src) out.push(self.src.replace(/heatmind-dashboard\.js.*$/, "") + "www/house/" + f);
+      out.push(
         `/hacsfiles/heatmind-dashboard/www/house/${f}`,
         `/local/community/heatmind-dashboard/www/house/${f}`,
+        `/local/hacsfiles/heatmind-dashboard/www/house/${f}`,
         `/local/heatmind-dashboard/www/house/${f}`,
         `/local/house/${f}`,
-      ];
+      );
+      return [...new Set(out)];
     }
     async _resolve(page) {
       const bust = s => s + (s.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
