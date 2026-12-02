@@ -12,6 +12,12 @@ cards:
   # -> Resources -> Add resource, type module). Shows shadow plan + marker switch + fit_now.
   - type: custom:heatmind-card
     title: HeatMind
+  - type: custom:heatmind-health-card
+    title: Gezondheid
+  - type: custom:heatmind-outlook-card
+    title: Vooruitblik 7 dagen
+  - type: custom:heatmind-house-card
+    title: Huis
   - type: entities
     title: Status
     entities:
