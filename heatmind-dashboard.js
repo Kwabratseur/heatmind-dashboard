@@ -221,7 +221,7 @@
     async _show(page) {
       this._page = page;
       const frame = this.querySelector("iframe");
-      // 1) pagina ingebed in deze JS-bundle? -> srcdoc, geen losse bestanden nodig
+      // 1 - pagina ingebed in deze JS-bundle? -> srcdoc, geen losse bestanden nodig
       const bundle = window.__HEATMAMD_PAGES && window.__HEATMAMD_PAGES[page];
       if (bundle && frame) {
         frame.srcdoc = '<base href="/local/house/">' + bundle;
