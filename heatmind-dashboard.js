@@ -141,6 +141,7 @@
     async _render() {
       this.innerHTML = `<ha-card>
         <div style="padding:10px;display:flex;align-items:center;gap:8px">
+          <img src="/hacsfiles/heatmind-dashboard/logo.png" alt="" width="24" height="24" style="border-radius:6px">
           <span style="font-weight:600">${this._title}</span>
           <span class="hm-toggle" style="margin-left:auto;display:flex;gap:4px">
             <button data-page="house" aria-pressed="${this._page !== "mpc"}" style="font:inherit;font-size:12px;padding:3px 10px;border-radius:12px;border:1px solid #3B4955;background:#22303B;color:#9DB0BF;cursor:pointer">Huis</button>
