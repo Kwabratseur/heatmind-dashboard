@@ -1249,7 +1249,7 @@ function renderGoals() {
   const G = D.goals;
   const gs = $("#goalset"); gs.innerHTML = "";
   const PR = D.presence;
-  if (PR && (PR.entity || PR.override_entity)) {
+  if (PR) {
     const card = document.createElement("div"); card.className = "goalrow"; card.id = "presenceCard";
     const away = PR.away_k != null ? PR.away_k : 2;
     const drop = PR.drop_applied_k || 0;
@@ -1915,13 +1915,13 @@ function header() {
   // presence-chip: schakelt de override (input_boolean/switch) of de presence-entiteit zelf
   const PR = D.presence || {};
   const pTarget = PR.override_entity || ((PR.entity || '').startsWith('input_boolean.') || (PR.entity || '').startsWith('switch.') ? PR.entity : null)
-                  || (h && h.states['input_boolean.mpc_presence'] ? 'input_boolean.mpc_presence' : null);
-  if (pTarget) {
+                  || 'input_boolean.mpc_presence';   // fallback: helper aanmaken mag ook later
+  if (D.presence) {
     const on = PR.present === true || (PR.override_state === 'on') || (h && h.states[pTarget] && h.states[pTarget].state === 'on');
     const pb = document.createElement("button");
     pb.className = "chip"; pb.id = "presenceChip";
     pb.setAttribute("aria-pressed", on ? "true" : "false");
-    pb.textContent = on ? "Aanwezig" : "Afwezig";
+    pb.textContent = (!(h && h.states[pTarget])) ? "Presence…" : (on ? "Aanwezig" : "Afwezig");
     pb.title = `presence: ${pTarget} — bij afwezigheid worden alle setpoints ${PR.away_k != null ? PR.away_k : 2} K verlaagd (massafactor ${PR.mass_factor != null ? PR.mass_factor : 1})`;
     pb.onclick = () => { const hh = hass(); if (hh) hh.callService(pTarget.split('.')[0], 'toggle', { entity_id: pTarget }); };
     vb.append(pb);

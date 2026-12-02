@@ -472,13 +472,13 @@ function presenceTarget() {
   const p = (H.states['sensor.mpc_heating_status'] || {}).attributes?.presence || {};
   if (p.override_entity) return p.override_entity;
   if ((p.entity || '').startsWith('input_boolean.') || (p.entity || '').startsWith('switch.')) return p.entity;
-  if (H.states['input_boolean.mpc_presence']) return 'input_boolean.mpc_presence';
-  return null;
+  return 'input_boolean.mpc_presence';   // fallback: helper aanmaken mag ook later
 }
 function presenceLabel() {
   const H = getHass(), b = document.getElementById('knop-presence'); if (!H || !b) return;
   const t = presenceTarget(); if (!t) { b.style.display = 'none'; return; }
   const st = H.states[t] && H.states[t].state;
+  if (!st) { b.textContent = 'Presence…'; b.setAttribute('aria-pressed', 'false'); return; }
   const on = st === 'on' || st === 'home';
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
   b.textContent = on ? 'Aanwezig' : 'Afwezig';
