@@ -13,7 +13,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.3.7";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
+  window.__heatmindDashV = "1.3.8";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
 
   function st(hass, eid) { return (hass && hass.states[eid]) || {}; }
 
@@ -188,20 +188,27 @@
     _marker(page) { return page === "mpc" ? "Regelstrategie" : 'id="section"'; }
     _candidates(page) {
       if (this._url) return [this._url];
+      const f = this._file(page);
       return [
-        `/hacsfiles/heatmind-dashboard/www/house/${this._file(page)}`,
-        `/local/community/heatmind-dashboard/www/house/${this._file(page)}`,
-        `/local/house/${this._file(page)}`,
+        `/hacsfiles/heatmind-dashboard/www/house/${f}`,
+        `/local/community/heatmind-dashboard/www/house/${f}`,
+        `/local/heatmind-dashboard/www/house/${f}`,
+        `/local/house/${f}`,
       ];
     }
     async _resolve(page) {
       const bust = s => s + (s.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
+      this._probe = [];
       for (const c of this._candidates(page)) {
         try {
           const r = await fetch(bust(c), { cache: "no-store" });
           const txt = await r.text();
-          if (r.ok && txt.includes(this._marker(page))) return c;
-        } catch (e) { /* probeer volgende candidate */ }
+          const looksHtml = /<\s*(!doctype|html)/i.test(txt);
+          this._probe.push(`${c} -> HTTP ${r.status}` + (r.ok && txt.includes(this._marker(page)) ? " (marker ok)" : (r.ok && looksHtml ? " (html, geen marker)" : "")));
+          if (r.ok && (txt.includes(this._marker(page)) || looksHtml)) return c;
+        } catch (e) {
+          this._probe.push(`${c} -> fout: ${e.message}`);
+        }
       }
       return null;
     }
@@ -213,7 +220,7 @@
         this.querySelector(".hm-body").innerHTML =
           `<div style="padding:12px;color:#E2675A"><b>${this._title}</b> kon niet geladen worden ` +
           `(geprobeerd: <code>${this._candidates(page).join("</code>, <code>")}</code>).<br>` +
-          `HACS → <b>Update</b> op <code>heatmind-dashboard</code>, ververs daarna het dashboard (app-cache legen).</div>`;
+          `HACS → <b>Update</b> op <code>heatmind-dashboard</code>, ververs daarna het dashboard (app-cache legen).</div>` + (this._probe && this._probe.length ? `<div style="font-size:10px;opacity:.7;margin-top:6px">${this._probe.join("<br>")}</div>` : "");
         return;
       }
       this._base = src.slice(0, src.lastIndexOf("/") + 1);   // directory of the working URL
