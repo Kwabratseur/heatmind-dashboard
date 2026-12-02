@@ -1248,8 +1248,8 @@ function helperControl(target, e, label, note, fmt) {
 function renderGoals() {
   const G = D.goals;
   const gs = $("#goalset"); gs.innerHTML = "";
-  const PR = D.presence;
-  if (PR) {
+  const PR = D.presence || {};
+  {
     const card = document.createElement("div"); card.className = "goalrow"; card.id = "presenceCard";
     const away = PR.away_k != null ? PR.away_k : 2;
     const drop = PR.drop_applied_k || 0;
@@ -1913,10 +1913,10 @@ function header() {
     vb.append(b);
   });
   // presence-chip: schakelt de override (input_boolean/switch) of de presence-entiteit zelf
-  const PR = D.presence || {};
+  const PR = D.presence || {};   // ook zonder presence-blok in mpc.json tonen
   const pTarget = PR.override_entity || ((PR.entity || '').startsWith('input_boolean.') || (PR.entity || '').startsWith('switch.') ? PR.entity : null)
                   || 'input_boolean.mpc_presence';   // fallback: helper aanmaken mag ook later
-  if (D.presence) {
+  {
     const on = PR.present === true || (PR.override_state === 'on') || (h && h.states[pTarget] && h.states[pTarget].state === 'on');
     const pb = document.createElement("button");
     pb.className = "chip"; pb.id = "presenceChip";
@@ -2048,7 +2048,7 @@ async function loadLive() {
 loadLive();
 setInterval(loadLive, 5000);
 </script>
-<script src="huis_bediening.js?v=6" data-page="regeling" data-other="huis" data-other-label="Huis"></script>
+<script src="huis_bediening.js?v=7" data-page="regeling" data-other="huis" data-other-label="Huis"></script>
 <script src="iframe_fit.js?v=3" data-fit="content" data-target=".wrap"></script>
 </body>
 </html>

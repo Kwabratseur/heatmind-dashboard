@@ -69,7 +69,7 @@ cards:
     tap_action:
       action: url
       url_path: /huis
-  # Fallback tot de custom card er is: de volledige mpc.html (detail/netwerk/params/learn/health)
+  # Fallback tot de custom card er is: de volledige mpc.html?v=7 (detail/netwerk/params/learn/health)
   - type: iframe
-    url: /hacsfiles/heatmind-dashboard/www/house/mpc.html
+    url: /hacsfiles/heatmind-dashboard/www/house/mpc.html?v=7
     aspect_ratio: 130%
