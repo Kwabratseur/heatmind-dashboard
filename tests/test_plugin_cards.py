@@ -47,6 +47,17 @@ def test_new_services_exposed():
         assert f'"mpc_heating", "{svc}"' in s, f"service mpc_heating.{svc} niet aangeroepen"
 
 
+def test_card_editor_presets():
+    s = _js()
+    assert 'customElements.define("heatmind-config-editor"' in s, "config-editor niet geregistreerd"
+    for c in CARDS:
+        assert f'PRESETS["{c}"]' in s, f"geen presets voor {c}"
+        assert f'PRESETS["{c}"][0].config' in s, f"geen getStubConfig-preset voor {c}"
+    assert s.count("static getStubConfig()") == len(CARDS), "niet elke kaart heeft getStubConfig"
+    assert s.count("getConfigElement() {") == len(CARDS), "niet elke kaart heeft getConfigElement"
+    assert "config-changed" in s, "editor vuurt geen config-changed event"
+
+
 def test_balanced_braces_and_backticks():
     s = _js()
     assert s.count("`") % 2 == 0, "oneven aantal backticks"

@@ -34,6 +34,10 @@ who is in control — on: the HACS integration, off: AppDaemon.
 
 ## Use
 
+Visual card editor: every card has a **preset dropdown** (plus a title field; `custom:heatmind-page`
+also a page picker and optional custom URL). Adding a card from the card picker already uses the
+first preset as its default config (`getStubConfig`).
+
 Raw card editor:
 
 ```yaml
