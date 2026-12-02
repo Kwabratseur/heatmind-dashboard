@@ -1263,8 +1263,25 @@ function renderGoals() {
       status: <b>${PR.present === null || PR.present === undefined ? "onbekend (niets geconfigureerd)" : (PR.present ? "aanwezig" : "afwezig")}</b><br>
       bij afwezigheid: setpoints −${away} K × massafactor ${PR.mass_factor != null ? PR.mass_factor : 1} → nu −${drop} K<br>
       huidig: ${cur}<br>bij afwezig: ${awayTxt}<br>
-      personen in HA: ${pTxt}${PR.auto ? "<br>auto-modus: iemand home = aanwezig; schakel met de Presence-chip bovenin (override)" : ""}</small></span>`;
+      personen in HA: ${pTxt}${PR.auto ? "<br>auto-modus: iemand home = aanwezig; schakel met de Presence-chip bovenin (override)" : ""}${PR.away_active ? `<br><b>weg tot ${new Date(PR.away_until * 1000).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })} (nog ${num(Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000), 1)} u)</b>` : ""}${PR.predicted !== null && PR.predicted !== undefined ? `<br>voorspeld (geleerd): <b>${PR.predicted ? "aanwezig" : "afwezig"}</b> · predictie volgen: ${PR.predict === false ? "uit" : "aan"}` : ""}</small></span>`;
     gs.append(card);
+    const ctr = document.createElement("div"); ctr.className = "goalrow";
+    ctr.innerHTML = `<span>Instellingen</span>`;
+    const box = document.createElement("div");
+    box.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;align-items:center";
+    const mkBtn = (t, fn, title) => { const b = document.createElement("button"); b.className = "chip"; b.textContent = t; if (title) b.title = title; b.onclick = fn; return b; };
+    const k = PR.away_k != null ? PR.away_k : 2;
+    box.append(mkBtn("−", () => callHA("mpc_heating", "presence_control", { away_k: Math.max(0, k - 0.5) }), "Verlaging bij afwezigheid 0,5 K lager"),
+      Object.assign(document.createElement("span"), { textContent: `−${num(k, 1)} K` }),
+      mkBtn("+", () => callHA("mpc_heating", "presence_control", { away_k: Math.min(10, k + 0.5) }), "Verlaging bij afwezigheid 0,5 K hoger"));
+    const predB = mkBtn(PR.predict === false ? "Predictie: uit" : "Predictie: aan", () => callHA("mpc_heating", "presence_control", { predict: PR.predict === false }), "Geleerde presence-predictie aan/uit zetten");
+    predB.setAttribute("aria-pressed", PR.predict === false ? "false" : "true");
+    const h0 = Number(sessionStorage.getItem("mpc_away_hours") || PR.away_hours || 8);
+    box.append(predB,
+      mkBtn("−", () => { const v = Math.max(0.5, h0 - 1); sessionStorage.setItem("mpc_away_hours", v); renderGoals(); }, "Duur van 'Ik ben weg' verlagen"),
+      Object.assign(document.createElement("span"), { textContent: `${num(h0, 1)} u weg` }),
+      mkBtn("+", () => { const v = Math.min(720, h0 + 1); sessionStorage.setItem("mpc_away_hours", v); renderGoals(); }, "Duur van 'Ik ben weg' verhogen"));
+    ctr.append(box); gs.append(ctr);
   }
   if (!G || !G.terms) { if (!gs.innerHTML) gs.innerHTML = `<p class="note">Nog geen doelen-data (HACS publiceert plan/health, geen goals-profiel).</p>`; return; }
   const E = G.entities || {};
@@ -1781,6 +1798,39 @@ function renderAppliances() {
 }
 
 // ---------- page
+function renderPresencePred() {
+  const PR = D.presence || {};
+  const el = document.createElement("div"); el.className = "card"; el.style.gridColumn = "1 / -1";
+  const hist = (Array.isArray(PR.hist) ? PR.hist : []).slice(-168);
+  const pred = (Array.isArray(PR.pred) ? PR.pred : []).slice(0, 168).map(v => ({ present: v }));
+  const days = ["zo", "ma", "di", "wo", "do", "vr", "za"];
+  const CW = 15, CH = 11, LW = 26, rows = 7;
+  const W = LW + 24 * CW;
+  const grid = items => {
+    let s = "";
+    for (let r = 0; r < rows; r++) {
+      const it0 = items[r * 24];
+      const t0 = it0 && it0.t ? it0.t : (D.t_now || 0) + r * 24 * 3600;
+      s += `<text x="0" y="${14 + r * CH + 9}" class="ax" font-size="9">${days[new Date(t0 * 1000).getDay()]}</text>`;
+      for (let c = 0; c < 24; c++) {
+        const it = items[r * 24 + c];
+        if (!it || it.present === null || it.present === undefined) continue;
+        s += `<rect x="${LW + c * CW}" y="${14 + r * CH}" width="${CW - 2}" height="${CH - 2}" rx="2" fill="${it.present ? "#FF8A3D" : "#33434F"}" opacity="${it.present ? .85 : .55}"/>`;
+      }
+    }
+    return s;
+  };
+  const H1 = 14 + rows * CH + 6, H = H1 + 24 + rows * CH + 8;
+  el.innerHTML = `<div class="top"><h3>Presence — gemeten vs voorspeld</h3>
+    <span class="tag">${PR.predict === false ? "predictie uit" : "predictie aan"}${PR.away_active ? " · weg-timer actief" : ""}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:560px;margin-top:4px" role="img" aria-label="Presence historie en voorspelling">
+      <text x="0" y="10" class="ax">afgelopen 7 dagen (gemeten)</text>${grid(hist)}
+      <text x="0" y="${H1 + 12}" class="ax">komende 7 dagen (voorspeld uit weekpatroon)</text>${grid(pred)}
+    </svg>
+    <p class="sub">oranje = iemand thuis · grijs = niemand thuis. Boven de historie, onder de voorspelling per weekdag/uur.</p>`;
+  return el;
+}
+
 function render() {
   if (!D) return;
   $("#overview").hidden = ui.view !== "overview";
@@ -1793,7 +1843,7 @@ function render() {
   $("#outlook").hidden = ui.view !== "outlook";
   const views = { outlook: renderOutlook, overview: renderOverview, goals: renderGoals, health: renderHealth,
                   learn: renderLearn, network: renderNetwork, params: renderParams };
-  try { return (views[ui.view] || renderOverview)(); }
+  try { const r = (views[ui.view] || renderOverview)(); if (ui.view === "overview") $("#overview").append(renderPresencePred()); return r; }
   catch (err) {
     const el = document.getElementById(ui.view);
     if (el) el.innerHTML = `<p class="note">Deze sectie kan niet worden gerenderd met de huidige data (${err.message}).</p>`;
@@ -1926,6 +1976,18 @@ function header() {
     pb.title = `presence: ${pTarget} — bij afwezigheid worden alle setpoints ${PR.away_k != null ? PR.away_k : 2} K verlaagd (massafactor ${PR.mass_factor != null ? PR.mass_factor : 1})`;
     pb.onclick = () => { const hh = hass(); if (hh) hh.callService(pTarget.split('.')[0], 'toggle', { entity_id: pTarget }); };
     vb.append(pb);
+  }
+  // ik-ben-weg chip: start/stopt de away-timer via mpc_heating.presence_control (duur op Doelen instelbaar)
+  {
+    const awayH = Number(sessionStorage.getItem("mpc_away_hours") || PR.away_hours || 8);
+    const leftH = PR.away_until ? Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000) : 0;
+    const ab = document.createElement("button");
+    ab.className = "chip"; ab.id = "awayChip";
+    ab.setAttribute("aria-pressed", PR.away_active ? "true" : "false");
+    ab.textContent = PR.away_active ? `Weg · nog ${leftH < 1 ? Math.round(leftH * 60) + " min" : num(leftH, 1) + " u"}` : `Ik ben weg (${num(awayH, 1)} u)`;
+    ab.title = `Start de weg-timer (${num(awayH, 1)} u): alle setpoints −${PR.away_k != null ? PR.away_k : 2} K. Duur aan te passen op Doelen. Klik opnieuw om te stoppen.`;
+    ab.onclick = () => callHA("mpc_heating", "presence_control", PR.away_active ? { away: false } : { away: true, away_hours: awayH }, PR.away_active ? "Terug (auto)" : "Ik ben weg");
+    vb.append(ab);
   }
   // zone + range chips
   const zb = $("#zones"); zb.innerHTML = "";
