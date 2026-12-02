@@ -190,7 +190,7 @@
       if (this._url) return [this._url];
       const f = this._file(page);
       const out = [];
-      // 1) leid het pad af van onze eigen script-URL: waar HACS de JS serveert, serveert het ook www/
+      // 1 - leid het pad af van onze eigen script-URL: waar HACS de JS serveert, serveert het ook www/
       const self = document.querySelector('script[src*="heatmind-dashboard"]');
       if (self && self.src) out.push(self.src.replace(/heatmind-dashboard\.js.*$/, "") + "www/house/" + f);
       out.push(
