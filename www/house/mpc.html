@@ -1866,12 +1866,15 @@ function render() {
   $("#goals").hidden = ui.view !== "goals";
   $("#outlook").hidden = ui.view !== "outlook";
   const views = { outlook: renderOutlook, overview: renderOverview, goals: renderGoals, health: renderHealth,
-                  learn: renderLearn, network: renderNetwork, params: renderParams };
+                  learn: renderLearn, network: renderNetwork, params: renderParams, detail: renderDetail };
   try { const r = (views[ui.view] || renderOverview)(); if (ui.view === "overview") $("#overview").append(renderPresencePred()); return r; }
   catch (err) {
     const el = document.getElementById(ui.view);
     if (el) el.innerHTML = `<p class="note">Deze sectie kan niet worden gerenderd met de huidige data (${err.message}).</p>`;
   }
+}
+
+function renderDetail() {
   const t = axis();
   const iNow = D.n_past;
   const i0 = Math.max(0, iNow - ui.range * 4), i1 = Math.min(t.length - 1, iNow + Math.min(36, Math.max(ui.range, 12)) * 4);
