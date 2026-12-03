@@ -1827,6 +1827,12 @@ function renderPresencePred() {
   const el = document.createElement("div"); el.className = "card"; el.style.gridColumn = "1 / -1";
   const hist = (Array.isArray(PR.hist) ? PR.hist : []).slice(-168);
   const pred = (Array.isArray(PR.pred) ? PR.pred : []).slice(0, 168).map(v => ({ present: v }));
+  if (!hist.length && !pred.some(p => p.present !== null && p.present !== undefined)) {
+    el.innerHTML = `<div class="top"><h3>Presence — gemeten vs voorspeld</h3>
+      <span class="tag">${PR.predict === false ? "predictie uit" : "predictie aan"}</span></div>
+      <p class="sub">Nog geen metingen — de historie bouwt zich op (een sample per kwartier, een week bewaren).</p>`;
+    return el;
+  }
   const days = ["zo", "ma", "di", "wo", "do", "vr", "za"];
   const CW = 15, CH = 11, LW = 32, rows = 7, TOP = 20;
   const W = LW + 24 * CW;
