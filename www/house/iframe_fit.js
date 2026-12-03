@@ -1,5 +1,7 @@
 // Sizes the Home Assistant iframe card this page sits in (same origin, so the page can reach its own card).
 //   data-fit="content"   the card grows and shrinks with the page: no scrolling inside the card, the dashboard scrolls
+//   data-fit="fill"      like content, but never shorter than the visible page under the HA toolbar: the page's own
+//                        background then fills the whole card, no empty block below it that varies with content
 //   data-fit="viewport"  on desktop the card takes the drawing's natural height (data-ratio, plus the bars), capped
 //                        at the visible height under the HA toolbar
 // On phones (< 768 px) viewport mode uses bars + width × data-ratio-phone (the page scrolls). Outside HA this does nothing.
@@ -24,7 +26,14 @@
     }
     const el = (target && document.querySelector(target)) || document.body.firstElementChild || document.body;
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    return Math.ceil(r.height + parseFloat(cs.marginTop || 0) + parseFloat(cs.marginBottom || 0));
+    const content = Math.ceil(r.height + parseFloat(cs.marginTop || 0) + parseFloat(cs.marginBottom || 0));
+    if (mode === "fill") {
+      // at least as tall as the visible page under the HA toolbar, so the background fills the whole card
+      const top = Math.min(Math.max(56, f.getBoundingClientRect().top), 120);
+      const avail = parent.innerHeight - top - 16;
+      return Math.max(content, Math.round(avail));
+    }
+    return content;
   }
   function fit() {
     queued = false;
