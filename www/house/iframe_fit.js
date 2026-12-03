@@ -28,10 +28,12 @@
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
     const content = Math.ceil(r.height + parseFloat(cs.marginTop || 0) + parseFloat(cs.marginBottom || 0));
     if (mode === "fill") {
-      // at least as tall as the visible page under the HA toolbar, so the background fills the whole card
+      // ALWAYS exactly the visible page height under the HA toolbar: the page background then fills the whole
+      // card and the height never varies with content (profile switch, sliders, tab). Overflowing content
+      // scrolls inside the iframe instead of growing the card and leaving a block below it.
       const top = Math.min(Math.max(56, f.getBoundingClientRect().top), 120);
       const avail = parent.innerHeight - top - 16;
-      return Math.max(content, Math.round(avail));
+      return Math.max(Math.round(avail), 320);
     }
     return content;
   }

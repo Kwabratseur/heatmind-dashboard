@@ -255,12 +255,11 @@
     <p class="note" id="healthSource" style="margin:4px 0"></p>
     <div class="cols">
       <div><h2>Controles</h2><ul class="list checks" id="checks"></ul></div>
-      <div><h2>Entiteiten</h2><ul class="list" id="ents"></ul>
+      <div><h2>Entiteiten &amp; databronnen</h2><div id="ents"></div>
+        <p class="note" id="srcNote"></p>
         <p class="note">Wil je hulp bij de configuratie? Kopieer het rapport en plak het in een AI-assistent of op een forum:
           het bevat de gemeten feiten, zodat er niet gegokt hoeft te worden.</p>
         <button class="chip" id="copyReport">Kopieer diagnoserapport</button> <span class="note" id="copied"></span></div>
-      <div><h2>Databronnen (historie)</h2><ul class="list" id="sources"></ul>
-        <p class="note" id="srcNote"></p></div>
     </div>
   </div>
   <div id="learn" hidden>
@@ -1830,9 +1829,7 @@ function renderHealth() {
       ${i === lv.level + 1 && lv.next.length ? `<br><span style="color:${C("sp")}">Nodig: ${lv.next.join(", ")}</span>` : ""}</div>`).join("");
   $("#checks").innerHTML = (D.health || []).map(h => `<li><span class="st ${h.status}"></span><div><b>${h.title}</b>
       ${h.detail ? `<small>${h.detail}</small>` : ""}${h.advice ? `<em>${h.advice}</em>` : ""}</div></li>`).join("") || "<li>Nog geen controles.</li>";
-  const col = st => st === "ok" ? C("price") : (st === "niet ingesteld" || st.startsWith("geen zolder")) ? C("mute") : C("bad");
-  $("#ents").innerHTML = (lv.entities || []).filter(e => e.entity || e.level != null).map(e => `<li><time class="grow">${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}<br>
-      <span class="small-mute">${e.entity || "–"}</span></time><span style="color:${col(e.status)}">${e.status}</span></li>`).join("");
+  renderEntSrc(lv);
   $("#copyReport").onclick = async () => {
     const rep = D.report;
     const txt = typeof rep === "string" ? rep : reportText(rep);
@@ -1848,7 +1845,6 @@ function renderHealth() {
       if (ok) ta.remove();
     }
   };
-  renderSources();
 }
 
 // room id -> display name (zones and uncontrolled rooms from mpc.json)
@@ -1865,29 +1861,47 @@ const SRC_LBL = { T_o: "buitentemperatuur", T_o_fb: "buitentemperatuur (reserve)
   solcast: "PV nu (Solcast)", master: "master setpoint", master_T: "master temperatuur", master_on: "master geeft vrij",
   fan: "ventilator", co2: "CO2", blind: "zonwering", bat_soc: "accu", ev: "EV", ev_soc: "EV-lading" };
 const HEAT_SRC = { thermal: "gemeten warmtepompvermogen", electric: "elektrisch vermogen × COP", nominal: "ventielstanden × nominaal vermogen" };
-function renderSources() {
+// ---------- entiteiten & databronnen: één tabel met 3 kolommen (naam, status, dekking).
+// Entiteiten (report.entities) en historie-reeksen (sources.rows) worden gematcht op entity-id;
+// heeft een rij maar één van de twee stats, dan staat de andere kolom op inactief (–).
+function renderEntSrc(lv) {
   const S = D.sources;
+  const srcRows = (S && S.loaded) ? (S.rows || []) : [];
+  const byEnt = new Map();
+  for (const r of srcRows) {
+    if (!r.entity) continue;
+    const nm = r.key.includes("|") ? r.key.replace("|T", "") + " (temperatuur)" : (SRC_LBL[r.key] || r.key);
+    byEnt.set(r.entity.toLowerCase(), { label: nm, entity: r.entity, coverage: r.coverage });
+  }
+  const col = st => st === "ok" ? C("price") : (st === "niet ingesteld" || (st || "").startsWith("geen zolder")) ? C("mute") : C("bad");
+  const covCol = c => c >= .9 ? C("price") : c >= .5 ? C("sp") : C("bad");
+  const dash = `<span class="small-mute">–</span>`;
+  const cell = (v, st) => `<td style="color:${col(st)}">${v}</td>`;
+  const covCell = c => `<td>${c == null ? dash : `<span style="color:${covCol(c)}">${Math.round(c * 100)} %</span>`}</td>`;
+  const rows = [];
+  const seen = new Set();
+  for (const e of (lv.entities || []).filter(e => e.entity || e.level != null)) {
+    const key = (e.entity || "").toLowerCase();
+    const s = key ? byEnt.get(key) : null;
+    if (s) seen.add(key);
+    rows.push(`<tr><td>${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}<br><span class="small-mute">${e.entity || "–"}</span></td>` +
+      cell(e.status, e.status) + covCell(s ? s.coverage : null) + `</tr>`);
+  }
+  for (const [key, s] of byEnt) if (!seen.has(key))
+    rows.push(`<tr><td>${s.label}<br><span class="small-mute">${s.entity}</span></td>${cell("–", "niet ingesteld")}` + covCell(s.coverage) + `</tr>`);
+  for (const r of srcRows) if (!r.entity)
+    rows.push(`<tr><td>${SRC_LBL[r.key] || r.key}</td>${cell("–", "niet ingesteld")}` + covCell(r.coverage) + `</tr>`);
+  $("#ents").innerHTML = rows.length
+    ? `<table class="tbl"><thead><tr><th>Naam</th><th>Status</th><th>Dekking</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+    : `<p class="note">Nog geen entiteiten of databronnen.</p>`;
   if (S && S.loaded) {
-    const rows = (S.rows || []).slice().sort((a, b) => a.coverage - b.coverage);
-    $("#sources").innerHTML = rows.map(r => {
-      const nm = r.key.includes("|") ? r.key.replace("|T", "") + " (temperatuur)" : (SRC_LBL[r.key] || r.key);
-      const c = r.coverage >= .9 ? "price" : r.coverage >= .5 ? "sp" : "bad";
-      return `<li><time class="grow">${nm}<br><span class="small-mute">${r.entity || ""}</span></time>` +
-        `<span style="color:${C(c)}">${Math.round(r.coverage * 100)} %</span></li>`; }).join("");
     $("#srcNote").textContent = `Dekking per reeks over de laatste ${num(S.days, 1)} dagen (recorder), ${S.age_min} min geleden opgehaald. ` +
       `Warmte voor de fit: ${HEAT_SRC[S.heat_source] || S.heat_source}.`;
     $("#srcNote").style.color = "";
-    return;
+  } else {
+    $("#srcNote").textContent = "Weekhistorie nog niet geladen — wordt na de eerste cyclus uit de recorder gehaald.";
+    $("#srcNote").style.color = "";
   }
-  const h = hass(), s = h && h.states["sensor.hf_data_quality"], a = (s && s.attributes) || {};
-  const zs = a.zone_sources || {};
-  if (s && Object.keys(zs).length) {
-    $("#sources").innerHTML = Object.entries(zs).map(([z, v]) => `<li><time class="grow">${z}</time><span>${v}</span></li>`).join("");
-    $("#srcNote").textContent = s.state === "ok" ? "Alle zones lezen hun primaire sensor (heat_flows)." : "Fallback actief (heat_flows).";
-    return;
-  }
-  $("#sources").innerHTML = `<li><time>Weekhistorie nog niet geladen<br><span class="small-mute">wordt na de eerste cyclus uit de recorder gehaald</span></time></li>`;
-  $("#srcNote").textContent = "";
 }
 
 // ---------- apparaten-leermodus: welke apparaten welke kamer verwarmen of koelen (live + accepteer/verwerp)
