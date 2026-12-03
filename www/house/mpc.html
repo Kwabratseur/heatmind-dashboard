@@ -1943,6 +1943,18 @@ function renderDetail() {
   const applied = D.past.applied || [];
   $("#charts").innerHTML = "";
   const common = { t, i0, i1 };
+  const ov = (D.overrides || []).find(o => o.zone === z.id);
+  if (ov) {
+    const bar = document.createElement("div");
+    bar.className = "ctlrow";
+    bar.innerHTML = `<span class="note">Deze zone staat in handmatige override (${num(ov.value)} \u00b0C tot ${fmtT(ov.until * 1000)}).</span>`;
+    const b = document.createElement("button");
+    b.className = "chip act";
+    b.textContent = "Weekpatroon volgen (override wissen)";
+    b.onclick = () => sendCmd({ cmd: "clear_override", zone: z.id }, "Override gewist", b);
+    bar.append(b);
+    $("#charts").append(bar);
+  }
   if (unc) chart({ ...common, title: `Temperatuur ${unc.name} (ongestuurd: alleen voorspeld)`, unit: " °C", series: [
     { name: "Voorspeld 6 u eerder", data: pastOnly(unc.pred6), color: C("pred"), dash: "dot", width: 2 },
     { name: "Voorspeld 1 u eerder", data: pastOnly(unc.pred1), color: C("pred"), dash: true, width: 1.2, opacity: .6 },
