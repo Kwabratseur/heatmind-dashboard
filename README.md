@@ -3,8 +3,16 @@
 <img src="logo.png" alt="HeatMind" width="120">
 
 
-Lovelace cards for the **HeatMind (MoPreCont)** custom integration
-([Kwabratseur/HeatMind](https://github.com/Kwabratseur/HeatMind)):
+Lovelace cards and full UI pages for the **HeatMind (MoPreCont)** custom integration.
+
+> **Companion repository — install both:** this repo is the UI; the controller lives in
+> [**Kwabratseur/HeatMind**](https://github.com/Kwabratseur/HeatMind) (`custom_components/mpc_heating`,
+> HACS category **Integration**). The two repos belong together and are versioned in step:
+> the cards read `sensor.mpc_heating_status` / `sensor.mpc_heating_plan` /
+> `switch.mpc_heating_active` from that integration, and the full pages (`mpc`, `house`) are
+> embedded in this repo's single `heatmind-dashboard.js` since v1.4.
+
+Cards:
 
 - `custom:heatmind-card` — MPC status, live strip (buitistemperatuur, prijs, WP-vermogen, accu,
   countdown naar de volgende cyclus), per-zone shadow plan (measured vs planned setpoint,
@@ -53,19 +61,23 @@ Requires the HeatMind integration (domain `mpc_heating`) to be set up: it provid
 `sensor.mpc_heating_status` (incl. `layout`), `sensor.mpc_heating_plan` and
 `switch.mpc_heating_active`.
 
-## Full UI pages (served automatically via HACS)
+## Full UI pages (single-JS bundle, since v1.4)
 
-HACS serves **every file of this repo** at `/hacsfiles/heatmind-dashboard/`, so the rich
-dynamic pages need no manual copy to `/config/www/`:
+The rich pages are **embedded in `heatmind-dashboard.js`** (`window.__HEATMAMD_PAGES`, built by
+`tools/embed_pages.py`), so the `custom:heatmind-page` card renders them via `iframe.srcdoc` —
+no separate `www/` copy under `/config/www/` is needed anymore (this also fixes HACS 1.3.x,
+which only serves the JS of a frontend repo). The card's `bron:` badge shows
+`ingebouwd in heatmind-dashboard.js · vX.Y.Z` when the bundle is used.
 
-- `custom:heatmind-page` card with `page: house` or `page: mpc` embeds the full page in a
-  Lovelace card (see Use below), or use the iframe views in `view_*.yaml` which point at
-  `/hacsfiles/heatmind-dashboard/www/house/...`.
-- `www/house/house_overview.html` — the generated house picture. Inside HA it syncs its
-  rooms/entities live from `sensor.mpc_heating_status` `layout`, which the HeatMind
-  integration builds from its **config flow** (rooms, floors, climate/sensor entities) —
-  so the picture follows the config flow on every install/refresh.
-- `www/house/mpc.html` — the rich MPC control page ("Regeling").
+- `custom:heatmind-page` with `page: house` or `page: mpc` embeds the full page in a Lovelace
+  card (see Use below); `view_*.yaml` remain as iframe examples for HACS 2.x (`/hacsfiles/...`).
+- `www/house/house_overview.html` — the house picture, **generated in JS from the config flow**:
+  rooms/floors/entities come live from the `layout` attribute of `sensor.mpc_heating_status`
+  (built by the HeatMind integration from its config entry), so the picture follows the config
+  flow automatically.
+- `www/house/mpc.html` — the rich MPC control page ("Regeling"): overview, per-zone detail,
+  goals (incl. the presence card: away drop, prediction toggle, away timer), 7-day outlook,
+  RC network, parameters, learning, health; presence chip + "Ik ben weg" button in the topbar.
 
 ## Full UI pages (reference copies)
 
@@ -94,12 +106,12 @@ the HTML pages are auto-served from `/hacsfiles/heatmind-dashboard/www/house/`. 
 static house image (`house_section.svg`) is intentionally left out — the generated page
 is the replacement.
 
-**Troubleshooting:** the `custom:heatmind-page` card tries several URLs in order —
-`/hacsfiles/heatmind-dashboard/www/house/...`, `/local/community/heatmind-dashboard/www/house/...`
-(HACS stores frontend repos under `www/community/`), and `/local/house/...` — and only embeds
-the iframe when the page is really served. If none work it shows an error: run **Update** on
-`heatmind-dashboard` in HACS, refresh the dashboard (clear app cache), or copy `www/house/`
-to `/config/www/house/` and set `url: /local/house/...` explicitly.
+**Troubleshooting:** if the card shows an old version in its `bron:` badge, the dashboard is
+loading a stale JS copy — check the Lovelace resource URL (Instellingen → Dashboarden → ⋮ →
+Bronnen), run **Update** / **Opnieuw downloaden** on `heatmind-dashboard` in HACS, bump the
+`?v=` cache-buster in the resource URL, and hard-refresh the app (profile → "Cache legen en
+herladen"; Firefox: Ctrl+Shift+R). Data pages (`mpc.json`/`live.json`) are written by the
+HeatMind integration to `/config/www/house/` and fetched from `/local/house/`.
 
 ## AI disclosure
 
@@ -110,6 +122,6 @@ Developed with AI assistance — see [AI_USAGE.md](AI_USAGE.md).
 Releases are annotated semver tags like the HeatMind repo: `v1.0.0`, `v1.0.1`, … To publish:
 `bash tools/release.sh 1.0.2` — this pushes tag `v1.0.2`, and `.github/workflows/release.yml`
 turns it into the GitHub release automatically (HACS then shows `1.0.2` as the available
-version). Current: `v1.2.0`.
+version). Current: `v1.5.4`.
 
 MIT license.
