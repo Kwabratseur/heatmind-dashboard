@@ -1828,28 +1828,28 @@ function renderPresencePred() {
   const hist = (Array.isArray(PR.hist) ? PR.hist : []).slice(-168);
   const pred = (Array.isArray(PR.pred) ? PR.pred : []).slice(0, 168).map(v => ({ present: v }));
   const days = ["zo", "ma", "di", "wo", "do", "vr", "za"];
-  const CW = 15, CH = 11, LW = 26, rows = 7;
+  const CW = 15, CH = 11, LW = 32, rows = 7, TOP = 20;
   const W = LW + 24 * CW;
   const grid = items => {
     let s = "";
     for (let r = 0; r < rows; r++) {
       const it0 = items[r * 24];
       const t0 = it0 && it0.t ? it0.t : (D.t_now || 0) + r * 24 * 3600;
-      s += `<text x="0" y="${14 + r * CH + 9}" class="ax" font-size="9">${days[new Date(t0 * 1000).getDay()]}</text>`;
+      s += `<text x="0" y="${TOP + r * CH + 8}" class="ax" font-size="9" text-anchor="start">${days[new Date(t0 * 1000).getDay()]}</text>`;
       for (let c = 0; c < 24; c++) {
         const it = items[r * 24 + c];
         if (!it || it.present === null || it.present === undefined) continue;
-        s += `<rect x="${LW + c * CW}" y="${14 + r * CH}" width="${CW - 2}" height="${CH - 2}" rx="2" fill="${it.present ? "#FF8A3D" : "#33434F"}" opacity="${it.present ? .85 : .55}"/>`;
+        s += `<rect x="${LW + c * CW}" y="${TOP + r * CH}" width="${CW - 2}" height="${CH - 2}" rx="2" fill="${it.present ? "#FF8A3D" : "#33434F"}" opacity="${it.present ? .85 : .55}"/>`;
       }
     }
     return s;
   };
-  const H1 = 14 + rows * CH + 6, H = H1 + 24 + rows * CH + 8;
+  const H1 = TOP + rows * CH + 6, H = H1 + 24 + rows * CH + 8;
   el.innerHTML = `<div class="top"><h3>Presence — gemeten vs voorspeld</h3>
     <span class="tag">${PR.predict === false ? "predictie uit" : "predictie aan"}${PR.away_active ? " · weg-timer actief" : ""}</span></div>
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:560px;margin-top:4px" role="img" aria-label="Presence historie en voorspelling">
-      <text x="0" y="10" class="ax">afgelopen 7 dagen (gemeten)</text>${grid(hist)}
-      <text x="0" y="${H1 + 12}" class="ax">komende 7 dagen (voorspeld uit weekpatroon)</text>${grid(pred)}
+      <text x="0" y="12" class="ax">afgelopen 7 dagen (gemeten)</text>${grid(hist)}
+      <text x="0" y="${H1 + 14}" class="ax">komende 7 dagen (voorspeld uit weekpatroon)</text>${grid(pred)}
     </svg>
     <p class="sub">oranje = iemand thuis · grijs = niemand thuis. Boven de historie, onder de voorspelling per weekdag/uur.</p>`;
   return el;
