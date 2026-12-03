@@ -8,7 +8,12 @@
   :root {
     --bg: #1C2630; --panel: #22303B; --line: #33434F; --grid: #2B3944; --mute: #8FA5B4; --txt: #EAF0F4;
     --meas: #EAF0F4; --plan: #FF8A3D; --base: #8FA5B4; --pred: #B79CE0; --sp: #CFAE57; --price: #8CCB9B;
-    --pv: #CFAE57; --bad: #E2675A; --water: #4FB3D9; --air: #8CCB9B; --app: #D98CB3;
+    --pv: #CFAE57; --bad: #E2675A; --water: #4FB3D9; --air: #8CCB9B; --app: #D98CB3; --cool: #5AA9E6;
+    /* one scale for type, corners and spacing: every block on every tab uses these */
+    --fs-xs: 11px; --fs-sm: 12px; --fs-md: 13px; --fs-lg: 17px; --fs-xl: 22px;
+    --r-sm: 6px; --r: 10px; --r-pill: 999px;
+    --pad: 12px 14px; --gap: 12px;
+    --raised: var(--raised); --deep: var(--deep); --track: var(--track);
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -17,29 +22,29 @@
     font: 13px/1.4 Verdana, "DejaVu Sans", sans-serif; }
   .wrap { max-width: 1280px; margin: 0 auto; padding: 14px 16px 24px; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
-  h1 { font-size: 17px; font-weight: 600; margin: 0; }
-  .status { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: 14px;
-    background: var(--panel); font-size: 12px; color: var(--mute); }
+  h1 { font-size: var(--fs-lg); font-weight: 600; margin: 0; }
+  .status { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border-radius: var(--r-pill);
+    background: var(--panel); font-size: var(--fs-sm); color: var(--mute); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--base); }
   .status[data-mode=active] .dot { background: var(--plan); }
   .status[data-mode=fallback] .dot { background: var(--bad); }
-  .livestatus { color: var(--mute); font-size: 11px; opacity: .85; white-space: nowrap; }
+  .livestatus { color: var(--mute); font-size: var(--fs-xs); opacity: .85; white-space: nowrap; }
   .switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; user-select: none; margin-left: auto;
     background: none; border: 0; color: var(--txt); font: inherit; padding: 4px 0; }
-  .switch .track { width: 42px; height: 24px; border-radius: 12px; background: #3B4955; position: relative; transition: background .2s; }
+  .switch .track { width: 42px; height: 24px; border-radius: var(--r-pill); background: var(--track); position: relative; transition: background .2s; }
   .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
     background: var(--txt); transition: transform .2s; }
   .switch[aria-checked=true] .track { background: var(--plan); }
   .switch[aria-checked=true] .track::after { transform: translateX(18px); }
-  .switch:focus-visible { outline: 2px solid var(--water); outline-offset: 3px; border-radius: 6px; }
+  .switch:focus-visible { outline: 2px solid var(--water); outline-offset: 3px; border-radius: var(--r-sm); }
   .bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; }
   /* view tabs: one line, underline for the active view, scrolls sideways on a phone */
   /* presence card: two day x hour grids that use the full card width */
   .presence .pwrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px 28px; margin-top: 10px; }
-  .presence .phead { color: var(--mute); font-size: 12px; margin-bottom: 4px; }
+  .presence .phead { color: var(--mute); font-size: var(--fs-sm); margin-bottom: 4px; }
   .presence .prow { display: grid; grid-template-columns: 44px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; margin-bottom: 2px; }
-  .presence .prow > span { color: var(--mute); font-size: 11px; white-space: nowrap; }
-  .presence .prow.axis i { font-style: normal; color: var(--mute); font-size: 10px; }
+  .presence .prow > span { color: var(--mute); font-size: var(--fs-xs); white-space: nowrap; }
+  .presence .prow.axis i { font-style: normal; color: var(--mute); font-size: var(--fs-xs); }
   .presence .prow b { display: block; height: 13px; border-radius: 2px; }
   .presence b.on, .presence .pk.on { background: var(--plan); opacity: .85; }
   .presence b.off, .presence .pk.off { background: var(--line); }
@@ -50,65 +55,76 @@
     overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .tabs::-webkit-scrollbar { display: none; }
   .tab { flex: none; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--mute);
-    font: inherit; font-size: 13px; padding: 8px 12px 7px; cursor: pointer; white-space: nowrap; }
+    font: inherit; font-size: var(--fs-md); padding: 8px 12px 7px; cursor: pointer; white-space: nowrap; }
   .tab:hover { color: var(--txt); }
   .tab[aria-selected=true] { color: var(--txt); border-bottom-color: var(--plan); font-weight: 600; }
-  .tab:focus-visible { outline: 2px solid var(--water); outline-offset: -2px; border-radius: 4px; }
+  .tab:focus-visible { outline: 2px solid var(--water); outline-offset: -2px; border-radius: var(--r-sm); }
   .status .meta { color: var(--mute); opacity: .8; }
-  .chip { border: 1px solid var(--line); background: none; color: var(--mute); font: inherit; font-size: 12px;
-    padding: 5px 11px; border-radius: 14px; cursor: pointer; }
+  .chip { border: 1px solid var(--line); background: none; color: var(--mute); font: inherit; font-size: var(--fs-sm);
+    padding: 5px 11px; border-radius: var(--r-pill); cursor: pointer; }
   .chip.unc { border-style: dashed; }
   .chip[aria-pressed=true] { background: var(--txt); color: var(--bg); border-color: var(--txt); }
   .chip:focus-visible { outline: 2px solid var(--water); outline-offset: 2px; }
   .sep { width: 1px; background: var(--line); margin: 2px 6px; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1px; background: var(--line);
-    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 12px 0 6px; }
+    border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin: 12px 0 6px; }
   .kpi { background: var(--panel); padding: 10px 12px; }
-  .kpi b { display: block; font-size: 18px; font-weight: 600; }
-  .kpi span { color: var(--mute); font-size: 12px; }
+  .kpi b { display: block; font-size: var(--fs-lg); font-weight: 600; }
+  .kpi span { color: var(--mute); font-size: var(--fs-sm); }
   .good { color: var(--price); } .warn { color: var(--bad); }
-  section { margin-top: 16px; }
-  section h2 { font-size: 13px; font-weight: 600; margin: 0 0 2px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--mute); font-size: 11.5px; font-weight: 400; }
+  /* every content block is a panel: same surface, corner, padding and heading on every tab */
+  section, .cols > div, .ctl, .hbox, .pf, .ph, .card {
+    background: var(--panel); border: 1px solid var(--grid); border-radius: var(--r); }
+  section, .cols > div { padding: var(--pad); margin-top: var(--gap); }
+  section:has(> .grid), section:has(> .card) { background: none; border: 0; padding: 0; }
+  section h2, .cols h2, .ctl h2 { font-size: var(--fs-md); font-weight: 600; margin: 0 0 8px; display: flex;
+    flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+  .hbox h3, .card h3, .pf h3 { font-size: var(--fs-sm); font-weight: 600; color: var(--mute); }
+  .grow { min-width: 0; flex: 1; }
+  section section, .ctl .cols > div, .ctl section, section .cols > div, .cols > div .hbox {
+    background: none; border: 0; padding: 0; }
+  .ctl .cols, section .cols { margin-top: 8px; }
+  .small-mute { color: var(--mute); font-size: var(--fs-xs); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--mute); font-size: var(--fs-sm); font-weight: 400; }
   .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
   .chart { position: relative; }
   svg.c { display: block; width: 100%; touch-action: pan-y; }
-  .ax { fill: var(--mute); font-size: 10.5px; }
-  .tip { position: absolute; pointer-events: none; background: #11191F; border: 1px solid var(--line); border-radius: 6px;
-    padding: 6px 9px; font-size: 11.5px; white-space: nowrap; display: none; z-index: 2; }
+  .ax { fill: var(--mute); font-size: var(--fs-xs); }
+  .tip { position: absolute; pointer-events: none; background: var(--deep); border: 1px solid var(--line); border-radius: var(--r-sm);
+    padding: 6px 9px; font-size: var(--fs-sm); white-space: nowrap; display: none; z-index: 2; }
   .tip div { display: flex; justify-content: space-between; gap: 14px; }
   .tip em { font-style: normal; color: var(--mute); }
   #toasts { position: fixed; z-index: 50; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex;
     flex-direction: column; gap: 6px; align-items: center; pointer-events: none; width: max-content; max-width: 94%; }
-  .toast { background: #11191F; border: 1px solid var(--line); border-radius: 18px; padding: 7px 16px; font-size: 12.5px;
+  .toast { background: var(--deep); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 7px 16px; font-size: var(--fs-md);
     color: var(--txt); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); transition: opacity .4s; }
   .toast.ok { border-color: var(--price); }
   .toast.err { border-color: var(--bad); }
   .toast.busy { color: var(--mute); }
   button[data-busy=true] { opacity: .55; pointer-events: none; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 4px; }
-  .card { background: var(--panel); border: 1px solid transparent; border-radius: 8px; padding: 10px 12px 6px; }
+  .card { padding: 10px 12px 6px; }
   .card[role=button] { cursor: pointer; }
   .card[role=button]:hover, .card:focus-visible { border-color: var(--line); outline: none; }
   .card .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .card h3 { font-size: 12.5px; font-weight: 600; margin: 0; color: var(--mute); min-width: 0; overflow-wrap: anywhere; }
-  .card .val { font-size: 22px; font-weight: 600; margin-top: 2px; }
-  .card .val small { font-size: 12px; font-weight: 400; color: var(--mute); margin-left: 6px; }
-  .card .sub { font-size: 11.5px; color: var(--mute); min-height: 1.5em; }
+  .card h3 { font-size: var(--fs-md); font-weight: 600; margin: 0; color: var(--mute); min-width: 0; overflow-wrap: anywhere; }
+  .card .val { font-size: var(--fs-xl); font-weight: 600; margin-top: 2px; }
+  .card .val small { font-size: var(--fs-sm); font-weight: 400; color: var(--mute); margin-left: 6px; }
+  .card .sub { font-size: var(--fs-sm); color: var(--mute); min-height: 1.5em; }
   .card .chart { margin: 4px -4px 0; }
-  .card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 6px 0 4px; font-size: 12px; }
+  .card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 6px 0 4px; font-size: var(--fs-sm); }
   .card dt { color: var(--mute); } .card dd { margin: 0; text-align: right; font-weight: 600; white-space: nowrap; }
-  .tag { font-size: 10.5px; padding: 2px 8px; border-radius: 10px; background: #2C3B47; color: var(--mute); white-space: nowrap; }
-  .chip.mini { padding: 0 7px; font-size: 11px; line-height: 1.7; }
+  .tag { font-size: var(--fs-xs); padding: 2px 8px; border-radius: var(--r); background: var(--raised); color: var(--mute); white-space: nowrap; }
+  .chip.mini { padding: 0 7px; font-size: var(--fs-xs); line-height: 1.7; }
   .tag.mpc { background: var(--plan); color: #1C2630; }
   .tag.hand { background: var(--sp); color: #1C2630; }
   .tag.bad { background: var(--bad); color: #1C2630; }
-  #netwrap { position: relative; overflow: hidden; border-radius: 8px; background: var(--bg); }
+  #netwrap { position: relative; overflow: hidden; border-radius: var(--r); background: var(--bg); }
   #netwrap svg { width: 100%; display: block; touch-action: none; cursor: grab; }
   .zoombar { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; z-index: 2; }
-  .zoombar button { width: 34px; height: 34px; border-radius: 17px; border: 1px solid var(--line); background: var(--panel);
-    color: var(--txt); font: inherit; font-size: 16px; cursor: pointer; }
-  .zoombar button.fit { width: auto; padding: 0 12px; font-size: 12px; }
+  .zoombar button { width: 34px; height: 34px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--panel);
+    color: var(--txt); font: inherit; font-size: var(--fs-lg); cursor: pointer; }
+  .zoombar button.fit { width: auto; padding: 0 12px; font-size: var(--fs-sm); }
   .rnode { cursor: pointer; }
   .rnode rect.box { fill: var(--panel); stroke: var(--line); }
   .rnode.sel rect.box { stroke: var(--txt); }
@@ -117,10 +133,10 @@
   @keyframes run { to { stroke-dashoffset: -24; } }
   @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
   .ladder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0 4px; }
-  .step { background: var(--panel); border-radius: 6px; padding: 8px 10px; font-size: 11.5px; border-top: 3px solid #3B4955; }
+  .step { background: var(--panel); border-radius: var(--r-sm); padding: 8px 10px; font-size: var(--fs-sm); border-top: 3px solid var(--track); }
   .step.on { border-top-color: var(--price); }
   .step.next { border-top-color: var(--sp); }
-  .step b { display: block; font-size: 13px; margin-bottom: 2px; }
+  .step b { display: block; font-size: var(--fs-md); margin-bottom: 2px; }
   .step span { color: var(--mute); }
   .checks li { align-items: flex-start; }
   .checks .st { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; flex: none; }
@@ -130,57 +146,58 @@
   .checks em { display: block; font-style: normal; color: var(--txt); opacity: .8; margin-top: 2px; }
   @media (max-width: 700px) { .ladder { grid-template-columns: 1fr 1fr; } }
   .perfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; margin-top: 8px; }
-  .pf { background: var(--panel); border-radius: 6px; padding: 8px 12px 6px; }
-  .pf h3 { font-size: 12.5px; font-weight: 600; margin: 0; display: flex; justify-content: space-between; gap: 8px; }
+  .pf { padding: 8px 12px 6px; }
+  .pf h3 { font-size: var(--fs-md); font-weight: 600; margin: 0; display: flex; justify-content: space-between; gap: 8px; }
   .pf h3 span { color: var(--mute); font-weight: 400; }
-  .pf p { margin: 2px 0 0; font-size: 11px; color: var(--mute); }
+  .pf p { margin: 2px 0 0; font-size: var(--fs-xs); color: var(--mute); }
   @media (max-width: 700px) { .perfgrid { grid-template-columns: 1fr; } }
   .phist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
-  .ph { background: var(--panel); border-radius: 6px; padding: 6px 8px 2px; font-size: 11.5px; }
-  .ph b { display: block; font-size: 14px; }
+  .ph { padding: 6px 8px 2px; font-size: var(--fs-sm); }
+  .ph b { display: block; font-size: var(--fs-md); }
   .ph span { color: var(--mute); }
-  .cols h2 { font-size: 13px; font-weight: 600; margin: 0; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
-  .list { margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; }
-  .list li { padding: 5px 0; border-top: 1px solid var(--grid); display: flex; gap: 10px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); margin-top: var(--gap); }
+  .cols > div { margin-top: 0; }
+  .list { margin: 6px 0 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+  .list li { padding: 6px 0; border-top: 1px solid var(--grid); display: flex; gap: 10px; }
+  .list li:first-child { border-top: 0; }
   .list time { color: var(--mute); min-width: 92px; }
   .list span { min-width: 0; overflow-wrap: anywhere; }
   .cols > div { min-width: 0; }
-  .note { color: var(--mute); font-size: 12px; max-width: 72ch; }
+  .note { color: var(--mute); font-size: var(--fs-sm); max-width: 72ch; }
   .err { color: var(--bad); padding: 30px 0; }
-  .ctl { background: var(--panel); border-radius: 8px; padding: 10px 12px 8px; margin-top: 12px; }
+  .ctl { padding: var(--pad); margin-top: var(--gap); }
   .ctlrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
   .chip.act { color: var(--txt); border-color: var(--mute); }
   .chip.act:hover { border-color: var(--txt); }
   .chip.act.stop { border-color: var(--plan); color: var(--plan); }
   .goalrow { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; align-items: center; margin: 10px 0; }
-  .goalrow > span { color: var(--mute); font-size: 12px; }
+  .goalrow > span { color: var(--mute); font-size: var(--fs-sm); }
   .goalrow .bar { margin: 0; }
-  .tbl { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); margin-top: 6px; }
   .tbl th { text-align: right; font-weight: 400; color: var(--mute); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   .tbl th:first-child, .tbl td:first-child { text-align: left; }
   .tbl td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .tbl tr.act td { background: #2C3B47; font-weight: 600; }
+  .tbl tr.act td { background: var(--raised); font-weight: 600; }
   .tbl tr[data-p] { cursor: pointer; }
-  .tbl tr[data-p]:hover td { background: #27353F; }
+  .tbl tr[data-p]:hover td { background: var(--raised); }
   .tbl .spk { min-width: 96px; }
   .tbl .spk svg { display: inline-block; vertical-align: middle; }
   .tblwrap { overflow-x: auto; }
-  .terms { display: grid; grid-template-columns: 110px 1fr 70px; gap: 6px 10px; align-items: center; font-size: 12px; margin-top: 8px; }
+  .terms { display: grid; grid-template-columns: 110px 1fr 70px; gap: 6px 10px; align-items: center; font-size: var(--fs-sm); margin-top: 8px; }
   .terms .tb { position: relative; height: 16px; }
   .terms .tb i { position: absolute; left: 0; height: 7px; border-radius: 2px; }
   .terms .tb i.p { top: 0; background: var(--plan); } .terms .tb i.b { top: 9px; background: var(--base); opacity: .7; }
   .terms b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
   .act-sw { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 8px 0; }
   .hctl { display: grid; grid-template-columns: minmax(150px, 220px) 1fr 90px; gap: 4px 12px; align-items: center; padding: 6px 0; border-top: 1px solid var(--grid); }
-  .hctl label { font-size: 12px; }
-  .hctl small { grid-column: 1 / -1; color: var(--mute); font-size: 11px; margin-top: -2px; }
-  .hctl b { text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  .hctl label { font-size: var(--fs-sm); }
+  .hctl small { grid-column: 1 / -1; color: var(--mute); font-size: var(--fs-xs); margin-top: -2px; }
+  .hctl b { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-md); }
   .hctl input[type=range] { width: 100%; accent-color: var(--plan); }
-  .hctl input[type=time] { justify-self: start; width: 120px; background: var(--bg); color: var(--txt); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; font: inherit; color-scheme: dark; }
-  .hbox { background: var(--panel); border-radius: 8px; padding: 6px 12px 8px; margin: 6px 0 10px; }
-  .hbox h3 { font-size: 12.5px; margin: 4px 0 2px; font-weight: 600; }
-  .warnline { color: var(--sp); font-size: 11.5px; margin: 2px 0 4px; }
+  .hctl input[type=time] { justify-self: start; width: 120px; background: var(--bg); color: var(--txt); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px 6px; font: inherit; color-scheme: dark; }
+  .hbox { padding: 8px 14px 10px; margin: 8px 0 var(--gap); }
+  .hbox h3 { font-size: var(--fs-md); margin: 4px 0 2px; font-weight: 600; }
+  .warnline { color: var(--sp); font-size: var(--fs-sm); margin: 2px 0 4px; }
   @media (max-width: 700px) { .hctl { grid-template-columns: 1fr auto; } .hctl input[type=range] { grid-column: 1 / -1; grid-row: 2; } .hctl small { grid-row: 3; } }
   .act-sw .switch { margin-left: 0; }
   @media (max-width: 700px) { .goalrow { grid-template-columns: 1fr; gap: 4px; } }
@@ -188,7 +205,7 @@
     .wrap { padding: 10px 12px 20px; }
     .switch { margin-left: 0; }
     .cols { grid-template-columns: 1fr; }
-    .kpi b { font-size: 16px; }
+    .kpi b { font-size: var(--fs-lg); }
   }
 </style>
 </head>
@@ -213,7 +230,7 @@
     <div id="goalset"></div>
     <section id="paretoSec"><h2>Wat elk profiel nu zou doen <span class="legend">komende 36 u · klik op een rij om dat profiel te kiezen</span></h2>
       <div class="tblwrap"><table class="tbl" id="pareto"></table></div><p class="note" id="paretonote"></p></section>
-    <div class="cols" style="margin-top:12px">
+    <div class="cols">
       <div><h2>Opbouw van de kosten <span class="legend"><span><i style="border-top-color:var(--plan)"></i>plan</span><span><i style="border-top-color:var(--base)"></i>normaal</span></span></h2>
         <div class="terms" id="terms"></div></div>
       <div><h2>Comfortband en lucht</h2><ul class="list" id="bandinfo"></ul></div>
@@ -228,7 +245,7 @@
       <div id="odaily"></div></section>
     <div id="ocharts"></div>
     <div id="oplan"></div>
-    <div class="cols" style="margin-top:8px">
+    <div class="cols">
       <div><h2>Hoe betrouwbaar is de band?</h2><ul class="list" id="ocal"></ul></div>
       <div><h2>Voorspeld en gemeten</h2><ul class="list" id="ohist"></ul></div>
     </div>
@@ -259,7 +276,7 @@
       </div>
       <p class="note" id="ctlStatus"></p>
       <div id="panelHelpers"></div>
-      <div class="cols" style="margin-top:4px">
+      <div class="cols">
         <div><h2>Geleerd uit de data</h2><ul class="list" id="learned"></ul></div>
         <div><h2>Leermodus &amp; autoleermodus</h2><ul class="list" id="learnlist"></ul></div>
       </div>
@@ -271,13 +288,13 @@
   </div>
   <div id="params" hidden>
     <p class="note" id="parnote"></p>
-    <div class="cols" style="margin-top:4px">
+    <div class="cols">
       <div><h2>Weerstanden (R)</h2><table class="tbl" id="ptabR"></table>
         <p class="note">R = 1/G in K/W; "nu" = warmtestroom op dit moment (+ = de eerste knoop warmt de tweede op). De spark toont G over alle fits.</p></div>
       <div><h2>Capaciteiten (C) per knoop</h2><table class="tbl" id="ptabC"></table>
         <p class="note">C in MJ/K; τ = tijdconstante C/H in uren, ingedeeld zoals bij de prestatiebullets (licht/middel/zwaar). De spark toont C over alle fits (vanaf de eerstvolgende fit).</p></div>
     </div>
-    <div class="cols" style="margin-top:8px">
+    <div class="cols">
       <div><h2>Sleutelgetallen model</h2><table class="tbl" id="ptabK"></table>
         <p class="note">H_tr = transmissie (schil), H_vent = ventilatie, beide W/K; de gemeten referentie komt uit de energiemonitor.</p></div>
       <div><h2>Verloop gefitte parameters</h2><table class="tbl" id="phist"></table>
@@ -292,7 +309,7 @@
   <div id="network" hidden>
     <p class="note" id="netnote"></p>
     <div class="chart" id="netwrap"></div>
-    <div class="cols" style="margin-top:8px">
+    <div class="cols">
       <div><h2 id="selTitle">Klik op een knoop</h2><ul class="list" id="selList"></ul>
         <p class="note">Alle parameters, R's en C's staan in tabvorm op het tabblad Parameters.</p></div>
     </div>
@@ -1093,7 +1110,7 @@ function renderNetwork() {
   for (const [k, v] of Object.entries(sel.inputs || {})) rows.push([k, v]);
   const net = rows.reduce((a, r) => a + r[1], 0);
   rows.push(["netto (opwarmen +, afkoelen −)", net]);
-  $("#selList").innerHTML = rows.map(([a, v]) => `<li><time style="min-width:0;flex:1">${a}</time><span style="color:${v >= 0 ? C("plan") : C("water")};font-weight:600">${v >= 0 ? "+" : "−"}${fmtW(Math.abs(v))}</span></li>`).join("");
+  $("#selList").innerHTML = rows.map(([a, v]) => `<li><time class="grow">${a}</time><span style="color:${v >= 0 ? C("plan") : C("water")};font-weight:600">${v >= 0 ? "+" : "−"}${fmtW(Math.abs(v))}</span></li>`).join("");
 }
 
 // ---------- parameters-tab: het hele RC-netwerk in tabelvorm + prestatiebullets (fase 3-uitbreiding)
@@ -1813,8 +1830,8 @@ function renderHealth() {
   $("#checks").innerHTML = (D.health || []).map(h => `<li><span class="st ${h.status}"></span><div><b>${h.title}</b>
       ${h.detail ? `<small>${h.detail}</small>` : ""}${h.advice ? `<em>${h.advice}</em>` : ""}</div></li>`).join("") || "<li>Nog geen controles.</li>";
   const col = st => st === "ok" ? C("price") : (st === "niet ingesteld" || st.startsWith("geen zolder")) ? C("mute") : C("bad");
-  $("#ents").innerHTML = (lv.entities || []).filter(e => e.entity || e.level != null).map(e => `<li><time style="min-width:0;flex:1">${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}<br>
-      <span style="color:${C("mute")};font-size:11px">${e.entity || "–"}</span></time><span style="color:${col(e.status)}">${e.status}</span></li>`).join("");
+  $("#ents").innerHTML = (lv.entities || []).filter(e => e.entity || e.level != null).map(e => `<li><time class="grow">${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}<br>
+      <span class="small-mute">${e.entity || "–"}</span></time><span style="color:${col(e.status)}">${e.status}</span></li>`).join("");
   $("#copyReport").onclick = async () => {
     const rep = D.report;
     const txt = typeof rep === "string" ? rep : reportText(rep);
@@ -1854,7 +1871,7 @@ function renderSources() {
     $("#sources").innerHTML = rows.map(r => {
       const nm = r.key.includes("|") ? r.key.replace("|T", "") + " (temperatuur)" : (SRC_LBL[r.key] || r.key);
       const c = r.coverage >= .9 ? "price" : r.coverage >= .5 ? "sp" : "bad";
-      return `<li><time style="min-width:0;flex:1">${nm}<br><span style="color:${C("mute")};font-size:11px">${r.entity || ""}</span></time>` +
+      return `<li><time class="grow">${nm}<br><span class="small-mute">${r.entity || ""}</span></time>` +
         `<span style="color:${C(c)}">${Math.round(r.coverage * 100)} %</span></li>`; }).join("");
     $("#srcNote").textContent = `Dekking per reeks over de laatste ${num(S.days, 1)} dagen (recorder), ${S.age_min} min geleden opgehaald. ` +
       `Warmte voor de fit: ${HEAT_SRC[S.heat_source] || S.heat_source}.`;
@@ -1864,11 +1881,11 @@ function renderSources() {
   const h = hass(), s = h && h.states["sensor.hf_data_quality"], a = (s && s.attributes) || {};
   const zs = a.zone_sources || {};
   if (s && Object.keys(zs).length) {
-    $("#sources").innerHTML = Object.entries(zs).map(([z, v]) => `<li><time style="min-width:0;flex:1">${z}</time><span>${v}</span></li>`).join("");
+    $("#sources").innerHTML = Object.entries(zs).map(([z, v]) => `<li><time class="grow">${z}</time><span>${v}</span></li>`).join("");
     $("#srcNote").textContent = s.state === "ok" ? "Alle zones lezen hun primaire sensor (heat_flows)." : "Fallback actief (heat_flows).";
     return;
   }
-  $("#sources").innerHTML = `<li><time>Weekhistorie nog niet geladen<br><span style="color:${C("mute")};font-size:11px">wordt na de eerste cyclus uit de recorder gehaald</span></time></li>`;
+  $("#sources").innerHTML = `<li><time>Weekhistorie nog niet geladen<br><span class="small-mute">wordt na de eerste cyclus uit de recorder gehaald</span></time></li>`;
   $("#srcNote").textContent = "";
 }
 
@@ -1925,7 +1942,7 @@ function renderAppliances() {
   const h = hass(), s = h && h.states["sensor.mpc_appliance_correlations"], a = (s && s.attributes) || {};
   const ul = $("#appliances"), note = $("#appNote");
   if (!s) {
-    ul.innerHTML = `<li><time>Apparaten-leermodus nog niet beschikbaar<br><span style="color:${C("mute")};font-size:11px">deze leermodus wordt nog naar de HeatMind-integratie overgezet (volgt in een volgende versie)</span></time></li>`;
+    ul.innerHTML = `<li><time>Apparaten-leermodus nog niet beschikbaar<br><span class="small-mute">deze leermodus wordt nog naar de HeatMind-integratie overgezet (volgt in een volgende versie)</span></time></li>`;
     note.textContent = "";
     return;
   }
@@ -1939,27 +1956,27 @@ function renderAppliances() {
   const hist = a.n_hist || [];
   if (hist.length >= 2) {
     const hv = histSvg(hist);
-    rows += `<li><time style="min-width:0;flex:1">Leermodus-voortgang<br>` +
-      `<span style="color:${C("mute")};font-size:11px">${hv.last} metingen · ${hv.rate >= 0 ? "+" : ""}${num(hv.rate, 0)}/uur · analyse vanaf 160</span></time>${hv.svg}</li>`;
+    rows += `<li><time class="grow">Leermodus-voortgang<br>` +
+      `<span class="small-mute">${hv.last} metingen · ${hv.rate >= 0 ? "+" : ""}${num(hv.rate, 0)}/uur · analyse vanaf 160</span></time>${hv.svg}</li>`;
   }
-  rows += props.map(p => `<li><time style="min-width:0;flex:1">${p.appliance} → ${zl(p.zone)}<br>` +
-    `<span style="color:${C("mute")};font-size:11px">${p.delta_k >= 0 ? "▲" : "▼"} ${num(Math.abs(p.delta_k), 2)} K ` +
+  rows += props.map(p => `<li><time class="grow">${p.appliance} → ${zl(p.zone)}<br>` +
+    `<span class="small-mute">${p.delta_k >= 0 ? "▲" : "▼"} ${num(Math.abs(p.delta_k), 2)} K ` +
     `${p.delta_k >= 0 ? "warmer" : "kouder"} als hij aan staat (${p.window}, t=${num(p.t, 1)}` +
     `${p.kind === "switch" ? ", schakelaar" : `, gem. ${num(p.mean_w, 0)} W`})</span></time>` +
     `<span><button class="chip act" data-cmd="accept" data-appliance="${p.appliance}" data-zone="${p.zone}">accepteer</button> ` +
     `<button class="chip" data-cmd="reject" data-appliance="${p.appliance}" data-zone="${p.zone}">verwerp</button></span></li>`).join("");
-  rows += links.length ? links.map(l => `<li><time style="min-width:0;flex:1">${l.appliance} → ${zl(l.zone)}<br>` +
+  rows += links.length ? links.map(l => `<li><time class="grow">${l.appliance} → ${zl(l.zone)}<br>` +
     `<span style="color:${C("price")};font-size:11px">${l.dir === "koel" ? "▼ koelt" : "▲ verwarmt"} ${num(Math.abs(l.delta_k || 0), 2)} K als hij aan staat` +
     `${l.kind === "power" && l.w != null ? ` · nu ${num(l.w, 0)} W` : " · schakelaar"} · nu ${l.on ? "aan" : "uit"}` +
     ` · telt mee in het model</span></time>` +
     `<span><button class="chip" data-cmd="reset" data-appliance="${l.appliance}" data-zone="${l.zone}">herstel</button></span></li>`).join("") :
-    Object.entries(acc).map(([ap, z]) => `<li><time style="min-width:0;flex:1">${ap} → ${zl(z)}<br>` +
+    Object.entries(acc).map(([ap, z]) => `<li><time class="grow">${ap} → ${zl(z)}<br>` +
     `<span style="color:${C("price")};font-size:11px">geaccepteerd${gain(z) != null ? ` · winst nu ${gain(z)} W` : ""}</span></time>` +
     `<span><button class="chip" data-cmd="reset" data-appliance="${ap}" data-zone="${z}">herstel</button></span></li>`).join("");
   const bands = la.fan_bands || {};
-  rows += Object.entries(bands).map(([z, bs]) => `<li><time style="min-width:0;flex:1">Ventilator-banden · ${zl(z)}<br>` +
-    `<span style="color:${C("mute")};font-size:11px">balk = effect per Itho-stand t.o.v. de laagste stand (±1,5 K vol), hover voor t en n</span></time>${fanBandSvg(bs)}</li>`).join("");
-  ul.innerHTML = rows || `<li><time>Nog geen voorstellen of koppelingen.<br><span style="color:${C("mute")};font-size:11px">de app meet elke 5 min; eerste voorstellen na een halve dag data</span></time></li>`;
+  rows += Object.entries(bands).map(([z, bs]) => `<li><time class="grow">Ventilator-banden · ${zl(z)}<br>` +
+    `<span class="small-mute">balk = effect per Itho-stand t.o.v. de laagste stand (±1,5 K vol), hover voor t en n</span></time>${fanBandSvg(bs)}</li>`).join("");
+  ul.innerHTML = rows || `<li><time>Nog geen voorstellen of koppelingen.<br><span class="small-mute">de app meet elke 5 min; eerste voorstellen na een halve dag data</span></time></li>`;
   note.innerHTML = `${s.state} · <button class="chip" id="corrScan">nu scannen</button>`;
   $("#corrScan").onclick = () => corrCmd({ cmd: "scan" }, "Herscan apparaten", $("#corrScan"));
   ul.querySelectorAll("button[data-cmd]").forEach(b => b.onclick = () =>
@@ -2134,8 +2151,8 @@ function renderDetail() {
       box.className = "card";
       box.style.margin = "8px 0";
       box.innerHTML = `<div class="top"><h3>Apparaten &amp; ventilator in ${z.name}</h3></div>` +
-        (zlinks.length ? `<ul class="list">` + zlinks.map(l => `<li><time style="min-width:0;flex:1">${l.appliance}<br>` +
-          `<span style="color:${C("mute")};font-size:11px">${l.dir === "koel" ? "▼ koelt" : "▲ verwarmt"} ${num(Math.abs(l.delta_k || 0), 2)} K als hij aan staat` +
+        (zlinks.length ? `<ul class="list">` + zlinks.map(l => `<li><time class="grow">${l.appliance}<br>` +
+          `<span class="small-mute">${l.dir === "koel" ? "▼ koelt" : "▲ verwarmt"} ${num(Math.abs(l.delta_k || 0), 2)} K als hij aan staat` +
           `${l.kind === "power" && l.w != null ? ` · nu ${num(l.w, 0)} W` : " · schakelaar"} · nu ${l.on ? "aan" : "uit"} · telt mee in het model</span></time></li>`).join("") + `</ul>` : "") +
         (bs ? `<div class="sub" style="margin-top:6px">Ventilator-banden · ${z.name}</div>` + fanBandSvg(bs) : "");
       $("#charts").append(box);
