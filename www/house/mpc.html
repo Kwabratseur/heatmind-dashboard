@@ -1221,8 +1221,8 @@ function sw(target, label, entity, on, cmdLabel) {
   const b = document.createElement("button");
   b.className = "switch"; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", !!on);
   b.innerHTML = `<span class="track"></span><span>${label}</span>`;
-  b.onclick = () => { const nxt = b.getAttribute("aria-checked") !== "true";
-    if (callHA("input_boolean", nxt ? "turn_on" : "turn_off", { entity_id: entity }, (cmdLabel || label.replace(/\s*\(.*\)/, "")) + " " + (nxt ? "aan" : "uit"))) b.setAttribute("aria-checked", nxt); };
+  b.onclick = () => { const nxt = b.getAttribute("aria-checked") !== "true"; const dom = (entity || "").split(".")[0] || "switch";
+    if (callHA(dom, nxt ? "turn_on" : "turn_off", { entity_id: entity }, (cmdLabel || label.replace(/\s*\(.*\)/, "")) + " " + (nxt ? "aan" : "uit"))) b.setAttribute("aria-checked", nxt); };
   target.append(b);
 }
 // live helper state: inside HA from hass, otherwise from the JSON (read-only)
@@ -1234,12 +1234,13 @@ function helperState(e) {
   return { ...meta, live: false };
 }
 function helperControl(target, e, label, note, fmt) {
+  if (!e) return null;
   const s = helperState(e);
   if (s.state == null) return null;
   const row = document.createElement("div"); row.className = "hctl";
   const dom = e.split(".")[0];
   const lab = document.createElement("label"); lab.textContent = label; row.append(lab);
-  if (dom === "input_number") {
+  if (dom === "input_number" || dom === "number") {
     const r = document.createElement("input"); r.type = "range";
     r.min = s.min ?? 0; r.max = s.max ?? 100; r.step = s.step ?? 1; r.value = s.state; r.disabled = !s.live;
     r.setAttribute("aria-label", label);
@@ -1248,15 +1249,15 @@ function helperControl(target, e, label, note, fmt) {
       out.textContent = txt; return txt; };
     show(s.state);
     r.oninput = () => show(r.value);
-    r.onchange = () => callHA("input_number", "set_value", { entity_id: e, value: +r.value }, label + " → " + show(+r.value));
+    r.onchange = () => callHA(dom, "set_value", { entity_id: e, value: +r.value }, label + " → " + show(+r.value));
     row.append(r, out);
-  } else if (dom === "input_boolean") {
+  } else if (dom === "input_boolean" || dom === "switch") {
     const box = document.createElement("div"); row.append(box, document.createElement("span"));
     sw(box, s.state === "on" ? "aan" : "uit", e, s.state === "on");
-  } else if (dom === "input_datetime") {
+  } else if (dom === "input_datetime" || dom === "time") {
     const t = document.createElement("input"); t.type = "time"; t.value = String(s.state).slice(0, 5); t.disabled = !s.live;
     t.setAttribute("aria-label", label);
-    t.onchange = () => callHA("input_datetime", "set_datetime", { entity_id: e, time: t.value + ":00" }, label + " → " + t.value);
+    t.onchange = () => callHA(dom, dom === "time" ? "set_value" : "set_datetime", dom === "time" ? { entity_id: e, value: t.value + ":00" } : { entity_id: e, time: t.value + ":00" }, label + " → " + t.value);
     row.append(t, document.createElement("span"));
   }
   if (note) { const sm = document.createElement("small"); sm.textContent = note; row.append(sm); }
@@ -1313,12 +1314,12 @@ function renderGoals() {
     const c = document.createElement("div"); r.append(c); gs.append(r); return c; };
   // live standen: binnen HA lezen we de helpers rechtstreeks (direct actueel), anders uit de JSON
   const cur = e => liveState(e);
-  chips(row("Profiel"), G.profiles, cur(E.profile) ?? G.profile, o => callHA("input_select", "select_option", { entity_id: E.profile, option: o }, "Profiel: " + o));
+  chips(row("Profiel"), G.profiles, cur(E.profile) ?? G.profile, o => callHA((E.profile || "select").split(".")[0], "select_option", { entity_id: E.profile, option: o }, "Profiel: " + o));
   const pt = document.createElement("p"); pt.className = "note"; pt.style.margin = "-4px 0 6px";
   pt.textContent = `${cur(E.profile) ?? G.profile}: ${PROF_TXT[cur(E.profile) ?? G.profile] || ""} De engine past het per cyclus (±kwartier) toe.`; gs.append(pt);
-  chips(row("Luchtkwaliteit"), ["Ruim", "Normaal", "Zuinig"], cur(E.air) ?? G.air, o => callHA("input_select", "select_option", { entity_id: E.air, option: o }, "Lucht: " + o),
+  chips(row("Luchtkwaliteit"), ["Ruim", "Normaal", "Zuinig"], cur(E.air) ?? G.air, o => callHA((E.air || "select").split(".")[0], "select_option", { entity_id: E.air, option: o }, "Lucht: " + o),
     o => `${o} (${({ Ruim: 800, Normaal: 1000, Zuinig: 1200 })[o]} ppm)`);
-  chips(row("Comfortklasse (ATG)"), ["I", "II", "III"], cur(E.comfort_class) ?? G.cls, o => callHA("input_select", "select_option", { entity_id: E.comfort_class, option: o }, "Klasse " + o),
+  chips(row("Comfortklasse (ATG)"), ["I", "II", "III"], cur(E.comfort_class) ?? G.cls, o => callHA((E.comfort_class || "select").split(".")[0], "select_option", { entity_id: E.comfort_class, option: o }, "Klasse " + o),
     o => `klasse ${o}`);
   const nightOn = cur(E.night) != null ? cur(E.night) === "on" : !!G.night;
   const n = row("Nachtverlaging");
@@ -1371,7 +1372,7 @@ function renderGoals() {
       P.rows.map(r => `<tr data-p="${r.profile}" class="${r.active ? "act" : ""}"><td>${r.profile}</td>${cols.map(([k, , d]) =>
         `<td style="${r[k] != null && r[k] <= best[k] + 1e-9 && P.rows.some(q => (q[k] ?? 0) > r[k] + 1e-9) ? `color:${C("price")}` : ""}">${num(r[k], d)}</td>`).join("")}</tr>`).join("");
     tb.querySelectorAll("tr[data-p]").forEach(tr => tr.onclick = () => {
-      if (callHA("input_select", "select_option", { entity_id: E.profile, option: tr.dataset.p }, "Profiel: " + tr.dataset.p)) { tb.querySelectorAll("tr").forEach(x => x.classList.toggle("act", x === tr)); } });
+      if (callHA((E.profile || "select").split(".")[0], "select_option", { entity_id: E.profile, option: tr.dataset.p }, "Profiel: " + tr.dataset.p)) { tb.querySelectorAll("tr").forEach(x => x.classList.toggle("act", x === tr)); } });
     $("#paretonote").textContent = `Berekend ${fmtT(P.t * 1000)} (elk uur, ${num(P.seconds, 1)} s). Groen = beste waarde in die kolom. ` +
       "De andere profielen krijgen één optimalisatieronde vanuit het actieve plan; kleine verschillen zijn dus indicatief.";
   } else { tb.innerHTML = ""; $("#paretonote").textContent = "De vergelijking wordt elk uur berekend; even geduld na een herstart."; }
@@ -1467,6 +1468,7 @@ function renderCooling() {
 
 // ---------- 7-day outlook, HACS payload: de integratie levert ev_windows + pareto (geen uurlijkse band-arrays)
 function renderOutlookHacs(O) {
+  O = O || {};
   const dayLbl = d => new Date(d + "T12:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
   const sn = D.snap || {};
   const snEl = $("#snapnote");
@@ -1474,26 +1476,32 @@ function renderOutlookHacs(O) {
     snEl.hidden = false;
     snEl.textContent = `Koufront gedetecteerd in de vooruitblik (sterkte ${num(sn.strength, 2)}). Het MPC-plan houdt hier rekening mee.`;
   } else snEl.hidden = true;
-  const ev = (O.ev_windows || []).filter(d => d.windows && d.windows.length);
-  $("#odaily").innerHTML = ev.length
-    ? `<div class="tblwrap"><table class="tbl"><tr><th>dag</th><th>aanbevolen laadvensters</th><th>kWh</th></tr>` +
-      ev.map(d => `<tr><td>${dayLbl(d.date)}</td><td>${d.windows.map(w => {
-          const t0 = new Date(w.start), t1 = new Date(t0.getTime() + (w.hours || 0) * 3600e3);
-          return `${t0.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}\u2013${t1.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })} (${num(w.kwh, 1)} kWh${w.avg_price != null ? `, ${num(w.avg_price * 100, 1)} ct` : ""})`;
-        }).join("<br>")}</td><td>${d.kwh == null ? "\u2013" : num(d.kwh, 1)}</td></tr>`).join("") + `</table></div>`
-    : `<p class="note">Nog geen aanbevolen EV-laadvensters voor de komende dagen.</p>`;
-  const rows = ((O.pareto || {}).rows || (D.pareto || {}).rows || []);
-  $("#ocharts").innerHTML = rows.length
-    ? `<section><h2>Wat elk profiel deze week zou kosten <span class="legend">komende 36 u</span></h2>
-       <div class="tblwrap"><table class="tbl"><tr><th>Profiel</th><th>kWh</th><th>energie</th><th>starts</th></tr>` +
-      rows.map(r => `<tr class="${r.active ? "act" : ""}"><td>${r.profile}${r.active ? " \u00b7 actief" : ""}</td><td>${num(r.kwh, 1)}</td><td>\u20ac ${num(r.energie, 2)}</td><td>${num(r.starts, 0)}</td></tr>`).join("") +
-      `</table></div></section>`
-    : `<p class="note">Nog geen profielvergelijking beschikbaar.</p>`;
-  const alerts = O.comfort_alerts || [];
-  $("#oplan").innerHTML = alerts.length
-    ? `<section><h2>Comfortrisico's komende week</h2><ul class="list">` +
-      alerts.map(a => `<li><span>${typeof a === "string" ? a : [a.name, a.date, a.detail].filter(Boolean).join(" \u00b7 ")}</span></li>`).join("") + `</ul></section>`
-    : `<p class="note">Geen comfortrisico's gemeld voor de komende week.</p>`;
+  try {
+    const ev = O.ev_windows || [];
+    $("#odaily").innerHTML = ev.length
+      ? `<div class="tblwrap"><table class="tbl"><tr><th>dag</th><th>aanbevolen laadvensters</th><th>kWh</th></tr>` +
+        ev.map(d => `<tr><td>${dayLbl(d.date)}</td><td>${(d.windows || []).length ? d.windows.map(w => {
+            const t0 = new Date(w.start), t1 = new Date(t0.getTime() + (w.hours || 0) * 3600e3);
+            return `${t0.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}\u2013${t1.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })} (${num(w.kwh, 1)} kWh${w.avg_price != null ? `, ${num(w.avg_price * 100, 1)} ct` : ""})`;
+          }).join("<br>") : "geen vensters"}</td><td>${d.kwh == null ? "\u2013" : num(d.kwh, 1)}</td></tr>`).join("") + `</table></div>`
+      : `<p class="note">Nog geen EV-laadvensters voor de komende 7 dagen.</p>`;
+  } catch (e) { $("#odaily").innerHTML = `<p class="note">EV-vensters: ${e.message}</p>`; }
+  try {
+    const rows = ((O.pareto || {}).rows || (D.pareto || {}).rows || (D.goals || {}).pareto?.rows || []);
+    $("#ocharts").innerHTML = rows.length
+      ? `<section><h2>Wat elk profiel deze week zou kosten <span class="legend">komende 36 u</span></h2>
+         <div class="tblwrap"><table class="tbl"><tr><th>Profiel</th><th>kWh</th><th>energie</th><th>starts</th></tr>` +
+        rows.map(r => `<tr class="${r.active ? "act" : ""}"><td>${r.profile}${r.active ? " \u00b7 actief" : ""}</td><td>${num(r.kwh, 1)}</td><td>\u20ac ${num(r.energie, 2)}</td><td>${num(r.starts, 0)}</td></tr>`).join("") +
+        `</table></div></section>`
+      : `<p class="note">Nog geen profielvergelijking beschikbaar (wordt elk uur berekend).</p>`;
+  } catch (e) { $("#ocharts").innerHTML = `<p class="note">Profielvergelijking: ${e.message}</p>`; }
+  try {
+    const alerts = O.comfort_alerts || [];
+    $("#oplan").innerHTML = alerts.length
+      ? `<section><h2>Comfortrisico's komende week</h2><ul class="list">` +
+        alerts.map(a => `<li><span>${typeof a === "string" ? a : [a.name, a.date, a.detail].filter(Boolean).join(" \u00b7 ")}</span></li>`).join("") + `</ul></section>`
+      : `<p class="note">Geen comfortrisico's gemeld voor de komende week.</p>`;
+  } catch (e) { $("#oplan").innerHTML = `<p class="note">${e.message}</p>`; }
   $("#ocal").innerHTML = `<li><time>Band</time><span>De HACS-vooruitblik levert vensters en profielkosten; een uurlijkse p10\u2013p90 band wordt (nog) niet meegeleverd.</span></li>`;
   $("#ohist").innerHTML = `<li>De vergelijking gemeten vs voorspeld per dag is een AppDaemon-functie; de HACS-integratie levert die (nog) niet.</li>`;
 }
@@ -2087,6 +2095,19 @@ function header() {
     ab.onclick = () => callHA("mpc_heating", "presence_control", PR.away_active ? { away: false } : { away: true, away_hours: awayH }, PR.away_active ? "Terug (auto)" : "Ik ben weg");
     vb.append(ab);
   }
+  // per-kamer voorkeur warmer/koeler in de topbalk (number.mpc_heating_voorkeur_<zone>, ±0,5 K)
+  const zp = ((D.goals || {}).entities || {}).zone_pref_prefix || "number.mpc_heating_voorkeur_";
+  (D.zones || []).forEach(z => {
+    const grp = document.createElement("span"); grp.className = "zpref"; grp.style.cssText = "display:inline-flex;gap:2px;align-items:center";
+    const adj = d => { const e = zp + z.id, cur = h && h.states[e] && isFinite(parseFloat(h.states[e].state)) ? parseFloat(h.states[e].state) : 0;
+      callHA("number", "set_value", { entity_id: e, value: Math.round((cur + d) * 10) / 10 }, `${z.name} ${d > 0 ? "+" : "−"}0,5 K`); };
+    const mn = document.createElement("button"); mn.className = "chip mini"; mn.textContent = "−";
+    mn.title = `${z.name} koeler (−0,5 K)`; mn.onclick = () => adj(-0.5);
+    const lb = document.createElement("span"); lb.className = "ax"; lb.textContent = z.name;
+    const pl = document.createElement("button"); pl.className = "chip mini"; pl.textContent = "+";
+    pl.title = `${z.name} warmer (+0,5 K)`; pl.onclick = () => adj(0.5);
+    grp.append(mn, lb, pl); vb.append(grp);
+  });
   // zone + range chips
   const zb = $("#zones"); zb.innerHTML = "";
   [...(D.zones || []), ...(D.uncontrolled || [])].forEach((z, i) => {
@@ -2095,17 +2116,6 @@ function header() {
     if (i >= D.zones.length) b.title = "Ongestuurde kamer: alleen voorspeld";
     b.onclick = () => { ui.zone = i; header(); render(); };
     zb.append(b);
-  });
-  // per-kamer voorkeur warmer/koeler (number.mpc_heating_voorkeur_<zone>, ±0,5 K)
-  const zp = ((D.goals || {}).entities || {}).zone_pref_prefix || "number.mpc_heating_voorkeur_";
-  (D.zones || []).forEach(z => {
-    const adj = d => { const e = zp + z.id, cur = h && h.states[e] && isFinite(parseFloat(h.states[e].state)) ? parseFloat(h.states[e].state) : 0;
-      callHA("number", "set_value", { entity_id: e, value: Math.round((cur + d) * 10) / 10 }, `${z.name} ${d > 0 ? "+" : "−"}0,5 K`); };
-    const mn = document.createElement("button"); mn.className = "chip mini"; mn.textContent = "−";
-    mn.title = `${z.name} koeler (−0,5 K)`; mn.onclick = () => adj(-0.5);
-    const pl = document.createElement("button"); pl.className = "chip mini"; pl.textContent = "+";
-    pl.title = `${z.name} warmer (+0,5 K)`; pl.onclick = () => adj(0.5);
-    zb.append(mn, pl);
   });
   const rb = $("#ranges"); rb.innerHTML = "";
   [[12, "12 u terug"], [24, "24 u terug"], [48, "48 u terug"]].forEach(([v, l]) => {
