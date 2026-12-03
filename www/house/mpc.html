@@ -1663,6 +1663,17 @@ function renderControls() {
   }
 }
 
+function reportText(rep) {
+  const lv = rep || {};
+  const lines = [`# MPC diagnoserapport (${D.source || "bron onbekend"})`, `Niveau: ${lv.level ?? "?"} ${lv.level_text ? "" : ""}`, ""];
+  if (lv.caps) lines.push("Capabilities: " + Object.entries(lv.caps).map(([k, v]) => `${k}=${v}`).join(", "));
+  lines.push("", "## Controles");
+  (D.health || []).forEach(h => lines.push(`- [${h.status}] ${h.title}${h.detail ? ": " + h.detail : ""}${h.advice ? " — " + h.advice : ""}`));
+  lines.push("", "## Entiteiten");
+  (lv.entities || []).forEach(e => lines.push(`- ${e.role}: ${e.entity || "-"} (${e.status})`));
+  return lines.join("\n");
+}
+
 function renderHealth() {
   const rep = D.report || {};
   const lv = Object.assign({ level: -1, level_text: {}, level_gains: {}, next: [], entities: [] }, rep, D.level || {});
@@ -1681,10 +1692,18 @@ function renderHealth() {
   $("#ents").innerHTML = (lv.entities || []).filter(e => e.entity || e.level != null).map(e => `<li><time style="min-width:0;flex:1">${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}<br>
       <span style="color:${C("mute")};font-size:11px">${e.entity || "–"}</span></time><span style="color:${col(e.status)}">${e.status}</span></li>`).join("");
   $("#copyReport").onclick = async () => {
-    try { await navigator.clipboard.writeText(D.report || ""); $("#copied").textContent = "gekopieerd"; }
-    catch (err) {
-      const ta = document.createElement("textarea"); ta.value = D.report || ""; document.body.append(ta); ta.select();
-      document.execCommand("copy"); ta.remove(); $("#copied").textContent = "gekopieerd";
+    const rep = D.report;
+    const txt = typeof rep === "string" ? rep : reportText(rep);
+    try {
+      await navigator.clipboard.writeText(txt);
+      $("#copied").textContent = "gekopieerd (" + txt.length + " tekens)";
+    } catch (err) {
+      const ta = document.createElement("textarea");
+      ta.value = txt; ta.style.cssText = "position:fixed;inset:10% 5%;z-index:99";
+      document.body.append(ta); ta.focus(); ta.select();
+      const ok = document.execCommand("copy");
+      $("#copied").textContent = ok ? "gekopieerd" : "selecteer alles en kopieer handmatig (Ctrl+C)";
+      if (ok) ta.remove();
     }
   };
   renderSources();
