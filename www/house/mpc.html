@@ -348,7 +348,7 @@ function watchLive() {
 function el(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
 const fmtT = ms => new Date(ms).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
 const fmtD = ms => new Date(ms).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric" });
-const num = (v, d = 1) => v == null ? "–" : v.toFixed(d).replace(".", ",");
+const num = (v, d = 1) => { const n = Number(v); return v == null || isNaN(n) ? "–" : n.toFixed(d).replace(".", ","); };
 
 // ---------- data shaping: one time axis, past then future
 function axis() {
@@ -1250,20 +1250,25 @@ function renderGoals() {
   const gs = $("#goalset"); gs.innerHTML = "";
   const PR = D.presence || {};
   {
-    const card = document.createElement("div"); card.className = "goalrow"; card.id = "presenceCard";
+    const card = document.createElement("div"); card.className = "hbox"; card.id = "presenceCard";
     const away = PR.away_k != null ? PR.away_k : 2;
     const drop = PR.drop_applied_k || 0;
     const h = hass();
     const persons = h ? Object.keys(h.states).filter(e => e.startsWith("person.")) : [];
     const pTxt = persons.length ? persons.map(p => `${p.split(".").pop()}: ${h.states[p].state}`).join(", ") : "geen person.* entiteiten";
-    const cur = (D.zones || []).map(z => `${z.name} ${z.sp != null && z.sp.length ? num(z.sp[0], 1) : "?"}°C`).join(", ");
-    const awayTxt = (D.zones || []).map(z => `${z.name} ${z.sp != null && z.sp.length ? num(z.sp[0] - drop, 1) : "?"}°C`).join(", ");
-    card.innerHTML = `<span><b>Presence</b><br>
-      <small>entiteit: ${PR.entity || "–"}${PR.override_entity ? ` · override: ${PR.override_entity} (${PR.override_state || "?"})` : ""}<br>
-      status: <b>${PR.present === null || PR.present === undefined ? "onbekend (niets geconfigureerd)" : (PR.present ? "aanwezig" : "afwezig")}</b><br>
-      bij afwezigheid: setpoints −${away} K × massafactor ${PR.mass_factor != null ? PR.mass_factor : 1} → nu −${drop} K<br>
-      huidig: ${cur}<br>bij afwezig: ${awayTxt}<br>
-      personen in HA: ${pTxt}${PR.auto ? "<br>auto-modus: iemand home = aanwezig; schakel met de Presence-chip bovenin (override)" : ""}${PR.away_active ? `<br><b>weg tot ${new Date(PR.away_until * 1000).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })} (nog ${num(Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000), 1)} u)</b>` : ""}${PR.predicted !== null && PR.predicted !== undefined ? `<br>voorspeld (geleerd): <b>${PR.predicted ? "aanwezig" : "afwezig"}</b> · predictie volgen: ${PR.predict === false ? "uit" : "aan"}` : ""}</small></span>`;
+    const dl = (k, v) => `<dt style="color:var(--mute)">${k}</dt><dd style="margin:0">${v}</dd>`;
+    const rows = (D.zones || []).map(z => {
+      const sp = z.sp != null && z.sp.length ? z.sp[0] : null;
+      return `<tr><td>${z.name}</td><td>${sp != null ? num(sp, 1) + " &deg;C" : "–"}</td><td>${sp != null ? num(sp - drop, 1) + " &deg;C" : "–"}</td></tr>`;
+    }).join("");
+    card.innerHTML = `<h3>Presence</h3>
+      <dl style="display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:12px;margin:4px 0 8px">
+        ${dl("entiteit", `${PR.entity || "–"}${PR.override_entity ? ` · override: ${PR.override_entity} (${PR.override_state || "?"})` : ""}`)}
+        ${dl("status", `<b>${PR.present === null || PR.present === undefined ? "onbekend" : (PR.present ? "aanwezig" : "afwezig")}</b>${PR.predicted !== null && PR.predicted !== undefined ? ` · voorspeld: ${PR.predicted ? "aanwezig" : "afwezig"} (predictie ${PR.predict === false ? "uit" : "aan"})` : ""}`)}
+        ${dl("bij afwezigheid", `setpoints −${away} K × massafactor ${PR.mass_factor != null ? PR.mass_factor : 1} → nu −${num(drop, 1)} K${PR.away_active ? ` · <b>weg tot ${new Date(PR.away_until * 1000).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })} (nog ${num(Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000), 1)} u)</b>` : ""}`)}
+        ${dl("personen in HA", `${pTxt}${PR.auto ? " · auto-modus: iemand home = aanwezig" : ""}`)}
+      </dl>
+      <div class="tblwrap"><table class="tbl"><thead><tr><th>Ruimte</th><th>nu</th><th>bij afwezig</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     gs.append(card);
     const ctr = document.createElement("div"); ctr.className = "goalrow";
     ctr.innerHTML = `<span>Instellingen</span>`;

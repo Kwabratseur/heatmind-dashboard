@@ -504,7 +504,7 @@ function bindKamerHover(r) {
   r.addEventListener('mousemove', e => {
     const naam = r.dataset.naam, zz = ZONES[r.dataset.zone] || {}, H = getHass();
     const s = zz.t && H && H.states[zz.t], T = s && parseFloat(s.state);
-    tip.innerHTML = `<b>${naam}</b><div class="r"><span>temperature</span><span>${isNaN(T) ? '–' : T.toFixed(1)} °C</span></div>`;
+    tip.innerHTML = `<b>${naam}</b><div class="r"><span>temperature</span><span>${T == null || isNaN(T) ? '–' : Number(T).toFixed(1)} °C</span></div>`;
     tip.style.display = 'block';
     tip.style.left = Math.min(e.clientX + 16, innerWidth - 270) + 'px';
     tip.style.top = (e.clientY + 14) + 'px';
@@ -537,7 +537,7 @@ function renderLayoutRooms(layout) {
     t1.textContent = r.name;
     const t2 = document.createElementNS(NS, 'text');
     t2.setAttribute('x', x + 10); t2.setAttribute('y', y + 52); t2.setAttribute('font-size', '13'); t2.setAttribute('fill', '#fffc');
-    t2.textContent = isNaN(t) ? '' : t.toFixed(1) + ' °C';
+    t2.textContent = t == null || isNaN(t) ? '' : Number(t).toFixed(1) + ' °C';
     g.appendChild(rect); g.appendChild(t1); g.appendChild(t2);
     if (!ZONES[id]) ZONES[id] = { t: r.entity || null, rad: null }; else if (r.entity) ZONES[id].t = r.entity;
     bindKamerHover(rect);
@@ -581,9 +581,9 @@ document.querySelectorAll('.kamer').forEach(r => {
     const T = SNAP.T[z], SP = SNAP.sp[z], RH = SNAP.rh[z], CO2 = SNAP.co2[z],
           RAD = SNAP.rad[z], Q = SNAP.hf_loss ? SNAP.hf_loss[z] : null;
     let rij = (v, l, s) => `<div class="r"><span>${l}</span><span>${v === null || v === undefined ? '–' : v}${s || ''}</span></div>`;
-    tip.innerHTML = `<b>${naam}</b>` + rij(T === undefined ? null : T.toFixed(1), 'temperature', ' °C')
-      + rij(SP === undefined ? null : SP.toFixed(1), 'setpoint', ' °C')
-      + rij(RH === undefined ? null : RH.toFixed(0), 'humidity', ' %RH')
+    tip.innerHTML = `<b>${naam}</b>` + rij(T == null || isNaN(T) ? null : Number(T).toFixed(1), 'temperature', ' °C')
+      + rij(SP == null || isNaN(SP) ? null : Number(SP).toFixed(1), 'setpoint', ' °C')
+      + rij(RH == null || isNaN(RH) ? null : Number(RH).toFixed(0), 'humidity', ' %RH')
       + rij(CO2 || null, 'CO₂', ' ppm')
       + rij(RAD === undefined ? null : (RAD ? 'heat demand' : 'off'), 'radiator')
       + rij(Q || null, 'loss (hf)', ' W');
