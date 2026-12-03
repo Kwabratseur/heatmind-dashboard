@@ -1834,7 +1834,7 @@ function renderPresencePred() {
     return el;
   }
   const days = ["zo", "ma", "di", "wo", "do", "vr", "za"];
-  const CW = 15, CH = 11, LW = 32, rows = 7, TOP = 20;
+  const CW = 15, CH = 11, LW = 32, rows = 7, TOP = 28;
   const W = LW + 24 * CW;
   const grid = items => {
     let s = "";
@@ -1853,9 +1853,9 @@ function renderPresencePred() {
   const H1 = TOP + rows * CH + 6, H = H1 + 24 + rows * CH + 8;
   el.innerHTML = `<div class="top"><h3>Presence — gemeten vs voorspeld</h3>
     <span class="tag">${PR.predict === false ? "predictie uit" : "predictie aan"}${PR.away_active ? " · weg-timer actief" : ""}</span></div>
-    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:470px;margin-top:4px" role="img" aria-label="Presence historie en voorspelling">
-      <text x="0" y="12" class="ax">afgelopen 7 dagen (gemeten)</text>${grid(hist)}
-      <text x="0" y="${H1 + 14}" class="ax">komende 7 dagen (voorspeld uit weekpatroon)</text>${grid(pred)}
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:470px;margin-top:12px" role="img" aria-label="Presence historie en voorspelling">
+      <text x="0" y="18" class="ax">afgelopen 7 dagen (gemeten)</text>${grid(hist)}
+      <text x="0" y="${H1 + 18}" class="ax">komende 7 dagen (voorspeld uit weekpatroon)</text>${grid(pred)}
     </svg>
     <p class="sub">oranje = iemand thuis · grijs = niemand thuis. Boven de historie, onder de voorspelling per weekdag/uur.</p>`;
   return el;
@@ -2107,13 +2107,14 @@ async function fetchFirstJson(rel) {
 async function load() {
   try {
     D = await fetchFirstJson("mpc.json");
-    header();
-    render();
-    watchLive();
-    document.querySelectorAll("[data-busy]").forEach(b => { delete b.dataset.busy; b.removeAttribute("aria-disabled"); });
   } catch (e) {
     $("#charts").innerHTML = `<p class="err">Geen MPC-data gevonden. Draait de mpc_heating-integratie (HACS) of de AppDaemon-app mpc_engine? (${e.message})</p>`;
+    return;
   }
+  try { header(); } catch (e) { console.error("header", e); }
+  try { render(); } catch (e) { console.error("render", e); $("#overview").innerHTML = `<p class="err">Weergave-fout: ${e.message}</p>`; }
+  try { watchLive(); } catch (e) { /* niet fataal */ }
+  document.querySelectorAll("[data-busy]").forEach(b => { delete b.dataset.busy; b.removeAttribute("aria-disabled"); });
 }
 
 $("#toggle").onclick = () => {
@@ -2141,7 +2142,7 @@ async function loadLive() {
     if (JSON.stringify(nv) !== JSON.stringify(D.now_values)) {
       D.now_values = nv;
       if (j.mode) D.mode = j.mode;
-      header(); render();
+      try { header(); render(); } catch (e) { console.error("live render", e); }
     }
   } catch (e) { /* geen live.json (nog niet geschreven of live_interval_s=0): de 30 s-poll van mpc.json blijft leidend */ }
 }
