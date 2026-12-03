@@ -1502,7 +1502,21 @@ function renderOutlookHacs(O) {
         alerts.map(a => `<li><span>${typeof a === "string" ? a : [a.name, a.date, a.detail].filter(Boolean).join(" \u00b7 ")}</span></li>`).join("") + `</ul></section>`
       : `<p class="note">Geen comfortrisico's gemeld voor de komende week.</p>`;
   } catch (e) { $("#oplan").innerHTML = `<p class="note">${e.message}</p>`; }
-  $("#ocal").innerHTML = `<li><time>Band</time><span>De HACS-vooruitblik levert vensters en profielkosten; een uurlijkse p10\u2013p90 band wordt (nog) niet meegeleverd.</span></li>`;
+  try {   // uurlijkse grafieken uit de plan-reeksen (zonder p10-p90 band; die berekent de HACS-outlook niet)
+    const t = axis();
+    const common = { t, i0: 0, i1: t.length - 1, iNow: D.n_past, tickHours: 12 };
+    chart({ ...common, into: $("#ocharts"), title: "Elektrisch vermogen warmtepomp (gemeten + MPC-plan)", unit: " W", zero: true, fmt: v => Math.round(v), series: [
+      { name: "gemeten", data: pastOnly(D.past.P), color: C("meas"), area: true, opacity: .25 },
+      { name: "MPC-plan", data: cat(D.past.P_plan, D.future.P), color: C("plan"), width: 2 }] });
+    chart({ ...common, into: $("#ocharts"), title: "Buitentemperatuur (gemeten + verwachting)", unit: " \u00b0C", series: [
+      { name: "gemeten", data: pastOnly(D.past.To), color: C("meas"), width: 1.8 },
+      { name: "verwachting", data: futOnly(D.future.To), color: C("water"), width: 1.8 }] });
+    chart({ ...common, into: $("#ocharts"), title: "Stroomprijs (nu + dagprijzen / voorspelling)", unit: " \u20ac/kWh", series: [
+      { name: "prijs", data: cat(D.past.price, D.future.price), color: C("price"), step: true, width: 1.8 }] });
+    if ((D.future.pv || []).some(v => v != null)) chart({ ...common, into: $("#ocharts"), title: "Zon (Solcast verwachting)", unit: " W", zero: true, fmt: v => Math.round(v), series: [
+      { name: "PV", data: futOnly(D.future.pv), color: C("pv"), area: true, opacity: .3 }] });
+  } catch (e) { /* grafieken zijn optioneel */ }
+  $("#ocal").innerHTML = `<li><time>Band</time><span>De HACS-vooruitblik levert vensters en profielkosten; een uurlijkse p10\u2013p90 betrouwbaarheidsband wordt (nog) niet berekend.</span></li>`;
   $("#ohist").innerHTML = `<li>De vergelijking gemeten vs voorspeld per dag is een AppDaemon-functie; de HACS-integratie levert die (nog) niet.</li>`;
 }
 
