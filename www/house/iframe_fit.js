@@ -7,7 +7,7 @@
   const script = document.currentScript || { dataset: {} };
   const mode = script.dataset.fit || "content";
   const target = script.dataset.target;
-  let last = 0, queued = false;
+  let last = 0, queued = false, shrinkSince = 0;
   function frame() { try { return window.frameElement; } catch (e) { return null; } }
   function measure(f) {
     if (mode === "viewport") {
@@ -37,6 +37,14 @@
       return;
     }
     if (!h || Math.abs(h - last) < 2) return;
+    // grow at once, shrink only when the smaller height holds for a moment: a re-render briefly empties
+    // a section (slider, tab switch, data refresh) and shrinking on that left a black block under the card
+    if (h < last) {
+      const now = Date.now();
+      if (!shrinkSince) shrinkSince = now;
+      if (now - shrinkSince < 1200) { setTimeout(soon, 400); return; }
+    }
+    shrinkSince = 0;
     last = h;
     if (root) {
       if (root.dataset.fitPad === undefined) root.dataset.fitPad = root.style.paddingTop;   // HA's aspect ratio
