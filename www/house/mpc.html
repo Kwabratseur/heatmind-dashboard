@@ -1853,7 +1853,7 @@ function renderPresencePred() {
   const H1 = TOP + rows * CH + 6, H = H1 + 24 + rows * CH + 8;
   el.innerHTML = `<div class="top"><h3>Presence — gemeten vs voorspeld</h3>
     <span class="tag">${PR.predict === false ? "predictie uit" : "predictie aan"}${PR.away_active ? " · weg-timer actief" : ""}</span></div>
-    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:560px;margin-top:4px" role="img" aria-label="Presence historie en voorspelling">
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:470px;margin-top:4px" role="img" aria-label="Presence historie en voorspelling">
       <text x="0" y="12" class="ax">afgelopen 7 dagen (gemeten)</text>${grid(hist)}
       <text x="0" y="${H1 + 14}" class="ax">komende 7 dagen (voorspeld uit weekpatroon)</text>${grid(pred)}
     </svg>
