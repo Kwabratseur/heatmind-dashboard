@@ -13,7 +13,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.6.3";   // set by tools/release.sh; shown as "ingebed v…" and busts the iframe cache
+  window.__heatmindDashV = "1.6.4";   // set by tools/release.sh; shown as "ingebed v…" and busts the iframe cache
 
   function st(hass, eid) { return (hass && hass.states[eid]) || {}; }
 
@@ -390,6 +390,7 @@
     { type: "heatmind-outlook-card", name: "HeatMind — vooruitblik 7 dagen", description: "Koufront, EV-vensters, accuplan, eilandbedrijf, comfortrisico's" },
     { type: "heatmind-page", name: "HeatMind — full page (house / MPC)", description: "Serves house_overview.html or mpc.html automatically via /hacsfiles (page: house|mpc)" });
 })();
+
 
 
 
