@@ -2114,7 +2114,9 @@ $("#toggle").onclick = () => {
 };
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 150); });
 load();
-setInterval(load, 30000);
+// mpc.json-poll is de zware payload: op de detail-pagina verdunnen naar 60 s (live.json blijft elke 5 s)
+function scheduleLoad() { setTimeout(async () => { await load(); scheduleLoad(); }, ui.view === "detail" ? 60000 : 30000); }
+scheduleLoad();
 
 // near-realtime meetwaarden: live.json wijzigt elke live_interval_s (standaard 60 s), mpc.json pas per
 // 15-min cyclus. Poll elke 5 s, maar herteken alleen als de waarden echt anders zijn (~1x per minuut).
