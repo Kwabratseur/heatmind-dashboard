@@ -33,6 +33,28 @@
   .switch[aria-checked=true] .track::after { transform: translateX(18px); }
   .switch:focus-visible { outline: 2px solid var(--water); outline-offset: 3px; border-radius: 6px; }
   .bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; }
+  /* view tabs: one line, underline for the active view, scrolls sideways on a phone */
+  /* presence card: two day x hour grids that use the full card width */
+  .presence .pwrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px 28px; margin-top: 10px; }
+  .presence .phead { color: var(--mute); font-size: 12px; margin-bottom: 4px; }
+  .presence .prow { display: grid; grid-template-columns: 44px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; margin-bottom: 2px; }
+  .presence .prow > span { color: var(--mute); font-size: 11px; white-space: nowrap; }
+  .presence .prow.axis i { font-style: normal; color: var(--mute); font-size: 10px; }
+  .presence .prow b { display: block; height: 13px; border-radius: 2px; }
+  .presence b.on, .presence .pk.on { background: var(--plan); opacity: .85; }
+  .presence b.off, .presence .pk.off { background: var(--line); }
+  .presence b.na, .presence .pk.na { background: transparent; border: 1px dashed var(--grid); }
+  .presence b.now { outline: 1.5px solid var(--txt); outline-offset: 1px; }
+  .presence .pk { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+  .tabs { display: flex; gap: 2px; margin: 14px 0 4px; border-bottom: 1px solid var(--line);
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--mute);
+    font: inherit; font-size: 13px; padding: 8px 12px 7px; cursor: pointer; white-space: nowrap; }
+  .tab:hover { color: var(--txt); }
+  .tab[aria-selected=true] { color: var(--txt); border-bottom-color: var(--plan); font-weight: 600; }
+  .tab:focus-visible { outline: 2px solid var(--water); outline-offset: -2px; border-radius: 4px; }
+  .status .meta { color: var(--mute); opacity: .8; }
   .chip { border: 1px solid var(--line); background: none; color: var(--mute); font: inherit; font-size: 12px;
     padding: 5px 11px; border-radius: 14px; cursor: pointer; }
   .chip.unc { border-style: dashed; }
@@ -181,7 +203,7 @@
     </button>
   </header>
   <div id="ctl" aria-label="Bediening"></div>
-  <div class="bar" id="views" aria-label="Weergave"></div>
+  <nav class="tabs" id="views" role="tablist" aria-label="Weergave"></nav>
   <div class="kpis" id="kpis"></div>
   <div id="overview" class="grid"></div>
   <div id="goals" hidden>
@@ -1489,7 +1511,7 @@ function renderOutlookHacs(O) {
   try {
     const rows = ((O.pareto || {}).rows || (D.pareto || {}).rows || (D.goals || {}).pareto?.rows || []);
     $("#ocharts").innerHTML = rows.length
-      ? `<section><h2>Wat elk profiel deze week zou kosten <span class="legend">komende 36 u</span></h2>
+      ? `<section><h2>Wat elk profiel zou kosten <span class="legend">komende 36 u</span></h2>
          <div class="tblwrap"><table class="tbl"><tr><th>Profiel</th><th>kWh</th><th>energie</th><th>starts</th></tr>` +
         rows.map(r => `<tr class="${r.active ? "act" : ""}"><td>${r.profile}${r.active ? " \u00b7 actief" : ""}</td><td>${num(r.kwh, 1)}</td><td>\u20ac ${num(r.energie, 2)}</td><td>${num(r.starts, 0)}</td></tr>`).join("") +
         `</table></div></section>`
@@ -1617,7 +1639,7 @@ function renderOutlook() {
   let ph = "";
   if (O.alerts && O.alerts.length) ph += `<section><h2>Comfortrisico's komende week (p10 onder setpoint)</h2><ul class="list">` +
     O.alerts.map(a => `<li><time>${a.name} · ${dayLbl(a.date)}</time><span>band zakt tot ${num(a.min_p10, 1)} °C (setpoint ${num(a.sp, 1)} °C)</span></li>`).join("") + `</ul></section>`;
-  if (O.profiles && O.profiles.length) ph += `<section><h2>Wat elk profiel deze week zou kosten</h2>
+  if (O.profiles && O.profiles.length) ph += `<section><h2>${O.profiles[0].horizon_h ? `Wat elk profiel de komende ${O.profiles[0].horizon_h} u zou kosten` : "Wat elk profiel deze week zou kosten"}</h2>
     <div class="tblwrap"><table class="tbl"><tr><th>Profiel</th><th>kWh</th><th>kosten</th></tr>` +
     O.profiles.map(r => `<tr class="${r.active ? "act" : ""}" title="${r.daily.map(d => `${d.date}: ${num(d.kwh, 1)} kWh, € ${num(d.cost, 2)}`).join("\n")}"><td>${r.profile}</td><td>${num(r.week_kwh, 1)}</td><td>€ ${num(r.week_cost, 2)}</td></tr>`).join("") +
     `</table></div><p class="note">Per profiel: de eerste ${O.plan_h} u uit de uurlijkse profielvergelijking, daarna het normale schema van vorige week.</p></section>`;
@@ -1899,40 +1921,46 @@ function renderAppliances() {
 // ---------- page
 function renderPresencePred() {
   const PR = D.presence || {};
-  const el = document.createElement("div"); el.className = "card"; el.style.gridColumn = "1 / -1";
-  const hist = (Array.isArray(PR.hist) ? PR.hist : []).slice(-168);
-  const pred = (Array.isArray(PR.pred) ? PR.pred : []).slice(0, 168).map(v => ({ present: v }));
-  if (!hist.length && !pred.some(p => p.present !== null && p.present !== undefined)) {
-    el.innerHTML = `<div class="top"><h3>Presence — gemeten vs voorspeld</h3>
-      <span class="tag">${PR.predict === false ? "predictie uit" : "predictie aan"}</span></div>
-      <p class="sub">Nog geen metingen — de historie bouwt zich op (een sample per kwartier, een week bewaren).</p>`;
+  const el = document.createElement("div"); el.className = "card presence"; el.style.gridColumn = "1 / -1";
+  const tag = `<span class="tag">${PR.predict === false ? "predictie uit" : "predictie aan"}${PR.away_active ? " · weg-timer actief" : ""}</span>`;
+  const hist = Array.isArray(PR.hist) ? PR.hist : [];
+  const pred = Array.isArray(PR.pred) ? PR.pred : [];
+  if (!hist.some(x => x && x.present != null) && !pred.some(v => v != null)) {
+    el.innerHTML = `<div class="top"><h3>Aanwezigheid — gemeten en voorspeld</h3>${tag}</div>
+      <p class="sub">Nog geen metingen — de historie bouwt zich op (een week bewaren).</p>`;
     return el;
   }
-  const days = ["zo", "ma", "di", "wo", "do", "vr", "za"];
-  const CW = 15, CH = 11, LW = 32, rows = 7, TOP = 28;
-  const W = LW + 24 * CW;
-  const grid = (items, y0) => {
-    let s = "";
-    for (let r = 0; r < rows; r++) {
-      const it0 = items[r * 24];
-      const t0 = it0 && it0.t ? it0.t : (D.t_now || 0) + r * 24 * 3600;
-      s += `<text x="0" y="${y0 + r * CH + 8}" class="ax" font-size="9" text-anchor="start">${days[new Date(t0 * 1000).getDay()]}</text>`;
-      for (let c = 0; c < 24; c++) {
-        const it = items[r * 24 + c];
-        if (!it || it.present === null || it.present === undefined) continue;
-        s += `<rect x="${LW + c * CW}" y="${y0 + r * CH}" width="${CW - 2}" height="${CH - 2}" rx="2" fill="${it.present ? "#FF8A3D" : "#33434F"}" opacity="${it.present ? .85 : .55}"/>`;
-      }
-    }
-    return s;
+  // bucket per local calendar day and clock hour; works for hourly and for quarter-hour samples
+  const DAY = ["zo", "ma", "di", "wo", "do", "vr", "za"];
+  const dayKey = t => { const d = new Date(t * 1000); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  const days = (from, n) => Array.from({ length: n }, (_, i) => { const d = new Date(today0); d.setDate(d.getDate() + from + i); return d; });
+  const fill = (samples, dayList) => {
+    const acc = {};
+    samples.forEach(([t, v]) => {
+      if (v == null) return;
+      const d = new Date(t * 1000), k = `${dayKey(t)}|${d.getHours()}`;
+      (acc[k] = acc[k] || []).push(!!v);
+    });
+    return dayList.map(d => ({ label: `${DAY[d.getDay()]} ${d.getDate()}`,
+      cells: Array.from({ length: 24 }, (_, h) => { const v = acc[`${dayKey(d.getTime() / 1000)}|${h}`];
+        return v ? (v.filter(Boolean).length * 2 >= v.length) : null; }) }));
   };
-  const H1 = TOP + rows * CH + 6, G2 = H1 + 24, H = G2 + rows * CH + 8;
-  el.innerHTML = `<div class="top"><h3>Presence — gemeten vs voorspeld</h3>
-    <span class="tag">${PR.predict === false ? "predictie uit" : "predictie aan"}${PR.away_active ? " · weg-timer actief" : ""}</span></div>
-    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:470px;margin-top:12px" role="img" aria-label="Presence historie en voorspelling">
-      <text x="0" y="18" class="ax">afgelopen 7 dagen (gemeten)</text>${grid(hist, TOP)}
-      <text x="0" y="${H1 + 18}" class="ax">komende 7 dagen (voorspeld uit weekpatroon)</text>${grid(pred, G2)}
-    </svg>
-    <p class="sub">oranje = iemand thuis · grijs = niemand thuis. Boven de historie, onder de voorspelling per weekdag/uur.</p>`;
+  const nowH = Math.floor(Date.now() / 3600000) * 3600;
+  const past = fill(hist.map(x => [x.t, x.present]), days(-6, 7));
+  const future = fill(pred.map((v, i) => [nowH + i * 3600, v]), days(0, 7));
+  const nowHour = new Date().getHours();
+  const block = (title, rows, isPast) => `<div class="pgrid">
+      <div class="phead">${title}</div>
+      <div class="prow axis"><span></span>${Array.from({ length: 24 }, (_, h) => `<i>${h % 6 === 0 ? h : ""}</i>`).join("")}</div>
+      ${rows.map((r, ri) => `<div class="prow"><span>${r.label}</span>${r.cells.map((v, h) => {
+        const nowCell = (isPast ? ri === rows.length - 1 : ri === 0) && h === nowHour;
+        return `<b class="${v == null ? "na" : v ? "on" : "off"}${nowCell ? " now" : ""}" title="${r.label} ${h}:00 — ${v == null ? "onbekend" : v ? "thuis" : "niemand thuis"}"></b>`;
+      }).join("")}</div>`).join("")}
+    </div>`;
+  el.innerHTML = `<div class="top"><h3>Aanwezigheid — gemeten en voorspeld</h3>${tag}</div>
+    <div class="pwrap">${block("Afgelopen 7 dagen (gemeten)", past, true)}${block("Komende 7 dagen (voorspeld uit het weekpatroon)", future, false)}</div>
+    <p class="sub"><span class="pk on"></span> iemand thuis · <span class="pk off"></span> niemand thuis · <span class="pk na"></span> onbekend · omrand = nu</p>`;
   return el;
 }
 
@@ -2075,52 +2103,20 @@ function header() {
   const txt = { shadow: "Schaduwmodus: plan wordt alleen berekend", active: "MPC stuurt de setpoints",
                 fallback: "Terugval: " + (D.reason || "normale regeling") }[D.mode] || D.mode;
   const age = Math.round((Date.now() - new Date(D.generated)) / 60000);
-  $("#statusText").textContent = txt + (D.learning?.active ? " · leermodus" : "") + (D.learning?.auto?.active ? " · autoleermodus" : "") + (D.source ? ` · bron: ${D.source}` : "") + (D.presence && D.presence.entity ? ` · presence: ${D.presence.present ? "aanwezig" : "afwezig"} (${D.presence.entity})` : "") + (age > 5 ? ` (data ${age} min oud, verversen elke 30 s)` : "");
+  const meta = [D.learning?.active ? "leermodus" : "", D.learning?.auto?.active ? "autoleermodus" : "",
+                D.presence && D.presence.entity ? (D.presence.present ? "thuis" : "niemand thuis") : "",
+                age > 5 ? `data ${age} min oud` : ""].filter(Boolean).join(" · ");
+  $("#statusText").innerHTML = "";
+  $("#statusText").append(txt);
+  if (meta) { const m = document.createElement("span"); m.className = "meta"; m.textContent = " · " + meta; $("#statusText").append(m); }
+  $("#status").title = [D.source ? `bron: ${D.source}` : "", D.presence && D.presence.entity ? `presence: ${D.presence.entity}` : "",
+                        `gegenereerd ${new Date(D.generated).toLocaleString("nl-NL")}`].filter(Boolean).join("\n");
   const vb = $("#views"); vb.innerHTML = "";
-  [["overview", "Alle regelingen"], ["goals", "Doelen"], ["outlook", "7 dagen"], ["detail", "Per zone in detail"], ["network", "RC-netwerk"], ["params", "Parameters"], ["learn", "Leren"], ["health", "Gezondheid"]].forEach(([v, l]) => {
+  [["overview", "Overzicht"], ["detail", "Per zone"], ["outlook", "7 dagen"], ["goals", "Doelen"], ["network", "RC-netwerk"], ["params", "Parameters"], ["learn", "Leren"], ["health", "Gezondheid"]].forEach(([v, l]) => {
     const b = document.createElement("button");
-    b.className = "chip"; b.textContent = l; b.setAttribute("aria-pressed", ui.view === v);
+    b.className = "tab"; b.textContent = l; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", ui.view === v);
     b.onclick = () => { ui.view = v; header(); render(); };
     vb.append(b);
-  });
-  // presence-chip: schakelt de override (input_boolean/switch) of de presence-entiteit zelf
-  const PR = D.presence || {};   // ook zonder presence-blok in mpc.json tonen
-  const pTarget = PR.override_entity || ((PR.entity || '').startsWith('input_boolean.') || (PR.entity || '').startsWith('switch.') ? PR.entity : null)
-                  || 'switch.mpc_heating_presence_override';   // fallback: entity van de integratie
-  {
-    const on = PR.present === true || (PR.override_state === 'on') || (h && h.states[pTarget] && h.states[pTarget].state === 'on');
-    const pb = document.createElement("button");
-    pb.className = "chip"; pb.id = "presenceChip";
-    pb.setAttribute("aria-pressed", on ? "true" : "false");
-    pb.textContent = (PR.present === null || PR.present === undefined) ? "Presence…" : (on ? "Aanwezig" : "Afwezig");
-    pb.title = `presence: ${pTarget} — bij afwezigheid worden alle setpoints ${PR.away_k != null ? PR.away_k : 2} K verlaagd (massafactor ${PR.mass_factor != null ? PR.mass_factor : 1})`;
-    pb.onclick = () => { const hh = hass(); if (hh) hh.callService(pTarget.split('.')[0], 'toggle', { entity_id: pTarget }); };
-    vb.append(pb);
-  }
-  // ik-ben-weg chip: start/stopt de away-timer via mpc_heating.presence_control (duur op Doelen instelbaar)
-  {
-    const awayH = Number(sessionStorage.getItem("mpc_away_hours") || PR.away_hours || 8);
-    const leftH = PR.away_until ? Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000) : 0;
-    const ab = document.createElement("button");
-    ab.className = "chip"; ab.id = "awayChip";
-    ab.setAttribute("aria-pressed", PR.away_active ? "true" : "false");
-    ab.textContent = PR.away_active ? `Weg · nog ${leftH < 1 ? Math.round(leftH * 60) + " min" : num(leftH, 1) + " u"}` : `Ik ben weg (${num(awayH, 1)} u)`;
-    ab.title = `Start de weg-timer (${num(awayH, 1)} u): alle setpoints −${PR.away_k != null ? PR.away_k : 2} K. Duur aan te passen op Doelen. Klik opnieuw om te stoppen.`;
-    ab.onclick = () => callHA("mpc_heating", "presence_control", PR.away_active ? { away: false } : { away: true, away_hours: awayH }, PR.away_active ? "Terug (auto)" : "Ik ben weg");
-    vb.append(ab);
-  }
-  // per-kamer voorkeur warmer/koeler in de topbalk (number.mpc_heating_voorkeur_<zone>, ±0,5 K)
-  const zp = ((D.goals || {}).entities || {}).zone_pref_prefix || "number.mpc_heating_voorkeur_";
-  (D.zones || []).forEach(z => {
-    const grp = document.createElement("span"); grp.className = "zpref"; grp.style.cssText = "display:inline-flex;gap:2px;align-items:center";
-    const adj = d => { const e = zp + z.id, cur = h && h.states[e] && isFinite(parseFloat(h.states[e].state)) ? parseFloat(h.states[e].state) : 0;
-      callHA("number", "set_value", { entity_id: e, value: Math.round((cur + d) * 10) / 10 }, `${z.name} ${d > 0 ? "+" : "−"}0,5 K`); };
-    const mn = document.createElement("button"); mn.className = "chip mini"; mn.textContent = "−";
-    mn.title = `${z.name} koeler (−0,5 K)`; mn.onclick = () => adj(-0.5);
-    const lb = document.createElement("span"); lb.className = "ax"; lb.textContent = z.name;
-    const pl = document.createElement("button"); pl.className = "chip mini"; pl.textContent = "+";
-    pl.title = `${z.name} warmer (+0,5 K)`; pl.onclick = () => adj(0.5);
-    grp.append(mn, lb, pl); vb.append(grp);
   });
   // zone + range chips
   const zb = $("#zones"); zb.innerHTML = "";
@@ -2207,6 +2203,7 @@ async function fetchFirstJson(rel) {
 async function load() {
   try {
     D = await fetchFirstJson("mpc.json");
+    window.D = D;            // the shared control bar (huis_bediening.js) reads presence/zones from it
   } catch (e) {
     $("#charts").innerHTML = `<p class="err">Geen MPC-data gevonden. Draait de mpc_heating-integratie (HACS) of de AppDaemon-app mpc_engine? (${e.message})</p>`;
     return;
