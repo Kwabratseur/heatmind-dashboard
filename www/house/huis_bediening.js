@@ -14,7 +14,7 @@
     night: "input_boolean.mpc_nachtverlaging",
     visitors: "input_number.visitors",
     offset: "input_number.mpc_voorkeur_offset",
-    zonePref: id => `input_number.mpc_voorkeur_${id}`,     // 0 = volg het weekpatroon
+    zonePref: id => (((window.D && window.D.goals && window.D.goals.entities) || {}).zone_pref_prefix || "input_number.mpc_voorkeur_") + id,  // 0 = volg het weekpatroon
   };
   const MAIN = ["Comfort", "Balans", "Zuinig"];             // als knop; de rest in het keuzemenu
   const HINT = {

@@ -208,7 +208,7 @@ function presenceTarget() {
   const p = (H.states['sensor.mpc_heating_status'] || {}).attributes?.presence || {};
   if (p.override_entity) return p.override_entity;
   if ((p.entity || '').startsWith('input_boolean.') || (p.entity || '').startsWith('switch.')) return p.entity;
-  return 'input_boolean.mpc_presence';   // fallback: helper aanmaken mag ook later
+  return 'switch.mpc_heating_presence_override';   // fallback: entity van de integratie
 }
 function presenceLabel() {
   const H = getHass(), b = document.getElementById('knop-presence'); if (!H || !b) return;

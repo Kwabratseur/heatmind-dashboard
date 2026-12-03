@@ -1971,7 +1971,7 @@ function header() {
   // presence-chip: schakelt de override (input_boolean/switch) of de presence-entiteit zelf
   const PR = D.presence || {};   // ook zonder presence-blok in mpc.json tonen
   const pTarget = PR.override_entity || ((PR.entity || '').startsWith('input_boolean.') || (PR.entity || '').startsWith('switch.') ? PR.entity : null)
-                  || 'input_boolean.mpc_presence';   // fallback: helper aanmaken mag ook later
+                  || 'switch.mpc_heating_presence_override';   // fallback: entity van de integratie
   {
     const on = PR.present === true || (PR.override_state === 'on') || (h && h.states[pTarget] && h.states[pTarget].state === 'on');
     const pb = document.createElement("button");
