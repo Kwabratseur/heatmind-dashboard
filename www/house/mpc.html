@@ -1359,9 +1359,10 @@ function renderGoals() {
     const c = document.createElement("div"); r.append(c); gs.append(r); return c; };
   // live standen: binnen HA lezen we de helpers rechtstreeks (direct actueel), anders uit de JSON
   const cur = e => liveState(e);
-  chips(row("Profiel"), G.profiles, cur(E.profile) ?? G.profile, o => callHA((E.profile || "select").split(".")[0], "select_option", { entity_id: E.profile, option: o }, "Profiel: " + o));
+  const prof = cur(E.profile) ?? G.profile;   // live select-state wint: mpc.json (G.profile) loopt tot 15 min achter
+  chips(row("Profiel"), G.profiles, prof, o => callHA((E.profile || "select").split(".")[0], "select_option", { entity_id: E.profile, option: o }, "Profiel: " + o));
   const pt = document.createElement("p"); pt.className = "note"; pt.style.margin = "-4px 0 6px";
-  pt.textContent = `${cur(E.profile) ?? G.profile}: ${PROF_TXT[cur(E.profile) ?? G.profile] || ""} De engine past het per cyclus (±kwartier) toe.`; pt.dataset.k = "pt"; gs.append(pt);
+  pt.textContent = `${prof}: ${PROF_TXT[prof] || ""} De engine past het per cyclus (±kwartier) toe.`; pt.dataset.k = "pt"; gs.append(pt);
   chips(row("Luchtkwaliteit"), ["Ruim", "Normaal", "Zuinig"], cur(E.air) ?? G.air, o => callHA((E.air || "select").split(".")[0], "select_option", { entity_id: E.air, option: o }, "Lucht: " + o),
     o => `${o} (${({ Ruim: 800, Normaal: 1000, Zuinig: 1200 })[o]} ppm)`);
   chips(row("Comfortklasse (ATG)"), ["I", "II", "III"], cur(E.comfort_class) ?? G.cls, o => callHA((E.comfort_class || "select").split(".")[0], "select_option", { entity_id: E.comfort_class, option: o }, "Klasse " + o),
@@ -1378,7 +1379,7 @@ function renderGoals() {
       const w = document.createElement("p"); w.className = "warnline"; w.textContent = "Begin en eind zijn gelijk: er is geen nachtvenster."; nb.append(w); }
     if (nm && +nm.state <= 15) { const w = document.createElement("p"); w.className = "warnline"; w.textContent = `Ondergrens ${num(+nm.state, 1)} °C is erg laag (beginwaarde van de schuif?).`; nb.append(w); }
   }
-  if (G.profile === "Eigen") {
+  if (prof === "Eigen") {
     const eb = document.createElement("div"); eb.className = "hbox"; eb.dataset.k = "Eigen"; gs.append(eb);
     const h3 = document.createElement("h3"); h3.textContent = "Eigen gewichten"; eb.append(h3);
     const sl = [
