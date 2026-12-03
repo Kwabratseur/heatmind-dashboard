@@ -68,8 +68,8 @@
   .card { background: var(--panel); border: 1px solid transparent; border-radius: 8px; padding: 10px 12px 6px; }
   .card[role=button] { cursor: pointer; }
   .card[role=button]:hover, .card:focus-visible { border-color: var(--line); outline: none; }
-  .card .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  .card h3 { font-size: 12.5px; font-weight: 600; margin: 0; color: var(--mute); }
+  .card .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card h3 { font-size: 12.5px; font-weight: 600; margin: 0; color: var(--mute); min-width: 0; overflow-wrap: anywhere; }
   .card .val { font-size: 22px; font-weight: 600; margin-top: 2px; }
   .card .val small { font-size: 12px; font-weight: 400; color: var(--mute); margin-left: 6px; }
   .card .sub { font-size: 11.5px; color: var(--mute); min-height: 1.5em; }
@@ -783,14 +783,27 @@ function micro(svg, x, y, w, h, vals, color, label, zero, dashed) {
 // automatic orthogonal layout for any building: floors as rows (top floor on top), a mass node under
 // each row, outdoor bars left and right, attic/roof bar on top, crawl space/soil at the bottom
 function autoLayout(N) {
-  const zones = N.nodes.filter(n => !String(n.zid).startsWith("mass")), masses = N.nodes.filter(n => String(n.zid).startsWith("mass"));
-  const NF = N.floors || 1, W = 1200, rowH = 330, top = 210;
+  const zones = N.nodes.filter(n => !String(n.zid).startsWith("mass"));
+  let masses = N.nodes.filter(n => String(n.zid).startsWith("mass"));
+  const NF = N.floors || Math.max(1, ...N.nodes.map(n => (n.floor || 0) + 1)), W = 1200, rowH = 330, top = 210;
   const nb = {}, routes = {};
   const rowY = f => top + (NF - 1 - f) * rowH;
+  // HACS payloads reference edge endpoints as numeric indices into N.nodes (plus implicit mass
+  // nodes beyond the node list); resolve both so lookups work with ids or indices
+  const idx2id = {}; zones.forEach((z, i) => { idx2id[i] = z.id; });
+  const znode = x => typeof x === "number" ? zones[x] : zones.find(z => z.id === x);
+  const rid = x => typeof x === "number" ? (idx2id[x] !== undefined ? idx2id[x] : x) : x;
+  N.edges.forEach(e => { for (const x of [e.a, e.b]) {
+    if (typeof x === "number" && x >= zones.length && !masses.some(m => m.id === x)) {
+      const oz = znode(x === e.a ? e.b : e.a);
+      masses.push({ id: x, floor: oz ? (oz.floor || 0) : 0 });
+    }
+  } });
   for (let f = 0; f < NF; f++) {
     const row = zones.filter(z => z.floor === f);
     row.forEach((z, j) => { nb[z.id] = [220 + (row.length === 1 ? 380 : j * 760 / (row.length - 1)), rowY(f)]; });
   }
+  zones.forEach((z, i) => { nb[i] = nb[z.id]; });
   // a floor with a single room (an attic room, say) gets its mass node beside the room, so the floor/ceiling
   // links to the rooms below do not run through it
   masses.forEach(m => {
@@ -799,13 +812,14 @@ function autoLayout(N) {
   });
   const lastY = rowY(0) + 175;
   const H = lastY + 140;
-  const box = id => nb[id];
+  const box = id => nb[id] !== undefined ? nb[id] : (nb[rid(id)] || [600, top + 100]);
   let vlane = 0;
   N.edges.forEach(e => {
     const key = `${e.a}-${e.b}`, [ax, ay] = box(e.a);
     if (e.b === "out" && e.a < zones.length) {
-      const row = zones.filter(z => z.floor === zones[e.a].floor).map(z => z.id);
-      const j = row.indexOf(e.a), left = ax < 600;
+      const za = znode(e.a) || {};
+      const row = zones.filter(z => z.floor === za.floor).map(z => z.id);
+      const j = row.indexOf(rid(e.a)), left = ax < 600;
       if (j === 0 || j === row.length - 1) routes[key] = { pts: [[ax + (left ? -BW / 2 : BW / 2), ay], [left ? 80 : 1120, ay]] };
       else {                                         // middle zone: short stub to a local "buiten" terminal
         const x0 = ax - BW / 2 + 22;
@@ -826,8 +840,9 @@ function autoLayout(N) {
           ? { pts: [[ax - 30, ay + (ay < by ? BH / 2 : -BH / 2)], [bx - 30, by + (ay < by ? -BH / 2 : BH / 2)]], r: [0, .3] }
           : { pts: [[ax - BW / 2, ay], [104, ay], [104, by], [bx - BW / 2, by]], r: [1, .5], side: "left" };   // via the left gutter
       } else if (ay === by) {                           // neighbours on the same floor
-        const row = zones.filter(z => z.floor === zones[e.a].floor).map(z => z.id);
-        const adj = Math.abs(row.indexOf(e.a) - row.indexOf(e.b)) === 1;
+        const za = znode(e.a) || {};
+        const row = zones.filter(z => z.floor === za.floor).map(z => z.id);
+        const adj = Math.abs(row.indexOf(rid(e.a)) - row.indexOf(rid(e.b))) === 1;
         const [l, r] = ax < bx ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]];
         routes[key] = adj ? { pts: [[l[0] + BW / 2, ay], [r[0] - BW / 2, ay]] }
           : { pts: [[l[0] - 40, ay - BH / 2], [l[0] - 40, ay - BH / 2 - 28], [r[0] + 40, ay - BH / 2 - 28], [r[0] + 40, ay - BH / 2]], r: [1, .3] };
@@ -952,7 +967,8 @@ function renderNetwork() {
               attic: [250, 30, 700, 28], crawl: [470, 770, 260, 26] }, legend: [870, 740] } : autoLayout(N);
   const svg = el("svg", { viewBox: `0 0 ${L.vb[0]} ${L.vb[1]}`, role: "img", "aria-label": "RC-netwerk van het huis" }, wrap);
   enableZoom(svg, wrap, L.vb);
-  const name0 = n => n === "out" ? "buiten" : n === "attic" ? (N.attic === false ? "dak (buiten)" : "zolder") : N.nodes[n].name;
+  const name0 = n => n === "out" ? "buiten" : n === "attic" ? (N.attic === false ? "dak (buiten)" : "zolder")
+    : (N.nodes[n] || {}).name || (typeof n === "number" ? "massa" : n);
   // boundary bars
   const bar = (x, y, w, h, label, T) => {
     el("rect", { x, y, width: w, height: h, rx: 4, fill: "#2C3B47" }, svg);
@@ -1041,9 +1057,11 @@ function renderNetwork() {
   const sel = N.nodes.find(n => n.id === ui.node) || N.nodes[0];
   $("#selTitle").textContent = `${sel.name}: warmtebalans nu`;
   const rows = [];
+  const match = x => x === sel.id || (N.nodes[x] || {}).id === sel.id;
   for (const e of N.edges) {
-    if (e.a === sel.id) rows.push([`→ ${name0(e.b)} (${e.kind}, ${num(e.G, 0)} W/K)`, -e.flow]);
-    else if (e.b === sel.id) rows.push([`← ${name0(e.a)} (${e.kind}, ${num(e.G, 0)} W/K)`, e.flow]);
+    const f = e.flow || 0;
+    if (match(e.a)) rows.push([`→ ${name0(e.b)} (${e.kind}, ${num(e.G, 0)} W/K)`, -f]);
+    else if (match(e.b)) rows.push([`← ${name0(e.a)} (${e.kind}, ${num(e.G, 0)} W/K)`, f]);
   }
   for (const [k, v] of Object.entries(sel.inputs || {})) rows.push([k, v]);
   const net = rows.reduce((a, r) => a + r[1], 0);
@@ -1446,11 +1464,45 @@ function renderCooling() {
   gs.append(card);
 }
 
+// ---------- 7-day outlook, HACS payload: de integratie levert ev_windows + pareto (geen uurlijkse band-arrays)
+function renderOutlookHacs(O) {
+  const dayLbl = d => new Date(d + "T12:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+  const sn = D.snap || {};
+  const snEl = $("#snapnote");
+  if (sn.strength > 0) {
+    snEl.hidden = false;
+    snEl.textContent = `Koufront gedetecteerd in de vooruitblik (sterkte ${num(sn.strength, 2)}). Het MPC-plan houdt hier rekening mee.`;
+  } else snEl.hidden = true;
+  const ev = (O.ev_windows || []).filter(d => d.windows && d.windows.length);
+  $("#odaily").innerHTML = ev.length
+    ? `<div class="tblwrap"><table class="tbl"><tr><th>dag</th><th>aanbevolen laadvensters</th><th>kWh</th></tr>` +
+      ev.map(d => `<tr><td>${dayLbl(d.date)}</td><td>${d.windows.map(w => {
+          const t0 = new Date(w.start), t1 = new Date(t0.getTime() + (w.hours || 0) * 3600e3);
+          return `${t0.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}\u2013${t1.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })} (${num(w.kwh, 1)} kWh${w.avg_price != null ? `, ${num(w.avg_price * 100, 1)} ct` : ""})`;
+        }).join("<br>")}</td><td>${d.kwh == null ? "\u2013" : num(d.kwh, 1)}</td></tr>`).join("") + `</table></div>`
+    : `<p class="note">Nog geen aanbevolen EV-laadvensters voor de komende dagen.</p>`;
+  const rows = ((O.pareto || {}).rows || (D.pareto || {}).rows || []);
+  $("#ocharts").innerHTML = rows.length
+    ? `<section><h2>Wat elk profiel deze week zou kosten <span class="legend">komende 36 u</span></h2>
+       <div class="tblwrap"><table class="tbl"><tr><th>Profiel</th><th>kWh</th><th>energie</th><th>starts</th></tr>` +
+      rows.map(r => `<tr class="${r.active ? "act" : ""}"><td>${r.profile}${r.active ? " \u00b7 actief" : ""}</td><td>${num(r.kwh, 1)}</td><td>\u20ac ${num(r.energie, 2)}</td><td>${num(r.starts, 0)}</td></tr>`).join("") +
+      `</table></div></section>`
+    : `<p class="note">Nog geen profielvergelijking beschikbaar.</p>`;
+  const alerts = O.comfort_alerts || [];
+  $("#oplan").innerHTML = alerts.length
+    ? `<section><h2>Comfortrisico's komende week</h2><ul class="list">` +
+      alerts.map(a => `<li><span>${typeof a === "string" ? a : [a.name, a.date, a.detail].filter(Boolean).join(" \u00b7 ")}</span></li>`).join("") + `</ul></section>`
+    : `<p class="note">Geen comfortrisico's gemeld voor de komende week.</p>`;
+  $("#ocal").innerHTML = `<li><time>Band</time><span>De HACS-vooruitblik levert vensters en profielkosten; een uurlijkse p10\u2013p90 band wordt (nog) niet meegeleverd.</span></li>`;
+  $("#ohist").innerHTML = `<li>De vergelijking gemeten vs voorspeld per dag is een AppDaemon-functie; de HACS-integratie levert die (nog) niet.</li>`;
+}
+
 // ---------- 7-day outlook with uncertainty band
 function renderOutlook() {
   const O = D.outlook;
   $("#ocharts").innerHTML = ""; $("#odaily").innerHTML = "";
   if (!O) { $("#odaily").innerHTML = `<p class="note">De vooruitblik wordt elk uur berekend; even geduld na een herstart.</p>`; return; }
+  if (!O.daily) { renderOutlookHacs(O); return; }
   // daily bars with whiskers
   const days = O.daily, W = Math.max(320, $("#odaily").clientWidth || 600), H = 190, ml = 34, mb = 38, mt = 18;
   const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}`, height: H }, $("#odaily"));
@@ -1836,26 +1888,26 @@ function renderPresencePred() {
   const days = ["zo", "ma", "di", "wo", "do", "vr", "za"];
   const CW = 15, CH = 11, LW = 32, rows = 7, TOP = 28;
   const W = LW + 24 * CW;
-  const grid = items => {
+  const grid = (items, y0) => {
     let s = "";
     for (let r = 0; r < rows; r++) {
       const it0 = items[r * 24];
       const t0 = it0 && it0.t ? it0.t : (D.t_now || 0) + r * 24 * 3600;
-      s += `<text x="0" y="${TOP + r * CH + 8}" class="ax" font-size="9" text-anchor="start">${days[new Date(t0 * 1000).getDay()]}</text>`;
+      s += `<text x="0" y="${y0 + r * CH + 8}" class="ax" font-size="9" text-anchor="start">${days[new Date(t0 * 1000).getDay()]}</text>`;
       for (let c = 0; c < 24; c++) {
         const it = items[r * 24 + c];
         if (!it || it.present === null || it.present === undefined) continue;
-        s += `<rect x="${LW + c * CW}" y="${TOP + r * CH}" width="${CW - 2}" height="${CH - 2}" rx="2" fill="${it.present ? "#FF8A3D" : "#33434F"}" opacity="${it.present ? .85 : .55}"/>`;
+        s += `<rect x="${LW + c * CW}" y="${y0 + r * CH}" width="${CW - 2}" height="${CH - 2}" rx="2" fill="${it.present ? "#FF8A3D" : "#33434F"}" opacity="${it.present ? .85 : .55}"/>`;
       }
     }
     return s;
   };
-  const H1 = TOP + rows * CH + 6, H = H1 + 24 + rows * CH + 8;
+  const H1 = TOP + rows * CH + 6, G2 = H1 + 24, H = G2 + rows * CH + 8;
   el.innerHTML = `<div class="top"><h3>Presence — gemeten vs voorspeld</h3>
     <span class="tag">${PR.predict === false ? "predictie uit" : "predictie aan"}${PR.away_active ? " · weg-timer actief" : ""}</span></div>
     <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:470px;margin-top:12px" role="img" aria-label="Presence historie en voorspelling">
-      <text x="0" y="18" class="ax">afgelopen 7 dagen (gemeten)</text>${grid(hist)}
-      <text x="0" y="${H1 + 18}" class="ax">komende 7 dagen (voorspeld uit weekpatroon)</text>${grid(pred)}
+      <text x="0" y="18" class="ax">afgelopen 7 dagen (gemeten)</text>${grid(hist, TOP)}
+      <text x="0" y="${H1 + 18}" class="ax">komende 7 dagen (voorspeld uit weekpatroon)</text>${grid(pred, G2)}
     </svg>
     <p class="sub">oranje = iemand thuis · grijs = niemand thuis. Boven de historie, onder de voorspelling per weekdag/uur.</p>`;
   return el;
