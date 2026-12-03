@@ -13,7 +13,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.5.4";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
+  window.__heatmindDashV = "1.5.5";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
 
   function st(hass, eid) { return (hass && hass.states[eid]) || {}; }
 
@@ -190,6 +190,8 @@
       if (this._url) return [this._url];
       const f = this._file(page);
       const out = [];
+      // huis: eerst de door de integratie gegenereerde pagina (config flow -> house_gen.html)
+      if (page === "house") out.push("/local/house/house_gen.html");
       // 1 - leid het pad af van onze eigen script-URL: waar HACS de JS serveert, serveert het ook www/
       const self = document.querySelector('script[src*="heatmind-dashboard"]');
       if (self && self.src) out.push(self.src.replace(/heatmind-dashboard\.js.*$/, "") + "www/house/" + f);
@@ -222,8 +224,9 @@
       this._page = page;
       const frame = this.querySelector("iframe");
       // 1 - pagina ingebed in deze JS-bundle? -> srcdoc, geen losse bestanden nodig
+      // (bij page=house proberen we eerst de server-gegenereerde house_gen.html, zie _candidates)
       const bundle = window.__HEATMAMD_PAGES && window.__HEATMAMD_PAGES[page];
-      if (bundle && frame) {
+      if (bundle && frame && page !== "house") {
         frame.srcdoc = '<base href="/local/house/">' + bundle;
         const cap = this.querySelector(".hm-src");
         if (cap) cap.textContent = `bron: ingebed in heatmind-dashboard.js · v${window.__heatmindDashV || "?"}`;
@@ -231,7 +234,13 @@
         label.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === page)));
         return;
       }
-      const src = await this._resolve(page);
+      let src = await this._resolve(page);
+      if (!src && page === "house" && bundle && frame) {
+        frame.srcdoc = '<base href="/local/house/">' + bundle;
+        const cap = this.querySelector(".hm-src");
+        if (cap) cap.textContent = `bron: ingebed in heatmind-dashboard.js · v${window.__heatmindDashV || "?"} (geen house_gen.html)`;
+        return;
+      }
       if (!src) {
         this.querySelector(".hm-body").innerHTML =
           `<div style="padding:12px;color:#E2675A"><b>${this._title}</b> kon niet geladen worden ` +
