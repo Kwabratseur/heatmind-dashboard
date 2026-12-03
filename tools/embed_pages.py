@@ -23,8 +23,10 @@ def inline_siblings(html: str) -> str:
     for js in SIBLINGS:
         code = (WWW / js).read_text(encoding="utf-8")
         code = code.replace("</script", "<\\/script").replace("<!--", "<\\!--")
-        html = re.sub(r'<script src="%s\?v=\d+"[^>]*></script>' % re.escape(js),
-                      lambda m: "<script>\n" + code + "\n</script>", html)
+        # keep the data-* attributes (e.g. data-fit="fill") on the inlined tag: without them the
+        # script falls back to its defaults and the fill mode never activates
+        html = re.sub(r'<script src="%s\?v=\d+"([^>]*)></script>' % re.escape(js),
+                      lambda m: "<script%s>\n" % m.group(1) + code + "\n</script>", html)
     return html
 
 

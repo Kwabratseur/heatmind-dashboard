@@ -336,17 +336,21 @@ let L = null;   // live.json: near-realtime meetwaarden (engine schrijft elke li
 
 function hass() { try { return parent.document.querySelector("home-assistant").hass; } catch (e) { return null; } }
 
-// ---------- feedback: elke actie toont een korte melding onderaan, ook buiten de Gezondheid-tab
-function toast(msg, kind) {
+// ---------- feedback: elke actie toont een korte melding onderaan, ook buiten de Gezondheid-tab.
+// key = oude pill met dezelfde key vervangen (busy -> ok is dan 1 pill die van tekst wisselt, geen dubbele melding)
+function toast(msg, kind, key) {
   const box = $("#toasts");
-  if (!box) return;
+  if (!box) return null;
+  if (key) { const old = box.querySelector('.toast[data-k="' + key + '"]'); if (old) old.remove(); }
   const t = document.createElement("div");
   t.className = "toast " + (kind || "");
+  if (key) t.dataset.k = key;
   t.textContent = msg;
   box.append(t);
   while (box.children.length > 2) box.firstElementChild.remove();
   setTimeout(() => { t.style.opacity = "0"; }, kind === "busy" ? 3200 : 2400);
   setTimeout(() => t.remove(), kind === "busy" ? 3700 : 2900);
+  return t;
 }
 
 // live HA-state: helpers lezen we direct uit het dashboard, niet uit mpc.json (dat is pas per cyclus actueel)
@@ -1243,9 +1247,9 @@ function callHA(domain, service, data, label) {
   const name = label || ((data && data.entity_id) || "") + " " + service;
   let done;
   try { done = h.callService(domain, service, data); } catch (e) { toast("✗ " + name + ": " + (e.message || e), "err"); return false; }
-  toast(name + "…", "busy");
-  if (done && done.then) done.then(() => toast("✓ " + name, "ok")).catch(e => { toast("✗ " + name + ": " + (e.message || e.code || e), "err"); header(); render(); });
-  else toast("✓ " + name, "ok");
+  toast(name + "…", "busy", name);
+  if (done && done.then) done.then(() => toast("✓ " + name, "ok", name)).catch(e => { toast("✗ " + name + ": " + (e.message || e.code || e), "err", name); header(); render(); });
+  else toast("✓ " + name, "ok", name);
   setTimeout(load, 6000);
   return true;
 }
@@ -1259,12 +1263,26 @@ function chips(target, options, current, onpick, labels) {
   });
   target.append(bar);
 }
+// optimistic waarden die een hertekening (watchLive/load) overleven tot HA de state bevestigt of de timeout verstrijkt
+const pendingUI = new Map();   // entity -> { v, t }
+function effLive(entity, live, fallback) {
+  const p = entity && pendingUI.get(entity);
+  if (!p) return live != null ? live : fallback;
+  if (Date.now() - p.t > 10000 || (live != null && String(live) === String(p.v))) { if (entity) pendingUI.delete(entity); return live != null ? live : fallback; }
+  return p.v;
+}
 function sw(target, label, entity, on, cmdLabel) {
+  const live = entity ? liveState(entity) : null;
+  const onEff = !!effLive(entity, live === "on" ? true : (live === "off" ? false : null), on);
   const b = document.createElement("button");
-  b.className = "switch"; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", !!on);
-  b.innerHTML = `<span class="track"></span><span>${label}</span>`;
+  b.className = "switch"; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", onEff);
+  b.innerHTML = `<span class="track"></span><span>${(label === "aan" || label === "uit") ? (onEff ? "aan" : "uit") : label}</span>`;
   b.onclick = () => { const nxt = b.getAttribute("aria-checked") !== "true"; const dom = (entity || "").split(".")[0] || "switch";
-    if (callHA(dom, nxt ? "turn_on" : "turn_off", { entity_id: entity }, (cmdLabel || label.replace(/\s*\(.*\)/, "")) + " " + (nxt ? "aan" : "uit"))) b.setAttribute("aria-checked", nxt); };
+    if (callHA(dom, nxt ? "turn_on" : "turn_off", { entity_id: entity }, (cmdLabel || label.replace(/\s*\(.*\)/, "")) + " " + (nxt ? "aan" : "uit"))) {
+      if (entity) pendingUI.set(entity, { v: nxt, t: Date.now() });
+      b.setAttribute("aria-checked", nxt);
+      if (label === "aan" || label === "uit") b.lastElementChild.textContent = nxt ? "aan" : "uit";
+    } };
   target.append(b);
 }
 // live helper state: inside HA from hass, otherwise from the JSON (read-only)
@@ -1358,13 +1376,14 @@ function renderGoals() {
     const c = document.createElement("div"); r.append(c); gs.append(r); return c; };
   // live standen: binnen HA lezen we de helpers rechtstreeks (direct actueel), anders uit de JSON
   const cur = e => liveState(e);
-  const prof = cur(E.profile) ?? G.profile;   // live select-state wint: mpc.json (G.profile) loopt tot 15 min achter
-  chips(row("Profiel"), G.profiles, prof, o => callHA((E.profile || "select").split(".")[0], "select_option", { entity_id: E.profile, option: o }, "Profiel: " + o));
+  const pick = (e, o, dom, label) => { const ok = callHA(dom, "select_option", { entity_id: e, option: o }, label); if (ok && e) pendingUI.set(e, { v: o, t: Date.now() }); return ok; };
+  const prof = effLive(E.profile, cur(E.profile), G.profile);   // live select-state wint: mpc.json (G.profile) loopt tot 15 min achter
+  chips(row("Profiel"), G.profiles, prof, o => pick(E.profile, o, (E.profile || "select").split(".")[0], "Profiel: " + o));
   const pt = document.createElement("p"); pt.className = "note"; pt.style.margin = "-4px 0 6px";
   pt.textContent = `${prof}: ${PROF_TXT[prof] || ""} De engine past het per cyclus (±kwartier) toe.`; pt.dataset.k = "pt"; gs.append(pt);
-  chips(row("Luchtkwaliteit"), ["Ruim", "Normaal", "Zuinig"], cur(E.air) ?? G.air, o => callHA((E.air || "select").split(".")[0], "select_option", { entity_id: E.air, option: o }, "Lucht: " + o),
+  chips(row("Luchtkwaliteit"), ["Ruim", "Normaal", "Zuinig"], effLive(E.air, cur(E.air), G.air), o => pick(E.air, o, (E.air || "select").split(".")[0], "Lucht: " + o),
     o => `${o} (${({ Ruim: 800, Normaal: 1000, Zuinig: 1200 })[o]} ppm)`);
-  chips(row("Comfortklasse (ATG)"), ["I", "II", "III"], cur(E.comfort_class) ?? G.cls, o => callHA((E.comfort_class || "select").split(".")[0], "select_option", { entity_id: E.comfort_class, option: o }, "Klasse " + o),
+  chips(row("Comfortklasse (ATG)"), ["I", "II", "III"], effLive(E.comfort_class, cur(E.comfort_class), G.cls), o => pick(E.comfort_class, o, (E.comfort_class || "select").split(".")[0], "Klasse " + o),
     o => `klasse ${o}`);
   const nightOn = cur(E.night) != null ? cur(E.night) === "on" : !!G.night;
   const n = row("Nachtverlaging");
@@ -1716,12 +1735,12 @@ function sendCmd(data, label, btn) {
   if (!h) { $("#ctlStatus").textContent = "Bedienen werkt alleen binnen het Home Assistant-dashboard."; toast("Bedienen werkt alleen binnen het HA-dashboard", "err"); return; }
   if (btn) { btn.dataset.busy = "true"; btn.setAttribute("aria-disabled", "true"); }
   $("#ctlStatus").textContent = label + " verstuurd, wachten op de engine…";
-  toast(label + "…", "busy");
+  toast(label + "…", "busy", label);
   h.callWS({ type: "fire_event", event_type: "mpc_command", event_data: data })
-    .then(() => { toast("✓ " + label + " verstuurd", "ok");
+    .then(() => { toast("✓ " + label + " verstuurd", "ok", label);
       $("#ctlStatus").textContent = `${label} verstuurd om ${fmtT(Date.now())}; het resultaat verschijnt bij Gebeurtenissen (een fit duurt ongeveer een minuut).`;
       [3000, 8000, 20000, 70000].forEach(ms => setTimeout(load, ms)); })
-    .catch(e => { toast("✗ Versturen mislukt: " + (e.message || e.code || e), "err");
+    .catch(e => { toast("✗ Versturen mislukt: " + (e.message || e.code || e), "err", label);
       $("#ctlStatus").textContent = `Versturen mislukt: ${e.message || e.code || e}. Een HA-gebruiker met beheerrechten is nodig.`;
       if (btn) { delete btn.dataset.busy; btn.removeAttribute("aria-disabled"); } });
 }
@@ -1909,15 +1928,15 @@ function corrCmd(data, label, btn) {
   const h = hass();
   if (!h) { toast("Bedienen werkt alleen binnen het HA-dashboard", "err"); return; }
   if (btn) { btn.dataset.busy = "true"; btn.setAttribute("aria-disabled", "true"); }
-  toast(label + "…", "busy");
+  toast(label + "…", "busy", label);
   h.callWS({ type: "fire_event", event_type: "mpc_corr", event_data: data })
     .then(() => {
-      toast("✓ " + label + " verstuurd", "ok");
+      toast("✓ " + label + " verstuurd", "ok", label);
       if (btn) { delete btn.dataset.busy; btn.removeAttribute("aria-disabled"); }
       [3000, 9000].forEach(ms => setTimeout(() => { if (ui.view === "learn") renderAppliances(); }, ms));
     })
     .catch(e => {
-      toast("✗ Versturen mislukt: " + (e.message || e.code || e), "err");
+      toast("✗ Versturen mislukt: " + (e.message || e.code || e), "err", label);
       if (btn) { delete btn.dataset.busy; btn.removeAttribute("aria-disabled"); }
     });
 }
