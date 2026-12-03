@@ -513,35 +513,43 @@ function bindKamerHover(r) {
 }
 function renderLayoutRooms(layout) {
   const svg = document.getElementById('section'); if (!svg) return;
-  let g = document.getElementById('roomlayer');
-  if (!g) { g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('id', 'roomlayer'); svg.appendChild(g); }
-  g.innerHTML = '';
-  document.querySelectorAll('rect.kamer').forEach(r => r.remove());   // baked rects replaced by the config-flow layout
-  const floors = {};
-  for (const r of layout) (floors[r.floor] = floors[r.floor] || []).push(r);
-  const keys = Object.keys(floors).map(Number).sort((a, b) => b - a);   // top floor first
-  const NS = 'http://www.w3.org/2000/svg', cellW = 500, cellH = 250, x0 = 60, y0 = 330;
-  keys.forEach((fl, fi) => floors[fl].forEach((r, ci) => {
-    const x = x0 + ci * (cellW + 20), y = y0 + fi * (cellH + 20);
-    const id = slugNl(r.name), t = parseFloat(r.temp);
-    const rect = document.createElementNS(NS, 'rect');
-    rect.setAttribute('class', 'kamer'); rect.setAttribute('data-zone', id); rect.setAttribute('data-naam', r.name);
-    if (r.entity) rect.setAttribute('data-entity', r.entity);
-    rect.setAttribute('x', x); rect.setAttribute('y', y); rect.setAttribute('width', cellW - 20);
-    rect.setAttribute('height', cellH - 20); rect.setAttribute('rx', 4);
+  const NS = 'http://www.w3.org/2000/svg';
+  const oldLayer = document.getElementById('roomlayer'); if (oldLayer) oldLayer.remove();
+  const keyOf = s => String(s || '').toLowerCase().trim();
+  const baked = {};
+  document.querySelectorAll('rect.kamer').forEach(r => {
+    baked[keyOf(r.dataset.naam)] = r;
+    if (r.dataset.zone) baked[r.dataset.zone] = r;
+  });
+  const seen = new Set();
+  let extra = 0;
+  for (const r of layout) {
+    const id = slugNl(r.name);
+    const t = parseFloat(r.temp);
+    let rect = baked[keyOf(r.name)] || baked[id];
+    if (!rect) {
+      rect = document.createElementNS(NS, 'rect');
+      rect.setAttribute('x', 60 + extra * 520); rect.setAttribute('y', 1330);
+      rect.setAttribute('width', 500); rect.setAttribute('height', 150); rect.setAttribute('rx', 4);
+      svg.appendChild(rect);
+      const lbl = document.createElementNS(NS, 'text');
+      lbl.setAttribute('x', 70 + extra * 520); lbl.setAttribute('y', 1362);
+      lbl.setAttribute('font-size', '15'); lbl.setAttribute('fill', '#fff');
+      lbl.textContent = r.name; svg.appendChild(lbl);
+      extra++;
+    }
+    seen.add(rect);
+    if (!rect.dataset.zone) rect.setAttribute('data-zone', id);
+    rect.setAttribute('class', 'kamer'); rect.setAttribute('data-naam', r.name);
+    if (r.entity) rect.setAttribute('data-entity', r.entity); else rect.removeAttribute('data-entity');
     rect.setAttribute('fill', isNaN(t) ? '#232B33' : wkColor(t)); rect.setAttribute('fill-opacity', '.9');
     rect.setAttribute('stroke', r.controlled ? '#EAF0F4' : '#9DB0BF'); rect.setAttribute('stroke-width', '2');
-    if (!r.controlled) rect.setAttribute('stroke-dasharray', '8 6');
-    const t1 = document.createElementNS(NS, 'text');
-    t1.setAttribute('x', x + 10); t1.setAttribute('y', y + 28); t1.setAttribute('font-size', '15'); t1.setAttribute('fill', '#fff');
-    t1.textContent = r.name;
-    const t2 = document.createElementNS(NS, 'text');
-    t2.setAttribute('x', x + 10); t2.setAttribute('y', y + 52); t2.setAttribute('font-size', '13'); t2.setAttribute('fill', '#fffc');
-    t2.textContent = t == null || isNaN(t) ? '' : Number(t).toFixed(1) + ' °C';
-    g.appendChild(rect); g.appendChild(t1); g.appendChild(t2);
-    if (!ZONES[id]) ZONES[id] = { t: r.entity || null, rad: null }; else if (r.entity) ZONES[id].t = r.entity;
-    bindKamerHover(rect);
-  }));
+    if (r.controlled) rect.removeAttribute('stroke-dasharray'); else rect.setAttribute('stroke-dasharray', '8 6');
+    const zoneKey = rect.dataset.zone;
+    if (!ZONES[zoneKey]) ZONES[zoneKey] = { t: r.entity || null, rad: null }; else if (r.entity) ZONES[zoneKey].t = r.entity;
+    if (!rect.dataset.bound) { bindKamerHover(rect); rect.dataset.bound = '1'; }
+  }
+  for (const r of Object.values(baked)) if (!seen.has(r)) r.remove();
 }
 let lastLayoutJson = '';
 function syncLayout() {
