@@ -1833,6 +1833,12 @@ function renderHealth() {
   renderSources();
 }
 
+// room id -> display name (zones and uncontrolled rooms from mpc.json)
+function roomName(id) {
+  const r = [...(D.zones || []), ...(D.uncontrolled || [])].find(x => x.id === id);
+  return r ? r.name : id;
+}
+
 // ---------- databronnen: dekking per reeks van de 8-daagse historie (mpc.json 'sources'); AppDaemon
 // had hier sensor.hf_data_quality van de heat_flows-app, die valt terug als de JSON niets meldt
 const SRC_LBL = { T_o: "buitentemperatuur", T_o_fb: "buitentemperatuur (reserve)", T_att: "zolder", P: "elektrisch vermogen wp",
@@ -1923,7 +1929,7 @@ function renderAppliances() {
     note.textContent = "";
     return;
   }
-  const zl = z => ZONE_NL[z] || z;
+  const zl = z => roomName(z);
   const lk = h.states["sensor.mpc_appliance_links"], la = (lk && lk.attributes) || {};
   const links = la.links || [];
   const props = a.proposals || [], acc = a.accepted || {};
@@ -2131,7 +2137,7 @@ function renderDetail() {
         (zlinks.length ? `<ul class="list">` + zlinks.map(l => `<li><time style="min-width:0;flex:1">${l.appliance}<br>` +
           `<span style="color:${C("mute")};font-size:11px">${l.dir === "koel" ? "▼ koelt" : "▲ verwarmt"} ${num(Math.abs(l.delta_k || 0), 2)} K als hij aan staat` +
           `${l.kind === "power" && l.w != null ? ` · nu ${num(l.w, 0)} W` : " · schakelaar"} · nu ${l.on ? "aan" : "uit"} · telt mee in het model</span></time></li>`).join("") + `</ul>` : "") +
-        (bs ? `<div class="sub" style="margin-top:6px">Ventilator-banden · ${ZONE_NL[z.id] || z.name}</div>` + fanBandSvg(bs) : "");
+        (bs ? `<div class="sub" style="margin-top:6px">Ventilator-banden · ${z.name}</div>` + fanBandSvg(bs) : "");
       $("#charts").append(box);
     }
   }
