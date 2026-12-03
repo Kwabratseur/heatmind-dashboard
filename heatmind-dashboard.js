@@ -13,7 +13,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.5.6";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
+  window.__heatmindDashV = "1.5.7";   // per release ophogen: bust de iframe-cache van mpc.html/house_overview.html
 
   function st(hass, eid) { return (hass && hass.states[eid]) || {}; }
 
@@ -190,8 +190,8 @@
       if (this._url) return [this._url];
       const f = this._file(page);
       const out = [];
-      // huis: eerst de door de integratie gegenereerde pagina (config flow -> house_gen.html)
-      if (page === "house") out.push("/local/house/house_gen.html");
+      // huis: eerst de door de integratie gegenereerde pagina (config flow -> house_gen.js/.html)
+      if (page === "house") out.push("/local/house/house_gen.js", "/local/house/house_gen.html");
       // 1 - leid het pad af van onze eigen script-URL: waar HACS de JS serveert, serveert het ook www/
       const self = document.querySelector('script[src*="heatmind-dashboard"]');
       if (self && self.src) out.push(self.src.replace(/heatmind-dashboard\.js.*$/, "") + "www/house/" + f);
@@ -238,7 +238,7 @@
       if (!src && page === "house" && bundle && frame) {
         frame.srcdoc = '<base href="/local/house/">' + bundle;
         const cap = this.querySelector(".hm-src");
-        if (cap) cap.textContent = `bron: ingebed in heatmind-dashboard.js · v${window.__heatmindDashV || "?"} (geen house_gen.html)`;
+        if (cap) cap.textContent = `bron: ingebed in heatmind-dashboard.js · v${window.__heatmindDashV || "?"} (geen house_gen)`;
         return;
       }
       if (!src) {
@@ -252,10 +252,21 @@
       this._base = src.slice(0, src.lastIndexOf("/") + 1);   // directory of the working URL
       const label = this.querySelectorAll(".hm-toggle button");
       label.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === page)));
-      if (frame) frame.src = src + (src.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
       const cap = this.querySelector(".hm-src");
-      if (cap) cap.textContent = `bron: ${src} · v${window.__heatmindDashV || "?"}` +
-        (src.includes("/local/house") ? "  ⚠ verouderde kopie uit /local/house — HACS-update + cache legen" : "");
+      if (frame && src.endsWith(".js")) {
+        // server-gegenereerde pagina als JS (window.__HEATMIND_HOUSE_GEN): via srcdoc renderen
+        try {
+          const txt = await (await fetch(src + (src.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1"), { cache: "no-store" })).text();
+          const html = new Function("window.__HEATMIND_HOUSE_GEN=undefined;" + txt + ";return window.__HEATMIND_HOUSE_GEN;")();
+          if (html) {
+            frame.srcdoc = '<base href="/local/house/">' + html;
+            if (cap) cap.textContent = `bron: gegenereerd uit config flow (${src}) · v${window.__heatmindDashV || "?"}`;
+            return;
+          }
+        } catch (e) { /* val door naar iframe-src */ }
+      }
+      if (frame) frame.src = src + (src.includes("?") ? "&" : "?") + "v=" + (window.__heatmindDashV || "1");
+      if (cap) cap.textContent = `bron: ${src} · v${window.__heatmindDashV || "?"}`;
     }
     async _render() {
       this.innerHTML = `<ha-card>
