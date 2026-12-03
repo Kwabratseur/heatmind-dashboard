@@ -6,16 +6,31 @@
 // Pas de entiteiten hieronder aan als jouw helpers anders heten; een ontbrekende entiteit wordt overgeslagen.
 (function () {
   const script = document.currentScript || { dataset: {} };
-  const E = {
-    status: "sensor.mpc_status",
-    mpc: "input_boolean.mpc_active",
-    profile: "input_select.mpc_profiel",
-    cv: "input_select.mpc_cv_modus",           // fase 3: Auto / Verwarmen / Koelen / Uit
-    night: "input_boolean.mpc_nachtverlaging",
-    visitors: "input_number.visitors",
-    offset: "input_number.mpc_voorkeur_offset",
-    zonePref: id => (((window.D && window.D.goals && window.D.goals.entities) || {}).zone_pref_prefix || "input_number.mpc_voorkeur_") + id,  // 0 = volg het weekpatroon
+  // Each control: the HeatMind integration's own entity first, the AppDaemon helper as fallback.
+  // The integration only reads its own entities, so they must win when both exist.
+  const CAND = {
+    status: ["sensor.mpc_heating_status", "sensor.mpc_status"],
+    mpc: ["switch.mpc_heating_active", "input_boolean.mpc_active"],
+    profile: ["select.mpc_heating_profiel", "input_select.mpc_profiel"],
+    cv: ["select.mpc_heating_cv_modus", "input_select.mpc_cv_modus"],   // Auto / Verwarmen / Koelen / Uit
+    night: ["switch.mpc_heating_nachtverlaging", "input_boolean.mpc_nachtverlaging"],
+    visitors: ["number.mpc_heating_bezoekers", "input_number.visitors"],
+    offset: ["number.mpc_heating_offset", "input_number.mpc_voorkeur_offset"],
+    presence: ["switch.mpc_heating_presence_override", "input_boolean.mpc_presence"],
   };
+  const E = Object.fromEntries(Object.entries(CAND).map(([k, v]) => [k, v[0]]));
+  const resolve = h => { for (const [k, v] of Object.entries(CAND)) E[k] = v.find(e => h.states[e]) || v[0]; };
+  const prefPrefix = () => {
+    const p = ((window.D && window.D.goals && window.D.goals.entities) || {}).zone_pref_prefix;
+    if (p) return p;
+    const h = hass();
+    return h && Object.keys(h.states).some(e => e.startsWith("number.mpc_heating_voorkeur_"))
+      ? "number.mpc_heating_voorkeur_" : "input_number.mpc_voorkeur_";
+  };
+  E.zonePref = id => prefPrefix() + id;   // 0 = no fixed preference
+  // service per domain: toggle a switch/input_boolean, select an option, set a number
+  const svc = { toggle: e => [e.split(".")[0], "toggle"], select: e => [e.split(".")[0], "select_option"],
+                set: e => [e.split(".")[0], "set_value"] };
   const MAIN = ["Comfort", "Balans", "Zuinig"];             // als knop; de rest in het keuzemenu
   const HINT = {
     Comfort: "Zo dicht mogelijk bij je voorkeurstemperatuur",
@@ -31,6 +46,19 @@
   #ctl{font-size:13px;color:#EAF0F4;padding:10px 12px 4px}
   #ctl[data-page=regeling]{padding:12px 0 2px}
   #ctl .row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+  #ctl .row.controls{gap:8px;align-items:stretch}
+  /* each control is one tidy group: a small label above, the buttons joined below */
+  #ctl .row.controls>.grp,#ctl .row.controls>button.sw{background:#1F2B35;border:1px solid #33434F;border-radius:10px;
+    padding:6px 8px;gap:6px}
+  #ctl .row.controls>.grp{flex-direction:column;align-items:flex-start;flex-wrap:nowrap}
+  #ctl .row.controls>.grp>.lab{font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
+  #ctl .seg{display:inline-flex;align-items:center;gap:0}
+  #ctl .seg>button{border-radius:0;margin-left:-1px}
+  #ctl .seg>button:first-child{border-radius:14px 0 0 14px;margin-left:0}
+  #ctl .seg>button:last-child,#ctl .seg>select:last-child{border-radius:0 14px 14px 0}
+  #ctl .seg>select{border-radius:0;margin-left:-1px}
+  #ctl .row.controls>button.sw{align-self:stretch}
+  #ctl .row.controls>button.more{align-self:center}
   #ctl .msg{display:flex;align-items:center;gap:8px;flex:1 1 320px;min-width:0;line-height:1.35}
   #ctl .dot{flex:none;width:9px;height:9px;border-radius:50%;background:#8FA5B4}
   #ctl .dot[data-s=on]{background:#FF8A3D;box-shadow:0 0 0 3px rgba(255,138,61,.18)}
@@ -109,13 +137,13 @@
   };
   // --- second row: the controls
   const mpcBtn = switchBtn("Slim regelen", "Uit: de gewone thermostaatregeling stuurt. Aan: MPC plant vooruit op weer, zon en prijs.");
-  mpcBtn.onclick = () => call("input_boolean", "toggle", { entity_id: E.mpc });
+  mpcBtn.onclick = () => call(...svc.toggle(E.mpc), { entity_id: E.mpc });
 
   const offNum = el("span", { class: "num", "aria-live": "polite", text: "±0,0 K" });
   const offMinus = el("button", { class: "step", "aria-label": "Hele huis koeler", text: "−" });
   const offPlus = el("button", { class: "step", "aria-label": "Hele huis warmer", text: "+" });
   const offGrp = el("div", { class: "grp", title: "Verschuift de voorkeur van alle ruimtes tegelijk" },
-                    [el("span", { class: "lab", text: "Warmer/koeler" }), offMinus, offNum, offPlus]);
+                    [el("span", { class: "lab", text: "Hele huis" }), el("span", { class: "seg" }, [offMinus, offNum, offPlus])]);
   // + / − respond at once: the new value shows immediately (optimistic), quick clicks add up, and the service
   // call goes out 350 ms after the last click. The local value is dropped once HA reports it (or after 8 s).
   const pending = {}, timers = {};
@@ -131,7 +159,7 @@
     pending[ent] = { v, t: Date.now() };
     clearTimeout(timers[ent]);
     timers[ent] = setTimeout(() => { timers[ent] = null; pending[ent].t = Date.now();
-      call("input_number", "set_value", { entity_id: ent, value: v }); }, 350);
+      call(...svc.set(ent), { entity_id: ent, value: v }); }, 350);
     render();
   };
   const stepNum = (ent, d) => { const h = hass(), s = h && h.states[ent]; if (!s) return;
@@ -140,12 +168,13 @@
     setNum(ent, v); };
   offMinus.onclick = () => stepNum(E.offset, -1); offPlus.onclick = () => stepNum(E.offset, 1);
 
-  const profGrp = el("div", { class: "grp", role: "group", "aria-label": "Stand" }, [el("span", { class: "lab", text: "Stand" })]);
+  const profSeg = el("span", { class: "seg" });
+  const profGrp = el("div", { class: "grp", role: "group", "aria-label": "Stand" }, [el("span", { class: "lab", text: "Stand" }), profSeg]);
   const profBtns = MAIN.map(o => { const b = el("button", { "aria-pressed": "false", title: HINT[o] || "", text: o });
-    b.onclick = () => call("input_select", "select_option", { entity_id: E.profile, option: o }); profGrp.append(b); return b; });
+    b.onclick = () => call(...svc.select(E.profile), { entity_id: E.profile, option: o }); profSeg.append(b); return b; });
   const more = el("select", { "aria-label": "Andere stand" });
-  more.onchange = () => { if (more.value) call("input_select", "select_option", { entity_id: E.profile, option: more.value }); };
-  profGrp.append(more);
+  more.onchange = () => { if (more.value) call(...svc.select(E.profile), { entity_id: E.profile, option: more.value }); };
+  profSeg.append(more);
 
   // CV-modus (fase 3): Auto / Verwarmen / Koelen / Uit, dezelfde chips als Regeling > Doelen
   const CV = ["Auto", "Verwarmen", "Koelen", "Uit"];
@@ -155,29 +184,43 @@
     Koelen: "Zomerbeheersing: koelvloer, geen verwarmplan",
     Uit: "Geen kleppen en geen koelen, de warmtepomp maakt alleen nog tapwater",
   };
-  const cvGrp = el("div", { class: "grp", role: "group", "aria-label": "CV-modus" }, [el("span", { class: "lab", text: "CV" })]);
+  const cvSeg = el("span", { class: "seg" });
+  const cvGrp = el("div", { class: "grp", role: "group", "aria-label": "CV-modus" }, [el("span", { class: "lab", text: "CV-modus" }), cvSeg]);
   const cvBtns = CV.map(o => { const b = el("button", { "aria-pressed": "false", title: CVHINT[o] || "", text: o });
-    b.onclick = () => call("input_select", "select_option", { entity_id: E.cv, option: o }); cvGrp.append(b); return b; });
+    b.onclick = () => call(...svc.select(E.cv), { entity_id: E.cv, option: o }); cvSeg.append(b); return b; });
 
   const nightBtn = switchBtn("Nacht koeler", "'s Nachts mag het koeler worden (tijden en ondergrens: Regeling > Doelen)");
-  nightBtn.onclick = () => call("input_boolean", "toggle", { entity_id: E.night });
+  nightBtn.onclick = () => call(...svc.toggle(E.night), { entity_id: E.night });
 
   const vNum = el("span", { class: "num", "aria-live": "polite", text: "0" });
   vNum.style.minWidth = "1.5em";
   const vMinus = el("button", { class: "step", "aria-label": "Eén bezoeker minder", text: "−" });
   const vPlus = el("button", { class: "step", "aria-label": "Eén bezoeker meer", text: "+" });
   const visGrp = el("div", { class: "grp", title: "Extra mensen in huis: MPC ventileert daarop" },
-                    [el("span", { class: "lab", text: "Bezoek" }), vMinus, vNum, vPlus]);
+                    [el("span", { class: "lab", text: "Bezoek" }), el("span", { class: "seg" }, [vMinus, vNum, vPlus])]);
   vMinus.onclick = () => stepNum(E.visitors, -1); vPlus.onclick = () => stepNum(E.visitors, 1);
 
-  const roomsBtn = el("button", { class: "more", "aria-expanded": "false", text: "Per ruimte" });
+  // presence: 'Aanwezig' toggles the presence override; 'Ik ben weg' starts/stops the away timer
+  // (mpc_heating.presence_control). Moved here from the Regeling tab row.
+  const presBtn = el("button", { "aria-pressed": "false", text: "Aanwezig" });
+  const awayBtn = el("button", { "aria-pressed": "false", text: "Ik ben weg" });
+  const presGrp = el("div", { class: "grp", role: "group", "aria-label": "Thuis" },
+                     [el("span", { class: "lab", text: "Thuis" }), el("span", { class: "seg" }, [presBtn, awayBtn])]);
+  presBtn.onclick = () => call(...svc.toggle(E.presence), { entity_id: E.presence });
+  awayBtn.onclick = () => {
+    const PR = (window.D && window.D.presence) || {};
+    const hrs = Number(store.get("mpc_away_hours") || PR.away_hours || 8);
+    call("mpc_heating", "presence_control", PR.away_active ? { away: false } : { away: true, away_hours: hrs });
+  };
+
+  const roomsBtn = el("button", { class: "more", "aria-expanded": "false", text: "Voorkeur per ruimte" });
   const rooms = el("div", { class: "rooms", id: "ctl-rooms" });
   roomsBtn.setAttribute("aria-controls", "ctl-rooms");
   let open = store.get("mpc_rooms_open") === "1";
   roomsBtn.onclick = () => { open = !open; store.set("mpc_rooms_open", open ? "1" : "0"); render(); };
 
   root.append(el("div", { class: "row" }, [msgBox, goBtn]),
-              el("div", { class: "row" }, [mpcBtn, offGrp, profGrp, cvGrp, nightBtn, visGrp, roomsBtn]), rooms);
+              el("div", { class: "row controls" }, [mpcBtn, profGrp, cvGrp, offGrp, presGrp, nightBtn, visGrp, roomsBtn]), rooms);
 
   // --- per-room rows (built once per set of zones, updated every render)
   let roomRows = null, roomKey = "";
@@ -234,15 +277,31 @@
     });
   }
 
+  // zones for the per-room panel: the AppDaemon status sensor's 'zones', else (HeatMind integration)
+  // built from the page data mpc.json: current temperature, the normal setpoint, a running override
+  function zonesFromPage() {
+    const D = window.D;
+    if (!D || !Array.isArray(D.zones)) return [];
+    const last = a => { for (let i = (a || []).length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
+    const ovs = Object.fromEntries((D.overrides || []).map(o => [o.zone, o]));
+    return D.zones.map(z => ({ id: z.id, name: z.name, T: last(z.T),
+                                pattern: (z.sp_base || [])[0] ?? last(z.sp), fixed: null,
+                                override: ovs[z.id] ? { value: ovs[z.id].value, until: ovs[z.id].until } : null }));
+  }
+
   function render() {
     const h = hass();
     if (!h) { msg.textContent = "Bediening werkt alleen binnen het Home Assistant-dashboard."; return; }
+    resolve(h);
     const S = id => h.states[id];
     const stat = S(E.status), mpc = S(E.mpc), prof = S(E.profile), night = S(E.night), vis = S(E.visitors), offS = S(E.offset);
     const cvm = S(E.cv);
     const a = (stat && stat.attributes) || {};
-    msg.textContent = a.uitleg || (mpc && mpc.state === "on" ? "MPC regelt de verwarming." : "Gewone regeling.");
-    dot.dataset.s = a.heat_pump === "vrij" ? "on" : a.heat_pump === "geblokkeerd" ? "off" : "";
+    const gate = (a.wrote || {}).gate;
+    msg.textContent = a.uitleg || (mpc && mpc.state === "on"
+      ? "MPC regelt de verwarming" + (gate === "on" ? " · warmtepomp vrijgegeven." : gate === "off" ? " · warmtepomp geblokkeerd." : ".")
+      : "Gewone regeling.");
+    dot.dataset.s = a.heat_pump === "vrij" || gate === "on" ? "on" : a.heat_pump === "geblokkeerd" || gate === "off" ? "off" : "";
     mpcBtn.hidden = !mpc; if (mpc) mpcBtn.setAttribute("aria-checked", mpc.state === "on");
     const on = !!mpc && mpc.state === "on";
     const off = offS ? numVal(E.offset) || 0 : 0;
@@ -263,7 +322,21 @@
     if (cvm) cvBtns.forEach(b => b.setAttribute("aria-pressed", b.textContent === cvm.state));
     nightBtn.hidden = !night || !on; if (night) nightBtn.setAttribute("aria-checked", night.state === "on");
     visGrp.hidden = !vis; if (vis) vNum.textContent = Math.round(numVal(E.visitors) || 0);
-    const zones = Array.isArray(a.zones) ? a.zones : [];
+    // presence + away timer
+    const PR = (window.D && window.D.presence) || {};
+    const pres = S(E.presence);
+    presGrp.hidden = !pres && !window.D;
+    const here = PR.present === true || (pres && pres.state === "on");
+    presBtn.setAttribute("aria-pressed", here ? "true" : "false");
+    presBtn.textContent = here ? "Aanwezig" : "Afwezig";
+    presBtn.title = `Schakelt ${E.presence}; bij afwezigheid gaan alle setpoints ${PR.away_k ?? 2} K omlaag`;
+    const awayH = Number(store.get("mpc_away_hours") || PR.away_hours || 8);
+    const left = PR.away_until ? Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000) : 0;
+    awayBtn.setAttribute("aria-pressed", PR.away_active ? "true" : "false");
+    awayBtn.textContent = PR.away_active ? `Weg · nog ${left < 1 ? Math.round(left * 60) + " min" : nl(left, 1) + " u"}`
+                                         : `Ik ben weg (${nl(awayH, 0)} u)`;
+    awayBtn.title = "Start de weg-timer; nogmaals klikken stopt hem. Duur: Regeling > Doelen.";
+    const zones = Array.isArray(a.zones) && a.zones.length ? a.zones : zonesFromPage();
     roomsBtn.hidden = !on || !zones.length;
     roomsBtn.setAttribute("aria-expanded", open && !roomsBtn.hidden);
     rooms.hidden = !open || roomsBtn.hidden;
