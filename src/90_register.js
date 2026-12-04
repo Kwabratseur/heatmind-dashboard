@@ -3,7 +3,7 @@
    * Settings → Dashboards → Add dashboard → "New dashboard from scratch", then in the raw editor:
    *   strategy:
    *     type: custom:heatmind
-   * (or with options: hide: [outlook, history, analysis], pages: false). The dashboard is built from
+   * (or with options: hide: [outlook, history, analysis], pages: false, first: overview). The dashboard is built from
    * what exists; "Take control" in the dashboard menu turns it into a normal, editable dashboard. */
   class HeatmindDashboardStrategy {
     static async generate(config, hass) {
@@ -17,20 +17,25 @@
       }
       const a = HM.attr(hass, HM.STATUS);
       const sec = (title, cards) => ({ type: "grid", cards: [{ type: "heading", heading: title }, ...cards] });
+      // each card gets its own section: two cards side by side inside one narrow section left the
+      // row names truncated on wide screens and unreadable on a phone
       const overview = [
-        sec(T("Control", "Bediening"), [{ type: "custom:heatmind-control-card" }, { type: "custom:heatmind-goals-card" }]),
+        sec(T("Control", "Bediening"), [{ type: "custom:heatmind-control-card" }]),
+        sec(T("Comfort goals", "Comfortdoelen"), [{ type: "custom:heatmind-goals-card" }]),
         sec(T("Plan", "Plan"), [{ type: "custom:heatmind-plan-card" }]
           .concat(hide.has("history") ? [] : [{ type: "custom:heatmind-history-card" }])),
         sec(T("Status", "Status"), [{ type: "custom:heatmind-health-card" }]
           .concat(a.outlook && !hide.has("outlook") ? [{ type: "custom:heatmind-outlook-card" }] : [])),
       ];
-      const views = [{ title: T("Overview", "Overzicht"), path: "overview", icon: "mdi:home-thermometer", type: "sections", max_columns: 3, sections: overview }];
-      if (config.pages !== false) {
-        views.push({ title: T("House", "Huis"), path: "house", icon: "mdi:home-floor-1", panel: true,
-                     cards: [{ type: "custom:heatmind-page", page: "house" }] });
-        views.push({ title: T("Control (MPC)", "Regeling (MPC)"), path: "mpc", icon: "mdi:chart-timeline-variant", panel: true,
-                     cards: [{ type: "custom:heatmind-page", page: "mpc" }] });
-      }
+      const pageViews = config.pages === false ? [] : [
+        { title: T("Control (MPC)", "Regeling (MPC)"), path: "mpc", icon: "mdi:chart-timeline-variant", panel: true,
+          cards: [{ type: "custom:heatmind-page", page: "mpc" }] },
+        { title: T("House", "Huis"), path: "house", icon: "mdi:home-floor-1", panel: true,
+          cards: [{ type: "custom:heatmind-page", page: "house" }] },
+      ];
+      const ov = { title: T("Overview", "Overzicht"), path: "overview", icon: "mdi:home-thermometer", type: "sections", max_columns: 4, sections: overview };
+      // default: the classic MPC page first, then the house, then the card overview; first: overview puts the cards first
+      const views = config.first === "overview" ? [ov, ...pageViews] : [...pageViews, ov];
       if (!hide.has("analysis")) {
         views.push({ title: T("Analysis", "Analyse"), path: "analysis", icon: "mdi:chart-sankey", type: "sections", max_columns: 2, sections: [
           sec(T("Heat flows", "Warmtestromen"), [{ type: "custom:heatmind-sankey-card" }, { type: "custom:heatmind-house-card" }]),
@@ -58,6 +63,11 @@
   define("heatmind-network-card", HeatmindNetworkCard);
   define("ll-strategy-dashboard-heatmind", HeatmindDashboardStrategy);
   window.customCards = window.customCards || [];
+  // offered in "Add dashboard" by Home Assistant versions that list custom strategies
+  window.customStrategies = window.customStrategies || [];
+  if (!window.customStrategies.some(x => x.type === "heatmind"))
+    window.customStrategies.push({ type: "heatmind", strategyType: "dashboard", name: "HeatMind",
+                                   description: "MPC page, house view and all HeatMind cards, built from your setup" });
   const cards = [
     ["heatmind-page", "HeatMind — full page (house / control)", "The complete house view or control (MPC) page"],
     ["heatmind-control-card", "HeatMind — control", "HeatMind on/off, heating mode, presence, warmer/cooler, night setback, I'm away"],
