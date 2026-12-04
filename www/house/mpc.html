@@ -2441,6 +2441,13 @@ async function load() {
     $("#charts").innerHTML = `<p class="err">Geen MPC-data gevonden. Draait de mpc_heating-integratie (HACS) of de AppDaemon-app mpc_engine? (${e.message})</p>`;
     return;
   }
+  // data format check (mpc.json "api"; absent = 1). The page understands up to 2.
+  { const v = D.api == null ? 1 : Number(D.api);
+    let n = $("#apiNote");
+    if (v > 2) {
+      if (!n) { n = document.createElement("p"); n.id = "apiNote"; n.className = "err"; $("#charts").before(n); }
+      n.textContent = `De HeatMind-integratie stuurt dataformaat ${v}; deze pagina begrijpt tot en met 2. Werk heatmind-dashboard bij (HACS).`;
+    } else if (n) n.remove(); }
   try { header(); } catch (e) { console.error("header", e); }
   try { render(); } catch (e) { console.error("render", e); $("#overview").innerHTML = `<p class="err">Weergave-fout: ${e.message}</p>`; }
   try { watchLive(); } catch (e) { /* niet fataal */ }
@@ -2465,7 +2472,7 @@ async function loadLive() {
     const j = await fetchFirstJson("live.json");
     if (!D) return;
     L = j;
-    const ls = $("liveStatus");
+    const ls = $("#liveStatus");
     if (ls && j.t) ls.textContent = "live " + Math.max(0, Math.round((Date.now() - j.t * 1000) / 1000)) + " s geleden" +
       (j.cycle && j.cycle.next_in_s != null ? " · volgende cyclus over " + Math.round(j.cycle.next_in_s / 60) + " min" : "");
     const nv = j.now_values || {};
