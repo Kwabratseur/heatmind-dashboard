@@ -1818,6 +1818,17 @@ function renderOutlook() {
       `(${num(sn.drop_k, 1)} K kouder dan nu). Het MPC-plan rekent daarom verder vooruit en waardeert warmte in het huis ` +
       `aan het eind van de horizon hoger (voorverwarming vóór het koufront).`;
   } else snEl.hidden = true;
+  // other outlook events (HeatMind outlook_events): heatwave, expensive stretch, mild spell
+  { const E = D.outlook_events || {}, msgs = [];
+    const hw = E.heatwave, ps = E.price_stress, md = E.mild;
+    if (hw && hw.strength > 0) msgs.push(`Hittegolf op komst: mediaan tot ${num(hw.max_p50, 1)} °C over ${hw.at_h} u. Het plan rekent verder vooruit, waardeert opgeslagen warmte niet meer en koelt eerder voor.`);
+    if (ps && ps.strength > 0) msgs.push(`Dure periode op komst: stroom straks gemiddeld ${num(ps.ratio, 2)}× zo duur als de komende 36 u. Het plan rekent verder vooruit en verwarmt eerder voor.`);
+    if (md && md.strength > 0) msgs.push(`Zachte periode op komst: ${num(md.rise_k, 1)} K warmer dan het komende etmaal. Opgeslagen warmte is minder waard; het plan laat het huis eerder uitlopen.`);
+    let n = $("#evnote");
+    if (msgs.length) {
+      if (!n) { n = document.createElement("p"); n.id = "evnote"; n.className = "note"; snEl.after(n); }
+      n.innerHTML = msgs.map(m => `<span style="display:block">${m}</span>`).join("");
+    } else if (n) n.remove(); }
   // week planning: alerts, profile comparison, EV windows, battery plan, island matrix
   const dayLbl = d => new Date(d + "T12:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
   let ph = "";

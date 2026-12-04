@@ -498,6 +498,12 @@
     "Controleer de sensor (batterij, bereik, hernoemd?). Zonder meting rekent het model op zijn voorspelling en wordt de fout groter.": "Check the sensor (battery, range, renamed?). Without a reading the model relies on its prediction and the error grows.",
     "De warmtepomp draait niet vooral in de goedkope uren. Een hoger prijsgewicht (profiel 'Eigen') of meer voorverwarmen in goedkope uren helpt; een kort verschil tussen dure en goedkope uren laat weinig te winnen.": "The heat pump does not mainly run in the cheap hours. A higher price weight (profile 'Eigen') or more pre-heating in cheap hours helps; a small spread between expensive and cheap hours leaves little to gain."});
   Object.assign(TPL, {"live {} s geleden · volgende cyclus over {} min": "live {} s ago · next cycle in {} min", "live {} s geleden": "live {} s ago"});
+  Object.assign(TPL, {
+    "Hittegolf op komst: mediaan tot {} °C over {} u. Het plan rekent verder vooruit, waardeert opgeslagen warmte niet meer en koelt eerder voor.": "Heatwave ahead: median up to {} °C in {} h. The plan looks further ahead, no longer values stored heat and pre-cools.",
+    "Dure periode op komst: stroom straks gemiddeld {}× zo duur als de komende 36 u. Het plan rekent verder vooruit en verwarmt eerder voor.": "Expensive stretch ahead: electricity on average {}× the price of the next 36 h. The plan looks further ahead and pre-heats.",
+    "Zachte periode op komst: {} K warmer dan het komende etmaal. Opgeslagen warmte is minder waard; het plan laat het huis eerder uitlopen.": "Mild spell ahead: {} K warmer than the coming day. Stored heat is worth less; the plan lets the house coast.",
+    "Vooruitblik: {} op komst (sterkte {}); het plan kijkt verder vooruit": "Outlook: {} ahead (strength {}); the plan looks further ahead"});
+  Object.assign(P, {"koufront": "cold snap", "hittegolf": "heatwave", "dure periode": "expensive stretch", "zachte periode": "mild spell"});
   window.HM_I18N = { P: P, TPL: TPL };
   // translator: templates first (longest first), then phrases (anywhere) and single words (whole word)
   window.HM_makeTr = function (P, TPL) {
