@@ -123,7 +123,9 @@
   const other = script.dataset.other;
   const goBtn = el("button", { class: "go", text: (script.dataset.otherLabel || other || "") + " ›",
                                title: "Naar de andere pagina van dit dashboard" });
-  goBtn.hidden = !other;
+  // inside the custom:heatmind-page card the card header already has the House / MPC buttons:
+  // this one is only shown when the page is opened on its own
+  goBtn.hidden = !other || window.top !== window.self;
   goBtn.onclick = () => {
     // In een iframe (bijv. de custom:heatmind-page card) togglet de knop binnen de pagina zelf
     // tussen huisoverzicht en MPC — geen navigatie van het parent-dashboard naar een andere view.
