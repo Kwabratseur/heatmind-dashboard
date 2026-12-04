@@ -109,32 +109,62 @@ function lfmt(v, d) {
   const a = Math.abs(n), dec = (d === undefined || d === null) ? (a >= 100 ? 0 : a >= 10 ? 1 : 2) : d;
   return n.toLocaleString('en-GB', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
-function sankeyLive() {                      // rebuild bronnen/takken from the hf_* sensors
-  const E = SANKEY_D.ent || {}, H = getHass(); if (!H) return;
-  const num = e => { const s = H.states[e], n = s && parseFloat(s.state); return (n === null || isNaN(n)) ? null : n; };
-  const v = {}; let ok = true;
-  [['gh', 'Heat pump'], ['ge', 'Internal electricity'], ['gs', 'Sun through windows'], ['gp', 'Persons'],
-   ['win', 'Windows & doors'], ['vent', 'Ventilation'], ['roof', 'Roof'], ['floor', 'Floor / crawl space'],
-   ['inf', 'Infiltration'], ['rw', 'Roof windows'], ['wal', 'Walls'], ['sto', 'storage'], ['dhw', 'Hot water']]
-    .forEach(([k, n]) => { v[k] = num(E[n]); if (v[k] === null) ok = false; });
-  if (!ok) return;
-  // fase 3: measured cooling power (sensor.mpc_cooling attr cool_w) gets its own "Cooling" lane;
-  // it is taken out of the thermal-mass residual (the balance remainder) so the sankey closes
-  let sto = v.sto;
-  const coolS = H.states['sensor.mpc_cooling'];
-  const coolW = coolS && parseFloat((coolS.attributes || {}).cool_w);
-  const coolOn = coolW !== null && !isNaN(coolW) && coolW >= 50;
-  if (coolOn) sto -= coolW;
-  const bronnen = [['Heat pump', v.gh, '#FF8A3D'], ['Internal electricity', v.ge, '#7FB0C4'],
-                   ['Sun through windows', v.gs, '#F7C948'], ['Persons', v.gp, '#C9A0DC']];
+async function fetchMpcJson() {              // mpc.json zoals mpc.html die laadt (eerst /local/house)
+  const cands = ['/local/house/mpc.json', 'mpc.json', '/hacsfiles/heatmind-dashboard/www/house/mpc.json'];
+  for (const c of cands) {
+    try {
+      const r = await fetch(c + '?t=' + Date.now(), { cache: 'no-store' });
+      if (r.ok) return await r.json();
+    } catch (e) { /* volgende kandidaat proberen */ }
+  }
+  return null;
+}
+let sankeyLastFetch = 0;
+async function sankeyLive() {               // rebuild bronnen/takken live uit mpc.json (network + now_values)
+  if (Date.now() - sankeyLastFetch < 30000) return;   // mpc.json is zwaar: max 1x per 30 s
+  const D = await fetchMpcJson(); if (!D || !D.network) return;
+  sankeyLastFetch = Date.now();
+  const net = D.network, nv = D.now_values || {};
+  const rooms = (net.nodes || []).filter(n => n.zid && !String(n.zid).startsWith('mass'));
+  const inp = k => rooms.reduce((s, n) => s + ((n.inputs || {})[k] || 0), 0);
+  const edgeSum = kind => (net.edges || []).filter(e => e.kind === kind)
+    .reduce((s, e) => s + Math.max(0, e.flow || 0), 0);
+  const walls = edgeSum('gevel/ramen');
+  const roof = edgeSum('dak') + edgeSum('plafond');
+  const floor = edgeSum('kruipruimte');
+  const tArr = rooms.length ? rooms.map(n => n.T || 0) : (nv.T || []);
+  const tIn = tArr.length ? tArr.reduce((a, b) => a + b, 0) / tArr.length : 0;
+  const vent = 0.3344 * (nv.Qv || 0) * Math.max(0, tIn - (net.T_out || 0));   // rho*c per m3/h per K
+  let hpW = inp('radiator');
+  if (hpW <= 0 && (nv.hp_power_w || 0) > 50 && nv.cop) hpW = nv.hp_power_w * nv.cop;
+  const dhwArr = (D.past && D.past.dhw) || [];
+  const dhwOn = dhwArr.filter(x => x !== null && x !== undefined).pop() === 1;
+  const gh = dhwOn ? 0 : hpW, dhw = dhwOn ? hpW : 0;
+  const H = getHass();
+  const persons = H ? Object.values(H.states).filter(s => s.entity_id.startsWith('person.') && s.state === 'home').length : 0;
+  const hr = new Date().getHours();
+  const gp = persons * ((hr < 7 || hr >= 23) ? 60 : 70);
+  // fase 3: gemeten koelvermogen (sensor.mpc_cooling attr cool_w) krijgt een eigen "Cooling" lane
+  let coolW = 0;
+  const coolS = H && H.states['sensor.mpc_cooling'];
+  if (coolS) { const c = parseFloat((coolS.attributes || {}).cool_w); if (!isNaN(c) && c >= 50) coolW = c; }
+  const ge = inp('intern'), gs = inp('zon');
+  const gains = gh + ge + gs + gp;
+  const losses = walls + roof + floor + vent + coolW;
+  const sto = gains - losses;               // thermische massa = balans-residu
+  const bronnen = [['Heat pump', gh, '#FF8A3D'], ['Internal electricity', ge, '#7FB0C4'],
+                   ['Sun through windows', gs, '#F7C948'], ['Persons', gp, '#C9A0DC']];
   if (sto < 0) bronnen.push(['Thermal mass (discharge)', -sto, '#8A97A3']);
-  const takken = [['Windows & doors', v.win, '#E0705F'], ['Ventilation', v.vent, '#5FA8C7'],
-                  ['Roof', v.roof, '#C98A5F'], ['Floor / crawl space', v.floor, '#9A8F7A'],
-                  ['Infiltration', v.inf, '#7F95A8'], ['Roof windows', v.rw, '#E09A6F'], ['Walls', v.wal, '#B08898']];
-  if (coolOn) takken.push(['Cooling (floor water)', coolW, '#4FB3D9']);
+  const takken = [['Windows & doors', 0, '#E0705F'], ['Ventilation', vent, '#5FA8C7'],
+                  ['Roof', roof, '#C98A5F'], ['Floor / crawl space', floor, '#9A8F7A'],
+                  ['Infiltration', 0, '#7F95A8'], ['Roof windows', 0, '#E09A6F'], ['Walls', walls, '#B08898']];
+  if (coolW) takken.push(['Cooling (floor water)', coolW, '#4FB3D9']);
   if (sto > 0) takken.push(['Thermal mass (stored)', sto, '#8A97A3']);
   SANKEY_D.bronnen = bronnen; SANKEY_D.takken = takken;
-  SANKEY_D.tapwater = v.dhw; SANKEY_D.balans = { opslag: sto };
+  SANKEY_D.tapwater = dhw; SANKEY_D.balans = { gains: gains, verliezen: losses, opslag: sto };
+  const g = D.generated ? new Date(D.generated) : new Date();
+  const p2 = x => String(x).padStart(2, '0');
+  SANKEY_D.tijd = g.getFullYear() + '-' + p2(g.getMonth() + 1) + '-' + p2(g.getDate()) + ' ' + p2(g.getHours()) + ':' + p2(g.getMinutes());
   if (window.sankeyGetekend) tekenSankey();
 }
 function coolStrip() {                       // MPC cooling & appliance links, live under the section
