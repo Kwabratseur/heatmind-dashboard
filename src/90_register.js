@@ -16,10 +16,12 @@
             "**HeatMind (mpc_heating) is nog niet ingesteld.** Voeg de integratie toe onder Instellingen → Apparaten & diensten en laad dit dashboard opnieuw.") }] }] };
       }
       const a = HM.attr(hass, HM.STATUS);
+      const apiMsg = HM.apiNotice(hass, a.api);
       const sec = (title, cards) => ({ type: "grid", cards: [{ type: "heading", heading: title }, ...cards] });
       // each card gets its own section: two cards side by side inside one narrow section left the
       // row names truncated on wide screens and unreadable on a phone
       const overview = [
+        ...(apiMsg ? [{ type: "grid", cards: [{ type: "markdown", content: "⚠️ " + apiMsg }] }] : []),
         sec(T("Control", "Bediening"), [{ type: "custom:heatmind-control-card" }]),
         sec(T("Comfort goals", "Comfortdoelen"), [{ type: "custom:heatmind-goals-card" }]),
         sec(T("Plan", "Plan"), [{ type: "custom:heatmind-plan-card" }]

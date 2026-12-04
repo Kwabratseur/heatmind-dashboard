@@ -126,7 +126,9 @@
           `</div></div>`;
       };
       const bad = checks.filter(x => x.status !== "ok"), good = checks.filter(x => x.status === "ok");
-      let body = levelText ? `<div class="muted small" style="margin-bottom:4px">${HM.esc(this.tr(levelText))}</div>` : "";
+      const apiMsg = HM.apiNotice(h, (status.attributes || {}).api);
+      let body = apiMsg ? `<div class="adv" style="color:var(--warning-color);margin-bottom:6px">${HM.esc(apiMsg)}</div>` : "";
+      body += levelText ? `<div class="muted small" style="margin-bottom:4px">${HM.esc(this.tr(levelText))}</div>` : "";
       body += bad.map(row).join("");
       if (good.length) body += c.show_ok ? good.map(row).join("")
         : `<details><summary>${this.T(`${good.length} ${good.length === 1 ? "check is" : "checks are"} fine`, `${good.length} ${good.length === 1 ? "controle" : "controles"} in orde`)}</summary>${good.map(row).join("")}</details>`;

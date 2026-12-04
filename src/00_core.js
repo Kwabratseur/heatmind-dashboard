@@ -36,6 +36,17 @@
     try { const v = localStorage.getItem("heatmind_lang"); if (v === "nl" || v === "en") return v; } catch (e) { /* private mode */ }
     return String((hass && (hass.locale && hass.locale.language || hass.language)) || "en").toLowerCase().startsWith("nl") ? "nl" : "en";
   };
+  // data format of the integration (status attribute "api", mpc.json "api"). This dashboard reads
+  // API_MIN..API_MAX; integrations before the version field count as 1.
+  HM.API_MIN = 1; HM.API_MAX = 2;
+  HM.apiNotice = (hass, api) => {
+    const v = api == null ? 1 : Number(api);
+    if (v > HM.API_MAX) return HM.t(hass, `The HeatMind integration sends data format ${v}; this dashboard understands up to ${HM.API_MAX}. Update heatmind-dashboard (HACS → Frontend).`,
+      `De HeatMind-integratie stuurt dataformaat ${v}; dit dashboard begrijpt tot en met ${HM.API_MAX}. Werk heatmind-dashboard bij (HACS → Frontend).`);
+    if (v < HM.API_MIN) return HM.t(hass, `The HeatMind integration is too old for this dashboard (data format ${v}, needs ${HM.API_MIN} or newer). Update the integration (HACS).`,
+      `De HeatMind-integratie is te oud voor dit dashboard (dataformaat ${v}, nodig ${HM.API_MIN} of nieuwer). Werk de integratie bij (HACS).`);
+    return null;
+  };
   HM.t = (hass, en, nl) => (HM.lang(hass) === "nl" && nl != null) ? nl : en;
   // texts that come from the integration are Dutch: translated with the shared page table
   HM.tr = (hass, s) => {

@@ -1,0 +1,31 @@
+# Changelog
+
+Per minor version; numbers are pull requests. The dashboard checks the integration's data format
+(`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
+outside that range.
+
+## Unreleased
+- Warning when the integration's data format is newer/older than this dashboard understands
+  (health card, strategy overview, MPC page)
+- English: ~70 page texts that stayed Dutch (zone cards, outlook, learning, RC table, health checks);
+  `tools/i18n_scan.js` lists what is left
+- MPC page: the "live … s ago" status in the header works again
+
+## v1.9 (4 Dec 2026)
+- Strategy: classic MPC page first, full-width control cards, "Take control" docs (#30)
+- RC network layered layout, events in two columns, entity table wraps (#29)
+- Native HA cards (control, goals, plan, history, outlook, health, house, Sankey, RC network),
+  `custom:heatmind` dashboard strategy, COP on overview and 7 days (#28)
+
+## v1.7 – v1.8 (4 Dec 2026)
+- English interface, automatic from the HA language, NL/EN switch; integration texts translated (#23, #27)
+- Live energy flows and Sankey from mpc.json; cooling status from extras (#21, #22, #24)
+- Phones: nothing wider than the screen; device serial removed from an example (#25, #26)
+
+## v1.6 (3 Dec 2026)
+- Control bar on integration entities, presence, view tabs; health data sources, goals, learning,
+  tank forecast; consistent styling; card-shrinking fix; icon (#14 – #20)
+
+## v1.0 – v1.5 (1 – 2 Dec 2026)
+- UI moved from the HeatMind repo: house generator, house page, MPC page (#1)
+- heatmind-page card with URL fallbacks and House/MPC toggle; card editor presets; dynamic rooms (#2 – #13)
