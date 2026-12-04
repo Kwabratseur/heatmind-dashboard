@@ -102,7 +102,7 @@
   .toast.err { border-color: var(--bad); }
   .toast.busy { color: var(--mute); }
   button[data-busy=true] { opacity: .55; pointer-events: none; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; margin-top: 4px; }
   .card { padding: 10px 12px 6px; }
   .card[role=button] { cursor: pointer; }
   .card[role=button]:hover, .card:focus-visible { border-color: var(--line); outline: none; }
@@ -145,7 +145,7 @@
   .checks div { min-width: 0; } .checks small { display: block; color: var(--mute); }
   .checks em { display: block; font-style: normal; color: var(--txt); opacity: .8; margin-top: 2px; }
   @media (max-width: 700px) { .ladder { grid-template-columns: 1fr 1fr; } }
-  .perfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 10px; margin-top: 8px; }
+  .perfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 10px; margin-top: 8px; }
   .pf { padding: 8px 12px 6px; }
   .pf h3 { font-size: var(--fs-md); font-weight: 600; margin: 0; display: flex; justify-content: space-between; gap: 8px; }
   .pf h3 span { color: var(--mute); font-weight: 400; }
@@ -201,6 +201,30 @@
   @media (max-width: 700px) { .hctl { grid-template-columns: 1fr auto; } .hctl input[type=range] { grid-column: 1 / -1; grid-row: 2; } .hctl small { grid-row: 3; } }
   .act-sw .switch { margin-left: 0; }
   @media (max-width: 700px) { .goalrow { grid-template-columns: 1fr; gap: 4px; } }
+  /* phones: nothing may be wider than the screen; wide content scrolls inside its own block */
+  .tblwrap { max-width: 100%; -webkit-overflow-scrolling: touch; }
+  .cols > div, section, .card, .ctl, .hbox { min-width: 0; max-width: 100%; }
+  svg, img, canvas { max-width: 100%; }
+  .list li { flex-wrap: wrap; }
+  @media (max-width: 700px) {
+    .perfgrid, .phist { grid-template-columns: 1fr 1fr; }
+    .terms { grid-template-columns: 84px 1fr 56px; }
+    .card dd { white-space: normal; overflow-wrap: anywhere; }
+    .card dl { grid-template-columns: auto minmax(0, 1fr); }
+    .list time { min-width: 0; }
+    .hctl input[type=time] { width: 100%; }
+    .kpis { grid-template-columns: 1fr 1fr; }
+    .tabs { margin-left: -12px; margin-right: -12px; padding: 0 12px; }
+    header { gap: 6px 10px; }
+    .livestatus { white-space: normal; }
+    section h2 .legend { font-size: var(--fs-xs); gap: 2px 10px; }
+    .tbl td, .tbl th { padding: 5px 6px; }
+  }
+  @media (max-width: 420px) {
+    .perfgrid, .phist, .kpis { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: 1fr; }
+    .zoombar button { width: 30px; height: 30px; }
+  }
   @media (max-width: 700px) {
     .wrap { padding: 10px 12px 20px; }
     .switch { margin-left: 0; }
@@ -288,15 +312,15 @@
   <div id="params" hidden>
     <p class="note" id="parnote"></p>
     <div class="cols">
-      <div><h2>Weerstanden (R)</h2><table class="tbl" id="ptabR"></table>
+      <div><h2>Weerstanden (R)</h2><div class="tblwrap"><table class="tbl" id="ptabR"></table></div>
         <p class="note">R = 1/G in K/W; "nu" = warmtestroom op dit moment (+ = de eerste knoop warmt de tweede op). De spark toont G over alle fits.</p></div>
-      <div><h2>Capaciteiten (C) per knoop</h2><table class="tbl" id="ptabC"></table>
+      <div><h2>Capaciteiten (C) per knoop</h2><div class="tblwrap"><table class="tbl" id="ptabC"></table></div>
         <p class="note">C in MJ/K; τ = tijdconstante C/H in uren, ingedeeld zoals bij de prestatiebullets (licht/middel/zwaar). De spark toont C over alle fits (vanaf de eerstvolgende fit).</p></div>
     </div>
     <div class="cols">
-      <div><h2>Sleutelgetallen model</h2><table class="tbl" id="ptabK"></table>
+      <div><h2>Sleutelgetallen model</h2><div class="tblwrap"><table class="tbl" id="ptabK"></table></div>
         <p class="note">H_tr = transmissie (schil), H_vent = ventilatie, beide W/K; de gemeten referentie komt uit de energiemonitor.</p></div>
-      <div><h2>Verloop gefitte parameters</h2><table class="tbl" id="phist"></table>
+      <div><h2>Verloop gefitte parameters</h2><div class="tblwrap"><table class="tbl" id="phist"></table></div>
         <p class="note">Alle gefitte parameters over alle fits (elke nacht en na "Fit nu"), als sparkline met huidige waarde en bereik.</p></div>
     </div>
     <section><h2>Prestatie: waar staat dit huis?</h2>
@@ -1923,7 +1947,7 @@ function renderEntSrc(lv) {
   for (const r of srcRows) if (!r.entity)
     rows.push(`<tr><td>${SRC_LBL[r.key] || r.key}</td>${cell("–", "niet ingesteld")}` + covCell(r.coverage) + `</tr>`);
   $("#ents").innerHTML = rows.length
-    ? `<table class="tbl"><thead><tr><th>Naam</th><th>Status</th><th>Dekking</th></tr></thead><tbody>${rows.join("")}</tbody></table>`
+    ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Naam</th><th>Status</th><th>Dekking</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
     : `<p class="note">Nog geen entiteiten of databronnen.</p>`;
   if (S && S.loaded) {
     $("#srcNote").textContent = `Dekking per reeks over de laatste ${num(S.days, 1)} dagen (recorder), ${S.age_min} min geleden opgehaald. ` +
