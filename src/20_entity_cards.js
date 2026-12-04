@@ -41,7 +41,7 @@
       this._card = el;
     }
     getCardSize() { return Math.max(3, Math.ceil(this._rows().filter(Boolean).length * 0.9) + 1); }
-    getGridOptions() { return { columns: 6, min_columns: 4 }; }
+    getGridOptions() { return { columns: 12, min_columns: 6 }; }
   }
 
   class HeatmindControlCard extends HeatmindEntitiesWrap {

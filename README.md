@@ -45,10 +45,17 @@ strategy:
   type: custom:heatmind
 ```
 
-You get an **Overview** (control, goals, plan, room history, health, next 7 days), the **House**
-and **Control (MPC)** pages, and an **Analysis** view (heat balance, house view, RC network, 48 h
-history), built from what your installation provides. Options: `hide: [outlook, history, analysis]`,
-`pages: false`. To change it yourself: ⋮ → **Take control**, and it becomes a normal dashboard.
+You get the **Control (MPC)** page, the **House** page, an **Overview** with the native cards
+(control, comfort goals, plan, room history, health, next 7 days) and an **Analysis** view (heat
+balance, house view, RC network, 48 h history), built from what your installation provides.
+Recent Home Assistant versions also offer *HeatMind* directly in the **Add dashboard** dialog.
+
+Options: `hide: [outlook, history, analysis]`, `pages: false`, `first: overview` (cards before the pages).
+
+**Editing it in the visual editor:** open the dashboard → ⋮ → **Edit dashboard** → **Take control**.
+Home Assistant copies the generated views and cards into a normal dashboard; from then on you can
+reorder views, move cards and use every card's visual editor. (It no longer updates itself when
+HeatMind adds new cards; re-create it from the strategy to pick those up.)
 
 ### Building
 
