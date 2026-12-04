@@ -14,6 +14,10 @@ Lovelace cards and full UI pages for the **HeatMind (MoPreCont)** custom integra
 | ![Goals](docs/images/screen-goals.png) | ![RC network as a still](docs/images/screen-rc-network.png) |
 | **Goals:** comfort profiles side by side, your own weights | **Fitted model:** capacities, time constants, conductances |
 
+**Lovelace cards** (`custom:heatmind-*`, each with a visual editor):
+
+![Plan, room history, health and 7-day outlook cards](docs/images/lovelace-cards.png)
+
 > **Companion repository — install both:** this repo is the UI; the controller lives in
 > [**Kwabratseur/HeatMind**](https://github.com/Kwabratseur/HeatMind) (`custom_components/mpc_heating`,
 > HACS category **Integration**). The two repos belong together and are versioned in step:
