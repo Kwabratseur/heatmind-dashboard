@@ -1,9 +1,22 @@
 # HeatMind Dashboard (HACS frontend plugin)
 
-<img src="logo.png" alt="HeatMind" width="120">
+![HeatMind dashboard](docs/images/hero.png)
 
 
 Lovelace cards and full UI pages for the **HeatMind (MoPreCont)** custom integration.
+
+| | |
+|---|---|
+| ![MPC page: overview](docs/images/screen-overview.png) | ![RC network with live heat flows](docs/images/rc-network-flow.gif) |
+| **MPC page:** next 36 h with and without MPC, every room's plan | **RC network:** the learned model of your house, heat flowing live |
+| ![Per zone](docs/images/screen-per-zone.png) | ![7 days](docs/images/screen-7-days.png) |
+| **Per zone:** 48 h back, 36 h ahead | **7 days:** kWh and € per day with an uncertainty band |
+| ![Goals](docs/images/screen-goals.png) | ![RC network as a still](docs/images/screen-rc-network.png) |
+| **Goals:** comfort profiles side by side, your own weights | **Fitted model:** capacities, time constants, conductances |
+
+**Lovelace cards** (`custom:heatmind-*`, each with a visual editor):
+
+![Plan, room history, health and 7-day outlook cards](docs/images/lovelace-cards.png)
 
 > **Companion repository — install both:** this repo is the UI; the controller lives in
 > [**Kwabratseur/HeatMind**](https://github.com/Kwabratseur/HeatMind) (`custom_components/mpc_heating`,
