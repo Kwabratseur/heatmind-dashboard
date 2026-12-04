@@ -61,7 +61,7 @@ cards:
     title: Vermogen & prijs
     hours_to_show: 24
     entities:
-      - sensor.tuya_heat_pump_local_d0xizu_machine_power
+      - sensor.heat_pump_power
       - sensor.meter_switchboard_power_balance_shadow_price
   - type: picture
     title: Huis (gegenereerd uit huis.yaml via house_render)
