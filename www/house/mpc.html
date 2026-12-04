@@ -232,7 +232,8 @@
     .kpi b { font-size: var(--fs-lg); }
   }
 </style>
-<script src="i18n.js?v=1"></script>
+<script src="i18n_table.js?v=1"></script>
+<script src="i18n.js?v=2"></script>
 </head>
 <body>
 <div id="toasts"></div>
@@ -355,7 +356,7 @@ const $ = s => document.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
 const css = getComputedStyle(document.documentElement);
 const C = k => css.getPropertyValue("--" + k).trim();
-const ui = { view: "overview", zone: 0, node: 0, range: innerWidth < 700 ? 12 : 48 };
+const ui = { view: (window.HM_VIEW && window.HM_VIEW !== "page") ? window.HM_VIEW : "overview", zone: 0, node: 0, range: innerWidth < 700 ? 12 : 48 };
 let D = null;
 let L = null;   // live.json: near-realtime meetwaarden (engine schrijft elke live_interval_s, pagina pollt elke 5 s)
 
@@ -720,6 +721,15 @@ function renderOverview() {
     fmt: v => Math.round(v), sub: `COP nu verwacht ${num(D.future.cop?.[0], 1)}${last(D.past.cop) != null ? `, laatst gemeten ${num(last(D.past.cop), 1)}` : ""} · ${Math.round((D.n_future || 144) / 4)} u: ${num(k.kwh_plan)} kWh met MPC, ${num(k.kwh_base)} normaal`,
     series: [{ name: "gemeten", data: pastOnly(D.past.P), color: C("meas"), area: true, opacity: .25 },
              { name: "zonder MPC", data: futOnly(D.future.P_base), color: C("base"), width: 1.1 }, { name: "met MPC", data: futOnly(D.future.P), color: C("plan"), width: 1.8 }] });
+  if (caps.hp_thermal !== false && ((D.past.cop || []).some(v => v != null) || (D.future.cop || []).some(v => v != null))) {
+    const copNow = last(D.past.cop);
+    card({ title: "COP warmtepomp", tag: ["gevolg", ""], value: num(copNow ?? D.future.cop?.[0], 1), unit: copNow != null ? "gemeten" : "verwacht", common,
+      fmt: v => num(v, 1), sub: `verwacht nu ${num(D.future.cop?.[0], 1)} · model ${num(last(D.past.cop_pred), 1)} · plan als hij draait`,
+      open: () => { ui.view = "detail"; header(); render(); },
+      series: [{ name: "gemeten", data: pastOnly(D.past.cop), color: C("meas"), width: 1.6 },
+               { name: "voorspeld", data: pastOnly(D.past.cop_pred), color: C("pred"), dash: "dot", width: 1.4 },
+               { name: "plan", data: futOnly((D.future.cop || []).map((v, i) => D.future.heating && D.future.heating[i] ? v : null)), color: C("plan"), width: 2 }] });
+  }
   const G = D.goals || {};
   const actTag = a => !a ? ["", ""] : a.guard ? ["bewaking", "hand"] : D.mode === "active" && a.active ? ["MPC", "mpc"] : ["schaduw", ""];
   if (G.fan && D.future.fan) card({ title: "Ventilatie", tag: actTag(G.fan), value: num(G.fan.current ?? D.now_values?.fan, 0), unit: "% ventilator", common, zero: true, fmt: v => Math.round(v),
@@ -1674,6 +1684,11 @@ function renderOutlook() {
     { name: "p10", legend: false, hidden: true, data: kw(O.P.p10), color: C("plan") },
     { name: "p90", legend: false, hidden: true, data: kw(O.P.p90), color: C("plan") },
     { name: "Mediaan", data: kw(O.P.p50), color: C("plan"), width: 2 },
+  ]});
+  if (O.cop && O.cop.p50) chart({ ...common, title: "COP warmtepomp (verwacht per uur)", height: innerWidth < 700 ? 120 : 140, fmt: v => num(v, 1), series: [
+    { name: "p10–p90 (buitentemperatuur)", band: [O.cop.p10, O.cop.p90], color: C("plan"), opacity: .18, data: null, tip: false },
+    { name: "Mediaan", data: O.cop.p50, color: C("plan"), width: 1.4, opacity: .5 },
+    { name: "Mediaan, warmtepomp aan", data: O.cop.p50.map((v, i) => O.cop.heating && O.cop.heating[i] ? v : null), color: C("plan"), width: 2.2 },
   ]});
   if (O.load && O.load.p50) chart({ ...common, title: `Totaal verbruik huis (warmtepomp + tapwater + EV + basislast ${num(O.load.base_w, 0)} W)`, unit: " kW", zero: true, fmt: v => num(v, 1), series: [
     { name: "p10–p90", band: [kw(O.load.p10), kw(O.load.p90)], color: C("base"), opacity: .18, data: null, tip: false },

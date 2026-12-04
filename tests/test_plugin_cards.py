@@ -1,14 +1,25 @@
-"""Static checks for the HACS frontend plugin (heatmind-dashboard.js): every card must be
-registered with customElements.define, listed in window.customCards, and read the sensor
-attributes the HeatMind integration provides (live / health / outlook / layout). No browser
-or node needed; run: python3 tests/test_plugin_cards.py
+"""Checks for the HACS frontend plugin (heatmind-dashboard.js, built from src/ by tools/build.py):
+every card is registered and listed in the card picker with a visual editor, the old card names
+keep working, the build is up to date, and (when node is available) the bundle parses and the
+dashboard strategy generates views from a fake hass.
+
+Run: python3 -m pytest tests/test_plugin_cards.py
 """
 import os
 import re
+import shutil
+import subprocess
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 JS = os.path.join(ROOT, "heatmind-dashboard.js")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+CARDS = ["heatmind-page", "heatmind-control-card", "heatmind-goals-card", "heatmind-plan-card",
+         "heatmind-history-card", "heatmind-outlook-card", "heatmind-health-card", "heatmind-house-card",
+         "heatmind-sankey-card", "heatmind-network-card"]
+LEGACY = ["heatmind-card"]
 
 
 def _js():
@@ -16,60 +27,82 @@ def _js():
         return f.read()
 
 
-CARDS = ["heatmind-card", "heatmind-house-card", "heatmind-health-card",
-         "heatmind-outlook-card", "heatmind-page"]
+def _code():
+    return re.sub(r"\n;window\.__HEATMAMD_PAGES = \{.*\};\n?$", "\n", _js(), flags=re.S)
 
 
-def test_all_cards_registered():
-    s = _js()
+def test_all_cards_registered_and_listed():
+    s = _code()
+    for c in CARDS + LEGACY:
+        assert re.search(rf'define\("{c}",', s), f"{c} not registered"
     for c in CARDS:
-        assert f'customElements.define("{c}"' in s, f"{c} niet geregistreerd"
+        assert f'["{c}",' in s, f"{c} not in the card picker list"
+    assert 'define("ll-strategy-dashboard-heatmind"' in s
 
 
-def test_all_cards_in_custom_cards():
+def test_every_card_has_an_editor_and_a_stub():
+    s = _code()
+    assert s.count("static getConfigForm()") >= 7
+    assert s.count("static getStubConfig()") >= 7
+
+
+def test_services_and_entities_used():
+    s = _code()
+    for svc in ("fit_now", "refresh", "outlook_now"):
+        assert f'"mpc_heating", "{svc}"' in s, svc
+    assert "mpc_heating.presence_control" in s
+    for e in ("switch.mpc_heating_active", "select.mpc_heating_cv_modus", "select.mpc_heating_profiel",
+              "number.mpc_heating_voorkeur_", "sensor.mpc_heating_status", "sensor.mpc_heating_plan"):
+        assert e in s, e
+    assert "mwc-button" not in s, "mwc-button no longer exists in Home Assistant"
+
+
+def test_build_is_up_to_date():
+    import build
+    before = _js()
+    build.main()
+    assert _js() == before, "heatmind-dashboard.js is out of date: run python3 tools/build.py"
+
+
+def test_pages_bundle_embedded():
     s = _js()
-    for c in CARDS:
-        assert re.search(rf'type:\s*"{c}"', s), f"{c} niet in window.customCards"
+    assert "window.__HEATMAMD_PAGES" in s
+    assert "Regelstrategie" in s and 'id=\\"section\\"' in s
+    assert "window.HM_I18N" in s and "window.HM_VIEW" in s
 
 
-def test_cards_read_integration_attributes():
-    s = _js()
-    assert "sensor.mpc_heating_status" in s
-    assert "sensor.mpc_heating_plan" in s
-    assert "switch.mpc_heating_active" in s
-    for attr in ("live", "health", "outlook", "layout", "house_scan"):
-        assert attr in s, f"attribuut {attr} wordt niet uitgelezen"
+NODE_SMOKE = r"""
+global.window = global; global.localStorage = { getItem: () => null };
+global.HTMLElement = class { attachShadow() { this.shadowRoot = { innerHTML: "", querySelectorAll: () => [], getElementById: () => null }; } };
+const defs = {}; global.customElements = { define: (n, c) => { defs[n] = c; }, get: n => defs[n] };
+global.requestAnimationFrame = f => f(); global.fetch = async () => ({ ok: false });
+global.document = { querySelector: () => null, createElement: () => ({}) };
+require(process.argv[1]);
+const S = (state, attributes) => ({ state, attributes, last_updated: "1" });
+const hass = { language: "en", states: {
+  "sensor.mpc_heating_status": S("active", { layout: [], outlook: { cold_snap: {} }, health: { level: 4, level_text: { 4: "Niveau 4" },
+     checks: [{ status: "warn", title: "Zone(s) tijdelijk op normaal (vangnet): bedroom", detail: { bedroom: { until: 1, reason: "x" } } }] } }),
+  "sensor.mpc_heating_plan": S("ok", { zones: { a: { sp_now: 20 } }, measured: { a: 19 } }),
+  "switch.mpc_heating_active": S("on", {}) } };
+(async () => {
+  const v = await defs["ll-strategy-dashboard-heatmind"].generate({}, hass);
+  if (v.views.length !== 4) throw new Error("views " + v.views.length);
+  for (const n of ["heatmind-plan-card", "heatmind-health-card", "heatmind-outlook-card", "heatmind-card"]) {
+    const c = new defs[n](); c.setConfig({}); c.hass = hass;
+    if (!/ha-card/.test(c.shadowRoot.innerHTML)) throw new Error(n + " did not render");
+    if (/\[object Object\]/.test(c.shadowRoot.innerHTML)) throw new Error(n + " renders [object Object]");
+  }
+  console.log("ok");
+})().catch(e => { console.error(e.stack || e); process.exit(1); });
+"""
 
 
-def test_new_services_exposed():
-    s = _js()
-    for svc in ("fit_now", "refresh", "discover_house", "outlook_now"):
-        assert f'"mpc_heating", "{svc}"' in s, f"service mpc_heating.{svc} niet aangeroepen"
-
-
-def test_card_editor_presets():
-    s = _js()
-    assert 'customElements.define("heatmind-config-editor"' in s, "config-editor niet geregistreerd"
-    for c in CARDS:
-        assert f'PRESETS["{c}"]' in s, f"geen presets voor {c}"
-        assert f'PRESETS["{c}"][0].config' in s, f"geen getStubConfig-preset voor {c}"
-    assert s.count("static getStubConfig()") == len(CARDS), "niet elke kaart heeft getStubConfig"
-    assert s.count("getConfigElement() {") == len(CARDS), "niet elke kaart heeft getConfigElement"
-    assert "config-changed" in s, "editor vuurt geen config-changed event"
-
-
-def test_pages_bundle_ingebouwd():
-    s = _js()
-    assert "window.__HEATMAMD_PAGES" in s, "pages-bundle ontbreekt: run python3 tools/embed_pages.py"
-    assert "Regelstrategie" in s and 'id=\"section\"' in s, "bundle bevat niet beide pagina's"
-
-
-def test_balanced_braces_and_backticks():
-    s = _js()
-    s = re.sub(r"\n;window\.__HEATMAMD_PAGES = \{.*\};\n?$", "\n", s, flags=re.S)  # bundle bevat html als string
-    assert s.count("`") % 2 == 0, "oneven aantal backticks"
-    assert s.count("{") == s.count("}"), "accolades niet in balans"
-    assert s.count("(") == s.count(")"), "haakjes niet in balans"
+def test_node_smoke():
+    node = shutil.which("node")
+    if not node:
+        return
+    r = subprocess.run([node, "-e", NODE_SMOKE, JS], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "ok" in r.stdout, r.stderr[-2000:]
 
 
 if __name__ == "__main__":

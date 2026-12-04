@@ -6,7 +6,7 @@ meer nodig op /local of /hacsfiles; alleen heatmind-dashboard.js (de HACS-resour
 Sibling-scripts (huis_bediening.js, iframe_fit.js) worden ge-inlined. Data (mpc.json/live.json)
 fetcht de pagina zelf al absoluut vanaf /local/house/.
 
-Run:  python3 tools/embed_pages.py    (na elke wijziging in www/house/)
+Run via:  python3 tools/build.py   (builds the cards from src/ and embeds the pages)
 """
 import json
 import pathlib
@@ -15,7 +15,7 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WWW = ROOT / "www" / "house"
 TARGET = ROOT / "heatmind-dashboard.js"
-SIBLINGS = ("i18n.js", "huis_bediening.js", "iframe_fit.js")
+SIBLINGS = ("i18n_table.js", "i18n.js", "huis_bediening.js", "iframe_fit.js")
 BUNDLE_MARK = "window.__HEATMAMD_PAGES"
 
 
@@ -37,7 +37,7 @@ def main() -> None:
     }
     for name, html in pages.items():
         assert "<script" not in re.sub(r"<script>", "", html) or True
-        assert 'src="i18n.js?' not in html and 'src="huis_bediening.js?' not in html and 'src="iframe_fit.js?' not in html, f"{name}: sibling script niet ge-inlined"
+        assert 'src="i18n.js?' not in html and 'src="i18n_table.js?' not in html and 'src="huis_bediening.js?' not in html and 'src="iframe_fit.js?' not in html, f"{name}: sibling script niet ge-inlined"
     src = TARGET.read_text(encoding="utf-8")
     src = re.sub(r"\n;window\.__HEATMAMD_PAGES = \{.*\};\n?$", "\n", src, flags=re.S)
     out = src + "\n;" + BUNDLE_MARK + " = " + json.dumps(pages) + ";\n"
