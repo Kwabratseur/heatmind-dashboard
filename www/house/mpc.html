@@ -1483,10 +1483,22 @@ function renderCooling() {
   const h3 = document.createElement("h3"); h3.textContent = "Zomer & koelen"; card.append(h3);
   const row = (label) => { const r = document.createElement("div"); r.className = "goalrow"; r.innerHTML = `<span>${label}</span>`;
     const c = document.createElement("div"); r.append(c); card.append(r); return c; };
-  const st = (hass() || { states: {} }).states["sensor.mpc_cooling"], a = (st && st.attributes) || {};
+  // HACS publiceert geen sensor.mpc_cooling; de koelstatus staat in sensor.mpc_heating_plan attr extras.cooling
+  let st = (hass() || { states: {} }).states["sensor.mpc_cooling"];
+  if (!st) {
+    const pl = (hass() || { states: {} }).states["sensor.mpc_heating_plan"];
+    const c = pl && pl.attributes && pl.attributes.extras && pl.attributes.extras.cooling;
+    if (c) {
+      st = { state: c.active ? "koelt" : (c.hvac || "heat"),
+             attributes: { modus_bron: c.hand_heat ? "hand" : "auto", modus: c.cv_mode,
+                           season: c.summer ? "zomer" : "winter", trm: c.trm, dauwpunt: c.dp,
+                           supply_target: c.supply, kleppen: c.valves || {}, fans_ok: c.fans_ok } };
+    }
+  }
+  const a = (st && st.attributes) || {};
   if (!st) {
     const p = document.createElement("p"); p.className = "note";
-    p.textContent = "sensor.mpc_cooling nog niet beschikbaar: plak het cooling-blok in apps.yaml en herlaad AppDaemon.";
+    p.textContent = "Geen koelstatus beschikbaar (geen sensor.mpc_cooling en geen extras.cooling in sensor.mpc_heating_plan). Stel koeling in via de integratie-opties (stap Koelen).";
     card.append(p); gs.append(card); return;
   }
   // statuschip: wat het koelmodus nu doet en waar dat vandaan komt
