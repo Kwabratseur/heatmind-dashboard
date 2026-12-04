@@ -90,6 +90,9 @@
   #ctl .rooms .help{grid-column:1/-1;color:var(--mute,var(--mute,#8FA5B4));font-size:var(--fs-sm,12px);margin:2px 0 0}
   #ctl :focus-visible{outline:2px solid var(--plan,#FF8A3D);outline-offset:2px}
   #ctl [hidden]{display:none!important}
+  @media (max-width:560px){#ctl{padding:8px 8px 4px}#ctl .row.controls>.grp,#ctl .row.controls>button.sw{flex:1 1 100%;max-width:100%}
+    #ctl .seg{flex-wrap:wrap;row-gap:4px}#ctl .seg>select{max-width:9.5em}#ctl button,#ctl select{padding:5px 9px}
+    #ctl .msg{flex-basis:100%}}
   @media (max-width:560px){#ctl .rooms{grid-template-columns:1fr auto}#ctl .rooms .t{text-align:right}
     #ctl .rooms .note{grid-column:1/-1}}
   @media (prefers-reduced-motion:reduce){#ctl button.sw .tr::after{transition:none}}`;
