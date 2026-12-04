@@ -125,6 +125,7 @@ async function sankeyLive() {               // rebuild bronnen/takken live uit m
   const D = await fetchMpcJson(); if (!D || !D.network) return;
   sankeyLastFetch = Date.now();
   const net = D.network, nv = D.now_values || {};
+  NET = net; drawFlows();
   const rooms = (net.nodes || []).filter(n => n.zid && !String(n.zid).startsWith('mass'));
   const inp = k => rooms.reduce((s, n) => s + ((n.inputs || {})[k] || 0), 0);
   const edgeSum = kind => (net.edges || []).filter(e => e.kind === kind)
@@ -166,6 +167,58 @@ async function sankeyLive() {               // rebuild bronnen/takken live uit m
   const p2 = x => String(x).padStart(2, '0');
   SANKEY_D.tijd = g.getFullYear() + '-' + p2(g.getMonth() + 1) + '-' + p2(g.getDate()) + ' ' + p2(g.getHours()) + ':' + p2(g.getMinutes());
   if (window.sankeyGetekend) tekenSankey();
+}
+// energy flows on the house drawing, from the same mpc.json network as the Sankey: per room the loss
+// to outside/attic and the inputs, between rooms an arrow whose width follows the heat flow
+let NET = null;
+function netNode(name) { return NET ? (NET.nodes || []).find(n => n.name === name) : null; }
+function roomLoss(id) {
+  return (NET.edges || []).filter(e => (e.a === id && (e.b === 'out' || e.b === 'attic')))
+    .reduce((s, e) => s + (e.flow || 0), 0);
+}
+function drawFlows() {
+  const svg = document.getElementById('section'); if (!svg || !NET) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  let g = document.getElementById('flows');
+  if (g) g.remove();
+  g = document.createElementNS(NS, 'g'); g.id = 'flows'; svg.appendChild(g);
+  const box = {};
+  svg.querySelectorAll('rect.kamer').forEach(r => {
+    const n = netNode(r.dataset.naam); if (!n) return;
+    const x = +r.getAttribute('x'), y = +r.getAttribute('y'), w = +r.getAttribute('width'), h = +r.getAttribute('height');
+    box[n.id] = { x, y, w, h, cx: x + w / 2, cy: y + h / 2 };
+    const loss = roomLoss(n.id), inp = n.inputs || {};
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', x + 14); t.setAttribute('y', y + 90); t.setAttribute('font-size', '13'); t.setAttribute('fill', '#FFB27D');
+    const rad = inp.radiator || 0, sun = inp.zon || 0;
+    t.textContent = `verlies ${Math.round(loss)} W` + (rad > 20 ? ` · radiator ${Math.round(rad)} W` : '') + (sun > 20 ? ` · zon ${Math.round(sun)} W` : '');
+    g.appendChild(t);
+    const bw = Math.max(4, Math.min(w - 28, Math.abs(loss) / 1500 * (w - 28)));
+    const bar = document.createElementNS(NS, 'rect');
+    bar.setAttribute('x', x + 14); bar.setAttribute('y', y + 98); bar.setAttribute('height', 6); bar.setAttribute('rx', 3);
+    bar.setAttribute('width', bw); bar.setAttribute('fill', '#E0705F'); bar.setAttribute('opacity', '.8');
+    g.appendChild(bar);
+  });
+  const mk = document.createElementNS(NS, 'marker');
+  mk.setAttribute('id', 'fa'); mk.setAttribute('viewBox', '0 0 10 10'); mk.setAttribute('refX', '8'); mk.setAttribute('refY', '5');
+  mk.setAttribute('markerWidth', '5'); mk.setAttribute('markerHeight', '5'); mk.setAttribute('orient', 'auto-start-reverse');
+  const mp = document.createElementNS(NS, 'path'); mp.setAttribute('d', 'M0,0 L10,5 L0,10 z'); mp.setAttribute('fill', '#FF8A3D');
+  mk.appendChild(mp); const defs = document.createElementNS(NS, 'defs'); defs.appendChild(mk); g.appendChild(defs);
+  (NET.edges || []).forEach(e => {
+    if (typeof e.a !== 'number' || typeof e.b !== 'number' || !box[e.a] || !box[e.b]) return;
+    if (Math.abs(e.flow || 0) < 15) return;
+    const [A, B] = (e.flow || 0) >= 0 ? [box[e.a], box[e.b]] : [box[e.b], box[e.a]];
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', A.cx); ln.setAttribute('y1', A.cy + 30); ln.setAttribute('x2', B.cx); ln.setAttribute('y2', B.cy + 30);
+    ln.setAttribute('stroke', '#FF8A3D'); ln.setAttribute('stroke-opacity', '.75'); ln.setAttribute('stroke-linecap', 'round');
+    ln.setAttribute('stroke-width', Math.max(1.5, Math.min(10, Math.abs(e.flow) / 60)));
+    ln.setAttribute('marker-end', 'url(#fa)'); ln.setAttribute('class', 'flowline');
+    g.appendChild(ln);
+    const lb = document.createElementNS(NS, 'text');
+    lb.setAttribute('x', (A.cx + B.cx) / 2 + 6); lb.setAttribute('y', (A.cy + B.cy) / 2 + 24);
+    lb.setAttribute('font-size', '12'); lb.setAttribute('fill', '#FFD2B0');
+    lb.textContent = Math.round(Math.abs(e.flow)) + ' W'; g.appendChild(lb);
+  });
 }
 function coolStrip() {                       // MPC cooling & appliance links, live under the section
   const H = getHass(); if (!H) return;
@@ -271,7 +324,11 @@ function bindKamerHover(r) {
     const naam = r.dataset.naam, zz = ZONES[r.dataset.zone] || {}, H = getHass();
     const s = zz.t && H && H.states[zz.t];
     const T = s ? parseFloat(zz.t.includes('climate.') ? (s.attributes.current_temperature ?? s.state) : s.state) : parseFloat(r.dataset.temp);
-    tip.innerHTML = `<b>${naam}</b><div class="r"><span>temperature</span><span>${T == null || isNaN(T) ? '–' : Number(T).toFixed(1)} °C</span></div>`;
+    const n = netNode(naam), inp = (n && n.inputs) || {};
+    const row = (l, v, u) => v == null || isNaN(v) ? '' : `<div class="r"><span>${l}</span><span>${Math.round(v)} ${u}</span></div>`;
+    tip.innerHTML = `<b>${naam}</b><div class="r"><span>temperature</span><span>${T == null || isNaN(T) ? '–' : Number(T).toFixed(1)} °C</span></div>`
+      + (n ? row('verlies naar buiten', roomLoss(n.id), 'W') + row('radiator', inp.radiator, 'W') + row('zon', inp.zon, 'W')
+           + row('interne warmte', inp.intern, 'W') + row('ventilatie', inp.ventilatie, 'W') + row('storing (Kalman)', inp['storing (Kalman)'], 'W') : '');
     tip.style.display = 'block';
     tip.style.left = Math.min(e.clientX + 16, innerWidth - 270) + 'px';
     tip.style.top = (e.clientY + 14) + 'px';
@@ -336,6 +393,7 @@ function renderHouse(layout) {
       bindKamerHover(rect);
     });
   });
+  drawFlows();
 }
 let lastLayoutJson = '';
 function syncLayout() {
@@ -372,8 +430,9 @@ document.addEventListener('click', e => {
 document.querySelectorAll('.kamer').forEach(r => {
   r.addEventListener('mousemove', e => {
     const z = r.dataset.zone, naam = r.dataset.naam;
-    const T = SNAP.T[z], SP = SNAP.sp[z], RH = SNAP.rh[z], CO2 = SNAP.co2[z],
-          RAD = SNAP.rad[z], Q = SNAP.hf_loss ? SNAP.hf_loss[z] : null;
+    const n = netNode(naam), inp = (n && n.inputs) || {};
+    const T = n ? (n.measured ?? n.T) : SNAP.T[z], SP = SNAP.sp[z], RH = SNAP.rh[z], CO2 = SNAP.co2[z],
+          RAD = n ? (inp.radiator > 20) : SNAP.rad[z], Q = n ? Math.round(roomLoss(n.id)) : (SNAP.hf_loss ? SNAP.hf_loss[z] : null);
     let rij = (v, l, s) => `<div class="r"><span>${l}</span><span>${v === null || v === undefined ? '–' : v}${s || ''}</span></div>`;
     tip.innerHTML = `<b>${naam}</b>` + rij(T == null || isNaN(T) ? null : Number(T).toFixed(1), 'temperature', ' °C')
       + rij(SP == null || isNaN(SP) ? null : Number(SP).toFixed(1), 'setpoint', ' °C')
