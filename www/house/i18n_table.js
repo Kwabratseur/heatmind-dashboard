@@ -479,6 +479,12 @@
     "plan als hij draait": "plan while running", "verwacht nu": "expected now", "gemeten": "measured", "verwacht": "expected", "voorspeld": "predicted"});
   Object.assign(P, {"+ ventilatie, zon, interne winst en prijsverwachting": "+ ventilation, sun, internal gains and price forecast", "Interne warmte onaannemelijk hoog": "Internal heat implausibly high", "MPC heeft volledige invloed in alle zones": "MPC has full influence in all zones", "Prijsvoorspeller gefit": "Price predictor fitted", "Ventilator beschikbaar": "Fan available", "Zone(s) tijdelijk op normaal (vangnet): ": "Zone(s) temporarily back to normal (safety net): ", "stooklijn- en COP-fit, tapwaterdetectie, aanvoertemperatuur sturen": "heating curve and COP fit, hot-water detection, supply temperature control", "Mogelijk: ": "Possible: "});
   Object.assign(TPL, {"; thermostaatproef in zone {}": "; thermostat test in zone {}", "Doelen: profiel {}, lucht {}, comfortklasse {}": "Goals: profile {}, air {}, comfort class {}", "Master thermostaat: {} van {} schrijfacties vandaag": "Master thermostat: {} of {} writes today", "Model gefit (6 u-fout {} K gemiddeld)": "Model fitted (6 h error {} K on average)", "Mogelijk: {}.": "Possible: {}.", "Prijsvoorspeller gefit (R² {})": "Price predictor fitted (R² {})", "Voorspelfout afgelopen 48 u: {} K (1 u), {} K (6 u)": "Prediction error last 48 h: {} K (1 h), {} K (6 h)", "Voorspelfout afgelopen 48 u: {} K (1 u)": "Prediction error last 48 h: {} K (1 h)", "slechtste zone {} {} K": "worst zone {} {} K", "{} handmatige wijziging(en) in 24 u": "{} manual change(s) in 24 h", "{} reeksen, minimaal {} %": "{} series, at least {} %", "{} zones, {} score.": "{} zones, {} score.", "{} {}% beschikbaar": "{} {}% available", "Niveau {}: {}": "Level {}: {}", "Warmtepompfit: {} bruikbare kwartieren": "Heat pump fit: {} usable quarter-hours", "warmtebron: {}, stooklijn uit {} kwartieren, COP mediaan {}": "heat source: {}, heating curve from {} quarter-hours, COP median {}", "vandaag {} kwartieren, € {}, {} overgeslagen om comfort": "today {} quarter-hours, € {}, {} skipped for comfort", "Laatste modelfit beoordeeld": "Last model fit assessed", "Historie van de afgelopen week is compleet genoeg": "History of the past week is complete enough"});
+  Object.assign(P, {"Klik een ruimte: bij zijn weerstanden verschijnen de gefitte geleiding per fit (grijs) en de warmtestroom van de afgelopen 24 u (gekleurd).": "Click a room: its resistors show the fitted conductance per fit (grey) and the heat flow of the last 24 h (colour).",
+    "Lijndikte = warmtestroom nu, stippen lopen van warm naar koud.": "Line width = heat flow now, dots run from warm to cold."});
+  Object.assign(P, {"Buitentemperatuur (reserve)": "Outdoor temperature (fallback)", "Buitentemperatuur": "Outdoor temperature",
+    "Compressorfrequentie": "Compressor frequency", "Stooklijn-baseline (weersafhankelijk)": "Heating-curve baseline (weather dependent)",
+    "Tapwater-signaal": "Hot-water signal", "Ventilatiedebiet": "Ventilation airflow", "Zonnewinst ramen": "Solar gain windows",
+    "Interne winst": "Internal gains", "niveau": "level", "Naam": "Name", "Dekking": "Coverage"});
   window.HM_I18N = { P: P, TPL: TPL };
   // translator: templates first (longest first), then phrases (anywhere) and single words (whole word)
   window.HM_makeTr = function (P, TPL) {
@@ -493,7 +499,7 @@
     const trTpl = s => {
       for (const [rx, en] of tpls) {
         const m = s.match(rx);
-        if (m) return s.slice(0, m.index) + fill(en, m.slice(1)) + s.slice(m.index + m[0].length);
+        if (m) return s.slice(0, m.index) + fill(en, m.slice(1).map(v => trTpl(v))) + s.slice(m.index + m[0].length);   // values can be texts themselves
       }
       return s;
     };

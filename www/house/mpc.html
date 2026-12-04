@@ -206,6 +206,13 @@
   .cols > div, section, .card, .ctl, .hbox { min-width: 0; max-width: 100%; }
   svg, img, canvas { max-width: 100%; }
   .list li { flex-wrap: wrap; }
+  /* events: time in its own column, the text wraps in the second column (also on phones) */
+  #events li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
+  #events li time { min-width: 0; white-space: nowrap; }
+  /* entity table: several entities one per line; long ids wrap instead of widening the table */
+  td.entcell { white-space: normal; max-width: 420px; }
+  .entid { display: block; color: var(--mute); font-size: var(--fs-sm, 12px); overflow-wrap: anywhere; }
+  .entmore summary { cursor: pointer; color: var(--mute); font-size: var(--fs-sm, 12px); }
   @media (max-width: 700px) {
     .perfgrid, .phist { grid-template-columns: 1fr 1fr; }
     .terms { grid-template-columns: 84px 1fr 56px; }
@@ -862,83 +869,147 @@ function micro(svg, x, y, w, h, vals, color, label, zero, dashed) {
   return g;
 }
 
-// automatic orthogonal layout for any building: floors as rows (top floor on top), a mass node under
-// each row, outdoor bars left and right, attic/roof bar on top, crawl space/soil at the bottom
+// automatic orthogonal layout for any building (a layered "Sugiyama" style drawing):
+// - floors as rows (top floor on top), rooms ordered per floor to minimise crossings with the floors
+//   above/below (barycentre passes);
+// - the thermal mass of each floor sits in its own column on the left, just under its row; every room
+//   drops a short line onto that floor's mass bus (no diagonal lines through the drawing);
+// - floor/ceiling contacts between rooms get their own port on the box and their own lane in the gap
+//   between the rows; rooms side by side are joined straight, others by an arc above the row;
+// - outdoor bars left and right (rooms in the middle get a small local "outside" terminal),
+//   roof bar on top, crawl space / soil at the bottom.
 function autoLayout(N) {
   const zones = N.nodes.filter(n => !String(n.zid).startsWith("mass"));
   let masses = N.nodes.filter(n => String(n.zid).startsWith("mass"));
-  const NF = N.floors || Math.max(1, ...N.nodes.map(n => (n.floor || 0) + 1)), W = 1200, rowH = 330, top = 210;
-  const nb = {}, routes = {};
-  const rowY = f => top + (NF - 1 - f) * rowH;
-  // HACS payloads reference edge endpoints as numeric indices into N.nodes (plus implicit mass
-  // nodes beyond the node list); resolve both so lookups work with ids or indices
+  const NF = N.floors || Math.max(1, ...N.nodes.map(n => (n.floor || 0) + 1));
+  const rowH = 330, top = 210, MX = 200, X0 = 430, GAP = 240;
   const idx2id = {}; zones.forEach((z, i) => { idx2id[i] = z.id; });
   const znode = x => typeof x === "number" ? zones[x] : zones.find(z => z.id === x);
   const rid = x => typeof x === "number" ? (idx2id[x] !== undefined ? idx2id[x] : x) : x;
+  const isZone = x => typeof x === "number" ? x < zones.length : zones.some(z => z.id === x);
   N.edges.forEach(e => { for (const x of [e.a, e.b]) {
     if (typeof x === "number" && x >= zones.length && !masses.some(m => m.id === x)) {
       const oz = znode(x === e.a ? e.b : e.a);
       masses.push({ id: x, floor: oz ? (oz.floor || 0) : 0 });
     }
   } });
-  for (let f = 0; f < NF; f++) {
-    const row = zones.filter(z => z.floor === f);
-    row.forEach((z, j) => { nb[z.id] = [220 + (row.length === 1 ? 380 : j * 760 / (row.length - 1)), rowY(f)]; });
+  // rows and room order (barycentre on the zone-zone links to other floors)
+  const rows = []; for (let f = 0; f < NF; f++) rows.push(zones.filter(z => (z.floor || 0) === f).map(z => z.id));
+  const link = {}; zones.forEach(z => { link[z.id] = []; });
+  N.edges.forEach(e => { if (isZone(e.a) && isZone(e.b)) { const a = rid(e.a), b = rid(e.b); link[a].push(b); link[b].push(a); } });
+  const pos = () => { const p = {}; rows.forEach(r => r.forEach((id, j) => { p[id] = r.length === 1 ? .5 : j / (r.length - 1); })); return p; };
+  for (let pass = 0; pass < 4; pass++) {
+    const p = pos();
+    rows.forEach((r, f) => {
+      const key = id => { const o = link[id].filter(n => (znode(n) || {}).floor !== f); return o.length ? o.reduce((a, n) => a + p[n], 0) / o.length : p[id]; };
+      r.sort((a, b) => key(a) - key(b) || p[a] - p[b]);
+    });
   }
+  const maxRow = Math.max(1, ...rows.map(r => r.length));
+  const span = Math.max(760, (maxRow - 1) * GAP);
+  const W = X0 + span + 330, H0 = top + (NF - 1) * rowH;
+  const rowY = f => top + (NF - 1 - f) * rowH;
+  const nb = {}, routes = {};
+  rows.forEach((r, f) => r.forEach((id, j) => {
+    nb[id] = [X0 + (r.length === 1 ? span / 2 : j * span / (r.length - 1)), rowY(f)];
+  }));
   zones.forEach((z, i) => { nb[i] = nb[z.id]; });
-  // a floor with a single room (an attic room, say) gets its mass node beside the room, so the floor/ceiling
-  // links to the rooms below do not run through it
-  masses.forEach(m => {
-    const row = zones.filter(z => z.floor === m.floor);
-    nb[m.id] = row.length === 1 ? [nb[row[0].id][0] - 330, rowY(m.floor)] : [600, rowY(m.floor) + 175];
-  });
-  const lastY = rowY(0) + 175;
-  const H = lastY + 140;
-  const box = id => nb[id] !== undefined ? nb[id] : (nb[rid(id)] || [600, top + 100]);
-  let vlane = 0;
+  const busY = f => rowY(f) + 100;
+  masses.forEach(m => { nb[m.id] = [MX, busY(m.floor || 0)]; });
+  const lastY = busY(0) + BH / 2;
+  const H = lastY + 120;
+  const box = id => nb[id] !== undefined ? nb[id] : (nb[rid(id)] || [W / 2, top]);
+  // ports: every edge that leaves a box through its top or bottom gets its own x on that side
+  const ports = {};
+  const want = (id, side, key, toward) => { const k = rid(id) + side; (ports[k] = ports[k] || []).push({ key, toward }); };
+  const place = (id, side, key) => {
+    const list = (ports[rid(id) + side] || []).slice().sort((p, q) => p.toward - q.toward);
+    const i = list.findIndex(p => p.key === key), n = list.length, [x] = box(id);
+    return x - BW / 2 + (i + 1) * BW / (n + 1);
+  };
+  const kind = e => {
+    if (e.b === "out") return isZone(e.a) ? "out" : "soil";
+    if (e.b === "attic") return "attic";
+    if (isZone(e.a) && isZone(e.b)) return box(e.a)[1] === box(e.b)[1] ? "same" : "floor";
+    if (!isZone(e.a) && !isZone(e.b)) return "slab";
+    return "mass";
+  };
+  // pass 1: reserve ports
   N.edges.forEach(e => {
-    const key = `${e.a}-${e.b}`, [ax, ay] = box(e.a);
-    if (e.b === "out" && e.a < zones.length) {
-      const za = znode(e.a) || {};
-      const row = zones.filter(z => z.floor === za.floor).map(z => z.id);
-      const j = row.indexOf(rid(e.a)), left = ax < 600;
-      if (j === 0 || j === row.length - 1) routes[key] = { pts: [[ax + (left ? -BW / 2 : BW / 2), ay], [left ? 80 : 1120, ay]] };
-      else {                                         // middle zone: short stub to a local "buiten" terminal
-        const x0 = ax - BW / 2 + 22;
-        routes[key] = { pts: [[x0, ay + BH / 2], [x0, ay + BH / 2 + 58]], side: "left", term: true };
+    const key = `${e.a}-${e.b}`, k = kind(e), [ax, ay] = box(e.a);
+    if (k === "attic") want(e.a, "T", key, ax);
+    else if (k === "mass") { const z = isZone(e.a) ? e.a : e.b, m = isZone(e.a) ? e.b : e.a;
+      want(z, box(m)[1] >= box(z)[1] ? "B" : "T", key, -1e6); }
+    else if (k === "floor") { const [bx, by] = box(e.b);
+      want(e.a, ay < by ? "B" : "T", key, bx); want(e.b, ay < by ? "T" : "B", key, ax); }
+    else if (k === "out") {
+      const row = rows[(znode(e.a) || {}).floor || 0] || [], j = row.indexOf(rid(e.a));
+      if (!(j === 0 || j === row.length - 1)) want(e.a, "B", key, -2e6);
+    }
+  });
+  // pass 2: routes
+  const laneUsed = {};            // per gap: occupied [x0, x1] intervals per lane
+  const lane = (gapF, x0, x1) => {
+    const L = laneUsed[gapF] = laneUsed[gapF] || [];
+    const lo = Math.min(x0, x1) - 14, hi = Math.max(x0, x1) + 14;
+    let k = 0; while ((L[k] || []).some(([a, b]) => lo < b && hi > a)) k++;
+    (L[k] = L[k] || []).push([lo, hi]); return k;
+  };
+  let arcs = {};
+  N.edges.forEach(e => {
+    const key = `${e.a}-${e.b}`, k = kind(e), [ax, ay] = box(e.a);
+    if (k === "out") {
+      const za = znode(e.a) || {}, row = rows[za.floor || 0] || [], j = row.indexOf(rid(e.a));
+      if (row.length === 1 || j === 0 || j === row.length - 1) {
+        const left = row.length === 1 ? true : j === 0;
+        routes[key] = { pts: [[ax + (left ? -BW / 2 : BW / 2), ay], [left ? 84 : W - 84, ay]], r: [0, .5] };
+        if (row.length === 1) {                      // single room: the other wall too
+          routes[key].pts = [[ax + BW / 2, ay], [W - 84, ay]];
+        }
+      } else {
+        const x = place(e.a, "B", key);
+        routes[key] = { pts: [[x, ay + BH / 2], [x, ay + BH / 2 + 34]], side: "left", term: true, r: [0, .5] };
       }
-    } else if (e.b === "out") {                         // ground mass to soil
-      routes[key] = { pts: [[ax, ay + BH / 2], [ax, H - 40]], side: "left", r: [0, .62] };
-    } else if (e.b === "attic") {
-      routes[key] = { pts: [[ax, ay - BH / 2], [ax, 58]], r: [0, .6] };
-    } else {
+    } else if (k === "soil") {
+      routes[key] = { pts: [[ax, ay + BH / 2], [ax, H - 40]], side: "right", r: [0, .5] };
+    } else if (k === "attic") {
+      const x = place(e.a, "T", key);
+      routes[key] = { pts: [[x, ay - BH / 2], [x, 58]], r: [0, .55] };
+    } else if (k === "slab") {
       const [bx, by] = box(e.b);
-      if (e.a < zones.length && e.b >= zones.length) {  // zone to mass
-        routes[key] = ax === bx ? { pts: [[ax + 30, ay + BH / 2], [bx + 30, by - BH / 2]] }
-          : ay === by ? { pts: [[ax + (ax < bx ? BW / 2 : -BW / 2), ay], [bx + (ax < bx ? -BW / 2 : BW / 2), by]] }
-          : { pts: [[ax, ay + BH / 2], [ax, by], [bx + (ax < bx ? -BW / 2 : BW / 2), by]], r: [0, .5] };
-      } else if (e.a >= zones.length) {                 // slab between mass nodes
-        routes[key] = Math.abs(ax - bx) < 1
-          ? { pts: [[ax - 30, ay + (ay < by ? BH / 2 : -BH / 2)], [bx - 30, by + (ay < by ? -BH / 2 : BH / 2)]], r: [0, .3] }
-          : { pts: [[ax - BW / 2, ay], [104, ay], [104, by], [bx - BW / 2, by]], r: [1, .5], side: "left" };   // via the left gutter
-      } else if (ay === by) {                           // neighbours on the same floor
-        const za = znode(e.a) || {};
-        const row = zones.filter(z => z.floor === za.floor).map(z => z.id);
-        const adj = Math.abs(row.indexOf(rid(e.a)) - row.indexOf(rid(e.b))) === 1;
-        const [l, r] = ax < bx ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]];
-        routes[key] = adj ? { pts: [[l[0] + BW / 2, ay], [r[0] - BW / 2, ay]] }
-          : { pts: [[l[0] - 40, ay - BH / 2], [l[0] - 40, ay - BH / 2 - 28], [r[0] + 40, ay - BH / 2 - 28], [r[0] + 40, ay - BH / 2]], r: [1, .3] };
-      } else {                                          // neighbours on different floors (floor/ceiling)
-        // each pair gets its own lane between the rows and its own attachment point on the boxes, so the
-        // lines of several floor/ceiling contacts do not run on top of each other
-        const k = vlane++, dxa = -60 + (k % 5) * 30, ym = (ay + by) / 2 - 70 + (k % 7) * 22;
-        routes[key] = { pts: [[ax + dxa, ay + (ay < by ? BH / 2 : -BH / 2)], [ax + dxa, ym], [bx - dxa, ym], [bx - dxa, by + (ay < by ? -BH / 2 : BH / 2)]], r: [1, .5] };
+      routes[key] = { pts: [[ax, ay + (ay < by ? BH / 2 : -BH / 2)], [bx, by + (ay < by ? -BH / 2 : BH / 2)]], side: "right", r: [0, .5] };
+    } else if (k === "mass") {
+      const z = isZone(e.a) ? e.a : e.b, m = isZone(e.a) ? e.b : e.a;
+      const [zx, zy] = box(z), [mx, my] = box(m), down = my >= zy;
+      const x = place(z, down ? "B" : "T", key);
+      const pts = [[x, zy + (down ? BH / 2 : -BH / 2)], [x, my], [mx + BW / 2, my]];
+      routes[key] = { pts: isZone(e.a) ? pts : pts.slice().reverse(), r: isZone(e.a) ? [0, .55] : [1, .45], side: "right" };
+    } else if (k === "same") {
+      const [bx] = box(e.b), f = (znode(e.a) || {}).floor || 0, row = rows[f];
+      const adj = Math.abs(row.indexOf(rid(e.a)) - row.indexOf(rid(e.b))) === 1;
+      const [l, r] = ax < bx ? [ax, bx] : [bx, ax];
+      if (adj) routes[key] = { pts: [[l + BW / 2, ay], [r - BW / 2, ay]], r: [0, .5] };
+      else {
+        const n = arcs[f] = (arcs[f] || 0) + 1, yy = ay - BH / 2 - 16 - n * 14;
+        routes[key] = { pts: [[l + BW / 2 - 24, ay - BH / 2], [l + BW / 2 - 24, yy], [r - BW / 2 + 24, yy], [r - BW / 2 + 24, ay - BH / 2]], r: [1, .5] };
+      }
+    } else {                                           // floor / ceiling between rooms on different floors
+      const [bx, by] = box(e.b);
+      const upper = ay < by ? e.a : e.b, lower = ay < by ? e.b : e.a;
+      const xu = place(upper, "B", key), xl = place(lower, "T", key);
+      const [, uy] = box(upper), [, ly] = box(lower);
+      const fl = (znode(lower) || {}).floor || 0;
+      if (Math.abs(xu - xl) < 2) routes[key] = { pts: [[xu, uy + BH / 2], [xl, ly - BH / 2]], r: [0, .5], side: "right" };
+      else {
+        const k2 = lane(fl, xu, xl), yy = uy + BH / 2 + 104 + 24 + k2 * 16;      // below the upper floor's mass bus
+        const pts = [[xu, uy + BH / 2], [xu, yy], [xl, yy], [xl, ly - BH / 2]];
+        routes[key] = { pts: ay < by ? pts : pts.slice().reverse(), r: [ay < by ? 1 : 1, .5] };
       }
     }
   });
-  return { nb, routes, vb: [W, H], legend: [870, H - 60],
-           bars: { left: [40, top - 40, 40, lastY - top + 80], right: [1120, top - 40, 40, lastY - top + 80],
-                   attic: [250, 30, 700, 28], crawl: [470, H - 40, 260, 26] } };
+  return { nb, routes, vb: [W, H], legend: [W - 330, H - 60],
+           bars: { left: [40, top - 60, 40, lastY - top + 90], right: [W - 80, top - 60, 40, lastY - top + 90],
+                   attic: [X0 - 120, 30, span + 240, 28], crawl: [MX - 130, H - 40, 260, 26] } };
 }
 
 // ---------- performance: bullet charts with reference bands
@@ -1043,7 +1114,7 @@ function renderNetwork() {
   const wrap = $("#netwrap"); wrap.innerHTML = "";
   if (!N) { wrap.innerHTML = '<p class="note">Nog geen netwerkdata; wacht op de eerste kwartiercyclus.</p>'; return; }
   $("#netnote").textContent = `Transmissie model ${num(N.H_tr, 0)} W/K` + (N.h_ref ? ` (gemeten totaal incl. ventilatie ${num(N.h_ref, 0)} W/K)` : "") +
-    `. Lijndikte = warmtestroom nu, stippen lopen van warm naar koud. Per weerstand: grijs = gefitte geleiding per fit, gekleurd = warmtestroom afgelopen 24 u (lijn = 0). ` +
+    `. Lijndikte = warmtestroom nu, stippen lopen van warm naar koud. Klik een ruimte: bij zijn weerstanden verschijnen de gefitte geleiding per fit (grijs) en de warmtestroom van de afgelopen 24 u (gekleurd). ` +
     `Balk in elke zone: bronnen naar rechts, putten naar links. Knijp of scroll om in te zoomen, sleep om te schuiven.`;
   const L = N.layout === "demo" ? { nb: NB, routes: ROUTES, vb: [1200, 805], bars: { left: [40, 150, 40, 470], right: [1120, 150, 40, 470],
               attic: [250, 30, 700, 28], crawl: [470, 770, 260, 26] }, legend: [870, 740] } : autoLayout(N);
@@ -1064,6 +1135,9 @@ function renderNetwork() {
   if (N.edges.some(e => e.b === "attic")) bar(...L.bars.attic, N.attic === false ? "Dak (buiten)" : "Zolder / dak", N.T_attic);
   bar(...L.bars.crawl, "Kruipruimte / bodem", N.T_out);
   const maxF = Math.max(50, ...N.edges.map(e => Math.abs(e.flow)));
+  // the small history charts only for the links of the selected room (all of them made the drawing unreadable)
+  const selNode = N.nodes.find(n => n.id === ui.node) || N.nodes[0];
+  const touches = e => [e.a, e.b].some(x => x === selNode.id || (N.nodes[x] || {}).id === selNode.id);
   const hist = N.history || [];
   N.edges.forEach((e, k) => {
     const R = L.routes[`${e.a}-${e.b}`];
@@ -1099,8 +1173,10 @@ function renderNetwork() {
     let gx, gy, fx, fy;
     if (vert) { gx = R.side === "left" ? rx - 12 - mw : rx + 12; gy = ry - mh - 6; fx = gx; fy = ry + 13; }
     else { gx = rx - mw - 6; gy = ry - mh - 8; fx = rx + 6; fy = ry - mh - 8; }
-    micro(svg, gx, gy, mw, mh, gVals, C("mute"), `${num(e.G, e.G < 10 ? 1 : 0)} W/K`, false, true);
-    micro(svg, fx, fy, mw, mh, fVals, col, fmtW(Math.abs(flow)), true, false);
+    if (touches(e)) {
+      micro(svg, gx, gy, mw, mh, gVals, C("mute"), `${num(e.G, e.G < 10 ? 1 : 0)} W/K`, false, true);
+      micro(svg, fx, fy, mw, mh, fVals, col, fmtW(Math.abs(flow)), true, false);
+    }
   });
   // zone and mass nodes, with a source/sink bar for the zones
   N.nodes.forEach(nd => {
@@ -1955,7 +2031,12 @@ function renderEntSrc(lv) {
     const key = (e.entity || "").toLowerCase();
     const s = key ? byEnt.get(key) : null;
     if (s) seen.add(key);
-    rows.push(`<tr><td>${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}<br><span class="small-mute">${e.entity || "–"}</span></td>` +
+    // several entities (internal gains, fallbacks): one per line, long ids may wrap, so the table stays narrow
+    const ents = String(e.entity || "–").split(/,\s*/);
+    const entTxt = ents.length > 4
+      ? ents.slice(0, 3).map(x => `<span class="entid">${x}</span>`).join("") + `<details class="entmore"><summary>+${ents.length - 3}</summary>${ents.slice(3).map(x => `<span class="entid">${x}</span>`).join("")}</details>`
+      : ents.map(x => `<span class="entid">${x}</span>`).join("");
+    rows.push(`<tr><td class="entcell">${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}${entTxt}</td>` +
       cell(e.status, e.status) + covCell(s ? s.coverage : null) + `</tr>`);
   }
   for (const [key, s] of byEnt) if (!seen.has(key))
