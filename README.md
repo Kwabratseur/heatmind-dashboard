@@ -12,20 +12,49 @@ Lovelace cards and full UI pages for the **HeatMind (MoPreCont)** custom integra
 > `switch.mpc_heating_active` from that integration, and the full pages (`mpc`, `house`) are
 > embedded in this repo's single `heatmind-dashboard.js` since v1.4.
 
-Cards:
+## Cards
 
-- `custom:heatmind-card` — MPC status, live strip (buitistemperatuur, prijs, WP-vermogen, accu,
-  countdown naar de volgende cyclus), per-zone shadow plan (measured vs planned setpoint,
-  kWh/cost/supply/heat-need), marker switch toggle, `fit_now` / `refresh` buttons.
-- `custom:heatmind-house-card` — house cross-section generated from the integration's
-  `layout` attribute (floors → rooms, temperature-colored, controlled vs uncontrolled;
-  click a room for its native more-info popup). The layout comes straight from the
-  HeatMind config flow (rooms, floors, climate/sensor entities).
-- `custom:heatmind-health-card` — health-rapport uit het `health`-attribuut (niveau 0–4,
-  checks met status, entiteitenlijst) + knop **Huis scannen** (`mpc_heating.discover_house`).
-- `custom:heatmind-outlook-card` — 7-daagse vooruitblik uit het `outlook`-attribuut:
-  koufront (p10), EV-laadvensters, accuplan met weekbesparing, eilandbedrijf per dag
-  (p50/p10) en comfortrisico's + knop `mpc_heating.outlook_now`.
+Every card appears in **Add card** (search "HeatMind") with a preview and a visual editor; no YAML needed.
+
+| Card | What it shows | Controls |
+|---|---|---|
+| `custom:heatmind-page` | the complete **house view** or **control (MPC)** page, unchanged | everything on the page |
+| `custom:heatmind-control-card` | HeatMind on/off, heating mode, warmer/cooler, someone home, visitors, night setback, boiler | native switches, selects, numbers; "I'm away" / "Plan again" |
+| `custom:heatmind-goals-card` | profile, comfort class, comfort band, air quality, away drop, preference per room (optional: the own profile's weights) | native rows |
+| `custom:heatmind-plan-card` | in control or shadow, per room now vs setpoint, kWh and cost vs the normal schedule, price and heat pump for the next 36 h | "Plan again" |
+| `custom:heatmind-history-card` | per room: measured, the setpoint applied, what the model predicted 1 h / 6 h earlier, and the plan ahead | pick the room in the card |
+| `custom:heatmind-outlook-card` | next 7 days: cold snaps, comfort risks, best charging times, battery, hours warm enough in a power cut | "Recalculate" |
+| `custom:heatmind-health-card` | level 0–4 and every check with what to do; checks that are fine are folded away | "Fit the model now", "Check again" |
+| `custom:heatmind-house-card` | the house picture with rooms, radiators and heat flows | click a room or value for its details |
+| `custom:heatmind-sankey-card` | the heat balance: where the heat comes from and where it goes | |
+| `custom:heatmind-network-card` | the thermal model as an RC network | click a node |
+
+`custom:heatmind-card` (the old status card) still works and is now the plan card. The house,
+Sankey and RC-network cards use the same drawing code as the pages, so they always match.
+
+The cards follow your Home Assistant theme and language (English or Dutch); texts that come from
+the integration are translated with the same table as the pages.
+
+### A ready-made dashboard
+
+Settings → Dashboards → **Add dashboard** → *New dashboard from scratch* → open it → ⋮ → **Edit** →
+⋮ → **Raw configuration editor**, and replace everything with:
+
+```yaml
+strategy:
+  type: custom:heatmind
+```
+
+You get an **Overview** (control, goals, plan, room history, health, next 7 days), the **House**
+and **Control (MPC)** pages, and an **Analysis** view (heat balance, house view, RC network, 48 h
+history), built from what your installation provides. Options: `hide: [outlook, history, analysis]`,
+`pages: false`. To change it yourself: ⋮ → **Take control**, and it becomes a normal dashboard.
+
+### Building
+
+The cards are written in `src/*.js`; `python3 tools/build.py` builds `heatmind-dashboard.js`
+(with the NL→EN table `www/house/i18n_table.js` and the embedded pages). The tests check that the
+built file is up to date.
 
 ## Install
 
@@ -42,24 +71,20 @@ who is in control — on: the HACS integration, off: AppDaemon.
 
 ## Use
 
-Visual card editor: every card has a **preset dropdown** (plus a title field; `custom:heatmind-page`
-also a page picker and optional custom URL). Adding a card from the card picker already uses the
-first preset as its default config (`getStubConfig`).
-
-Raw card editor:
+Add a card from the card picker and set it up in the visual editor. In YAML, for example:
 
 ```yaml
-type: custom:heatmind-card
-title: HeatMind
+type: custom:heatmind-history-card
+room: Living room      # leave out to pick the room in the card
+hours: "48"
 ```
 ```yaml
-type: custom:heatmind-house-card
-title: House
+type: custom:heatmind-control-card
+show_learning: true
 ```
 
-Requires the HeatMind integration (domain `mpc_heating`) to be set up: it provides
-`sensor.mpc_heating_status` (incl. `layout`), `sensor.mpc_heating_plan` and
-`switch.mpc_heating_active`.
+Requires the HeatMind integration (domain `mpc_heating`): it provides `sensor.mpc_heating_status`,
+`sensor.mpc_heating_plan`, the control entities and `/local/house/mpc.json` (the time series).
 
 ## Full UI pages (single-JS bundle, since v1.4)
 

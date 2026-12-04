@@ -7,7 +7,7 @@
 // On phones (< 768 px) viewport mode uses bars + width × data-ratio-phone (the page scrolls). Outside HA this does nothing.
 (function () {
   const script = document.currentScript || { dataset: {} };
-  const mode = script.dataset.fit || "content";
+  const mode = window.HM_VIEW ? "content" : (script.dataset.fit || "content");   // a single view in a card: as tall as its content
   const target = script.dataset.target;
   let last = 0, queued = false, shrinkSince = 0;
   function frame() { try { return window.frameElement; } catch (e) { return null; } }
