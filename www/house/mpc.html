@@ -1087,6 +1087,10 @@ function renderPerf(N) {
   bullet("tau", P.tau_h, null, hist.map(h => h.Cz != null && h.Cm0 != null && h.H_tr ? ((h.Cz * N.nodes.filter(n => n.inputs).length + h.Cm0 + (h.Cm1 || 0)) * 1e6 / (h.H_tr + P.H_vent) / 3600) : null));
   bullet("eta", P.eta, null, hist.map(h => h.eta));
   bullet("val", P.val, null, hist.map(h => h.val));
+  const miss = (!area ? 1 : 0) + ["wall_rc", "window_u", "floor_rc", "roof_rc"].filter(k => !(P.elements && P.elements[k] != null)).length;
+  if (miss) { const p = document.createElement("p"); p.className = "mute";
+    p.textContent = "Meer kentallen (warmteverlies per m², gevel, dak, vloer, ramen): vul gebruiksoppervlak en labelwaarden in bij Opties → Regelinstellingen.";
+    $("#perf").append(p); }
 }
 
 // pinch / wheel zoom and drag to pan on the network drawing; the whole network fits by default
