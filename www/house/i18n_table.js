@@ -219,7 +219,7 @@
     "C massa verdieping": "C mass upper floor", "Zonfactor (som": "Solar factor (sum", "Interne winst kI": "Internal gain kI",
     "Warmteverlies model": "Model heat loss", "Transmissie model": "Model transmission", "Gemeten H (referentie": "Measured H (reference",
     "Warmteverlies per m² vloer (incl. ventilatie": "Heat loss per m² floor (incl. ventilation", "Vloeroppervlak": "Floor area",
-    "Gevel Rc": "Facade Rc", "Dak Rc": "Roof Rc", "Vloer Rc": "Floor Rc", "Ramen U": "Windows U", "indicatieve klassen": "indicative classes",
+    "Gevel Rc": "Facade Rc", "Dak Rc": "Roof Rc", "Vloer Rc": "Floor Rc", "Ramen U": "Windows U", "indicatieve klassen": "indicative classes", "Meer kentallen (warmteverlies per m², gevel, dak, vloer, ramen): vul gebruiksoppervlak en labelwaarden in bij Opties → Regelinstellingen.": "More indicators (heat loss per m², walls, roof, floor, windows): enter floor area and label values under Options → Control settings.",
     "Modelkwaliteit: validatiefout 24 u": "Model quality: validation error 24 h", "Validatiefout": "Validation error",
     "Validatiefout 24 u": "Validation error 24 h", "Validatiefout 6 u": "Validation error 6 h", "Modelfout per zone": "Model error per zone",
     "Model in gebruik": "Model in use", "Stooklijn (gemeten": "Heating curve (measured", "Stooklijn (standaard": "Heating curve (default",
