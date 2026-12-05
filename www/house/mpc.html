@@ -239,6 +239,11 @@
   .pbar .pv { font-size: var(--fs-sm, 12px); font-weight: 700; text-align: right; min-width: 92px; }
   .pbar .pv small { display: block; font-weight: 400; color: var(--mute); font-size: 10px; }
   .kpiline { margin: 0 0 6px; color: var(--mute); } .kpiline b { color: var(--txt); }
+  #pareto td.cbar { min-width: 90px; }
+  #pareto .cb { display: inline-block; width: 56px; height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+  #pareto .cb i { display: block; height: 100%; }
+  #pareto .cv { display: inline-block; min-width: 34px; text-align: right; }
+  #pareto tr[data-p] { cursor: pointer; }
   /* events: time in its own column, the text wraps in the second column (also on phones) */
   #events li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
   #events li time { min-width: 0; white-space: nowrap; }
@@ -1599,13 +1604,47 @@ function renderGoals() {
   const P = G.pareto, tb = $("#pareto");
   const cols = [["kwh", "kWh", 1], ["energie", "€", 2], ["kh_onder", "K·u onder band", 1], ["kh_voorkeur", "K·u onder setpoint", 1], ["kh_boven", "K·u te warm", 1], ["ppmh", "ppm·u boven doel", 0], ["starts", "starts", 0]];
   if (P && P.rows) {
-    const best = {}; cols.forEach(([k]) => best[k] = Math.min(...P.rows.map(r => r[k] ?? Infinity)));
-    tb.innerHTML = `<tr><th>Profiel</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}</tr>` +
-      P.rows.map(r => `<tr data-p="${r.profile}" class="${r.active ? "act" : ""}"><td>${r.profile}</td>${cols.map(([k, , d]) =>
-        `<td style="${r[k] != null && r[k] <= best[k] + 1e-9 && P.rows.some(q => (q[k] ?? 0) > r[k] + 1e-9) ? `color:${C("price")}` : ""}">${num(r[k], d)}</td>`).join("")}</tr>`).join("");
+    // columns that are 0 for every profile say nothing: leave them out
+    const shown = cols.filter(([k]) => P.rows.some(r => Math.abs(r[k] || 0) > 1e-6));
+    const best = {}, mx = {};
+    shown.forEach(([k]) => { best[k] = Math.min(...P.rows.map(r => r[k] ?? Infinity)); mx[k] = Math.max(1e-9, ...P.rows.map(r => r[k] || 0)); });
+    const colC = { kwh: C("plan"), energie: C("plan"), kh_onder: C("bad"), kh_voorkeur: C("sp"), kh_boven: C("cool") || C("water"), ppmh: C("air"), starts: C("pred") };
+    tb.innerHTML = `<tr><th>Profiel</th>${shown.map(c => `<th>${c[1]}</th>`).join("")}</tr>` +
+      P.rows.map(r => `<tr data-p="${r.profile}" class="${r.active ? "act" : ""}"><td>${r.profile}${r.active ? " ●" : ""}</td>${shown.map(([k, , d]) => {
+        const v = r[k], isBest = v != null && v <= best[k] + 1e-9 && P.rows.some(q => (q[k] ?? 0) > v + 1e-9);
+        return `<td class="cbar"><span class="cb"><i style="width:${((v || 0) / mx[k] * 100).toFixed(1)}%;background:${colC[k]}"></i></span>` +
+          `<span class="cv" style="${isBest ? `color:${C("price")};font-weight:700` : ""}">${num(v, d)}</span></td>`; }).join("")}</tr>`).join("");
     tb.querySelectorAll("tr[data-p]").forEach(tr => tr.onclick = () => {
       if (callHA((E.profile || "select").split(".")[0], "select_option", { entity_id: E.profile, option: tr.dataset.p }, "Profiel: " + tr.dataset.p)) { tb.querySelectorAll("tr").forEach(x => x.classList.toggle("act", x === tr)); } });
-    $("#paretonote").textContent = `Berekend ${fmtT(P.t * 1000)} (elk uur, ${num(P.seconds, 1)} s). Groen = beste waarde in die kolom. ` +
+    // trade-off picture: € against discomfort (K·u under setpoint + 4x under the band); lower-left is better
+    const disc = r => (r.kh_voorkeur || 0) + 4 * (r.kh_onder || 0);
+    const W = 720, H = 210, pl = 44, pb = 30, pt = 14, pr = 250;
+    const xs = P.rows.map(r => r.energie || 0), ys = P.rows.map(disc);
+    const x1 = Math.max(...xs) * 1.1 || 1, y1 = Math.max(...ys) * 1.12 || 1;
+    const X = v => pl + (W - pl - pr) * v / x1, Y = v => pt + (H - pt - pb) * (1 - v / y1);
+    let g = `<line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="${C("grid")}"/><line x1="${pl}" x2="${pl}" y1="${pt}" y2="${Y(0)}" stroke="${C("grid")}"/>` +
+      `<text x="${W - pr}" y="${H - 8}" text-anchor="end" font-size="11" fill="${C("mute")}">€ komende 36 u →</text>` +
+      `<text x="${pl - 6}" y="${pt + 4}" text-anchor="end" font-size="11" fill="${C("mute")}">K·u</text>` +
+      `<text x="${pl + 6}" y="${Y(0) - 6}" font-size="10" fill="${C("price")}">beter ↙</text>`;
+    // profiles close together on the plot share one dot; the names go in a list on the right, joined by a leader
+    const pts = P.rows.map(r => ({ r, x: X(r.energie || 0), y: Y(disc(r)) }));
+    const groups = [];
+    pts.forEach(q => { const gp = groups.find(gq => Math.hypot(gq.x - q.x, gq.y - q.y) < 12); gp ? gp.rs.push(q.r) : groups.push({ x: q.x, y: q.y, rs: [q.r] }); });
+    groups.sort((a, b) => a.y - b.y);
+    let ly = pt + 6;
+    groups.forEach(gp => {
+      const act = gp.rs.some(q => q.active);
+      const ty = Math.max(ly, gp.y + 4); ly = ty + 16;
+      const r = gp.rs[0];
+      g += `<circle cx="${gp.x}" cy="${gp.y}" r="${act ? 6 : 4.5}" fill="${act ? C("plan") : C("water")}" stroke="${act ? C("txt") : "none"}" stroke-width="1.5"><title>${gp.rs.map(q => q.profile).join(", ")}: € ${num(r.energie, 2)}, ${num(r.kwh, 1)} kWh, ${num(disc(r), 1)} K·u</title></circle>` +
+        `<polyline points="${gp.x + 6},${gp.y} ${W - pr + 4},${ty - 4} ${W - pr + 10},${ty - 4}" fill="none" stroke="${C("grid")}"/>` +
+        `<text x="${W - pr + 12}" y="${ty}" font-size="11" fill="${act ? C("txt") : C("mute")}" font-weight="${act ? 700 : 400}">${gp.rs.map(q => q.profile).join(" · ")}</text>`;
+    });
+    let sc = $("#paretoplot");
+    if (!sc) { sc = document.createElement("div"); sc.id = "paretoplot"; tb.closest(".tblwrap").after(sc); }
+    sc.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;height:auto;display:block;margin-top:8px">${g}</svg>`;
+    $("#paretonote").textContent = `Berekend ${fmtT(P.t * 1000)} (elk uur, ${num(P.seconds, 1)} s). Balk = waarde ten opzichte van het hoogste profiel in die kolom; groen = beste. ` +
+      (shown.length < cols.length ? "Kolommen die voor alle profielen 0 zijn, zijn weggelaten. " : "") +
       "De andere profielen krijgen één optimalisatieronde vanuit het actieve plan; kleine verschillen zijn dus indicatief.";
   } else { tb.innerHTML = ""; $("#paretonote").textContent = "De vergelijking wordt elk uur berekend; even geduld na een herstart."; }
   // cost terms
@@ -2056,7 +2095,10 @@ function renderControls() {
       : g && g.x90 != null ? `minimaal eigen temperatuur + ${num(g.x90 + .2, 1)} K als er warmte nodig kan zijn` : `hoogste zone + ${num((D.model?.plant || {}).master_offset ?? .5, 1)} K (vast)`],
     ...D.zones.map((z, i) => [`Thermostaat ${z.name}`, thn[i] != null && thn[i] < 40 ? `standaard ${num(th[i] ?? .15, 2)} K onder setpoint (pas ${thn[i]} kwartieren waarin hij schakelt, 40 nodig)`
       : th[i] != null ? `houdt ${num(th[i], 2)} K onder setpoint${thn[i] != null ? ` (${thn[i]} kwartieren)` : ""}` : "nog niet gemeten (na de eerste fit met warmtepompdata)"]),
-    ...((Lr.solar_g && Lr.solar_g.g) ? Lr.solar_g.rooms.map((r, i) => [`Zon ${r}`, `${num((Lr.solar_g.g[i] || 0) * 100, 1)} % van de zonnewinst door de ramen`]) : []),
+    // sun per room: all shares equal means the fit has not learned them (no sun signal), say so once
+    ...((Lr.solar_g && Lr.solar_g.g) ? (Math.max(...Lr.solar_g.g) - Math.min(...Lr.solar_g.g) < 1e-3
+      ? [["Zon per kamer", `nog niet geleerd: gelijk verdeeld (${num(100 / Lr.solar_g.g.length, 1)} % per kamer)`]]
+      : Lr.solar_g.rooms.map((r, i) => [`Zon ${r}`, `${num((Lr.solar_g.g[i] || 0) * 100, 1)} % van de zonnewinst door de ramen`])) : []),
     ...((Lr.solar_g && Lr.solar_g.sol_ratio_h) ? [["Zon per PV-watt", `${num(Lr.solar_g.sol_ratio, 2)} W raamwinst per W PV (per uur geleerd)`]] : []),
   ].map(([a, b]) => `<li><time style="min-width:150px">${a}</time><span>${b}</span></li>`).join("");
   // sparks bij de geleerde data: master-vrijgave (x90) en thermostaat-offset per zone, over alle fitpogingen
