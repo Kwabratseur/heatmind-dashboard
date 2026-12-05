@@ -504,6 +504,15 @@
     "Zachte periode op komst: {} K warmer dan het komende etmaal. Opgeslagen warmte is minder waard; het plan laat het huis eerder uitlopen.": "Mild spell ahead: {} K warmer than the coming day. Stored heat is worth less; the plan lets the house coast.",
     "Vooruitblik: {} op komst (sterkte {}); het plan kijkt verder vooruit": "Outlook: {} ahead (strength {}); the plan looks further ahead"});
   Object.assign(P, {"koufront": "cold snap", "hittegolf": "heatwave", "dure periode": "expensive stretch", "zachte periode": "mild spell"});
+  Object.assign(P, {
+    "Per vooruitkijktijd: gemiddeld verschil gemeten − voorspeld (kWh/dag, rood = meer verbruikt dan voorspeld), bandfactor en aantal vergeleken dagen. Hover voor details.": "Per lead time: mean difference measured − forecast (kWh/day, red = used more than forecast), band factor and number of days compared. Hover for details.",
+    "kWh spreiding per week": "kWh spread per week", "weerverwachting voor 7 dagen": "weather forecast for 7 days", "gemeten": "measured",
+    "voorspeld 1–7 d eerder (donker = korter vooruit)": "forecast 1–7 d earlier (darker = shorter lead)",
+    "kWh/dag, verwarming zonder tapwater": "kWh/day, heating without hot water", "intern": "internal", "weer": "weather", "zon": "sun"});
+  Object.assign(TPL, {"modelfout {} W": "model error {} W", "modelfout {}–{} W": "model error {}–{} W",
+    "tapwater verschoven: € {} deze week": "hot water shifted: € {} this week", "{} dag(en) zonder weerverwachting": "{} day(s) without weather forecast",
+    "{} d vooruit: {} kWh": "{} d ahead: {} kWh", "gemeten {} kWh": "measured {} kWh"});
+  Object.assign(P, {"De eerste uren volgen het MPC-plan, daarna het normale schema van vorige week. De band (p10–p90) komt uit 40 varianten met onzekere buitentemperatuur, zon, interne warmte en modelfout. Elke dag wordt de voorspelling naast het gemeten verbruik gelegd; staan de echte fouten vaker buiten de band, dan wordt hij voor die vooruitkijktijd breder.": "The first hours follow the MPC plan, then last week's normal schedule. The band (p10–p90) comes from 40 variants with uncertain outdoor temperature, sun, internal heat and model error. Every day the forecast is set next to the measured use; if the real errors fall outside the band more often, it widens for that lead time.", "warmte geschat uit": "heat estimated from", "komt uit": "comes from"});
   window.HM_I18N = { P: P, TPL: TPL };
   // translator: templates first (longest first), then phrases (anywhere) and single words (whole word)
   window.HM_makeTr = function (P, TPL) {
