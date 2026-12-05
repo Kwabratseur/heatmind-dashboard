@@ -525,6 +525,14 @@
     "Uren tot de koudste kamer onder de overlevingstemperatuur zakt als de stroom op die dag uitvalt.": "Hours until the coldest room drops below the survival temperature if the power fails that day.",
     " Geen thuisbatterij ingesteld: autonomie met batterij wordt niet berekend.": " No home battery configured: autonomy with a battery is not computed."});
   Object.assign(P, {"Geen thuisbatterij ingesteld: autonomie met batterij wordt niet berekend.": "No home battery configured: autonomy with a battery is not computed."});
+  Object.assign(TPL, {"€ komende {} u →": "€ next {} h →",
+    "Berekend {} (elk uur, {} s). Balk = waarde ten opzichte van het hoogste profiel in die kolom; groen = beste. Kolommen die voor alle profielen 0 zijn, zijn weggelaten. De andere profielen krijgen één optimalisatieronde vanuit het actieve plan; kleine verschillen zijn dus indicatief.": "Computed {} (every hour, {} s). Bar = value relative to the highest profile in that column; green = best. Columns that are 0 for every profile are left out. The other profiles get one optimisation round from the active plan, so small differences are indicative.",
+    "Berekend {} (elk uur, {} s). Balk = waarde ten opzichte van het hoogste profiel in die kolom; groen = beste. De andere profielen krijgen één optimalisatieronde vanuit het actieve plan; kleine verschillen zijn dus indicatief.": "Computed {} (every hour, {} s). Bar = value relative to the highest profile in that column; green = best. The other profiles get one optimisation round from the active plan, so small differences are indicative."});
+  Object.assign(P, {"↑ minder comfortabel (K·u)": "↑ less comfortable (K·h)"});
+  Object.assign(P, {"beter ↙": "better ↙", "komende 36 u · klik op een rij om dat profiel te kiezen": "next 36 h · click a row to choose that profile"});
+  Object.assign(TPL, {"komende {} u · klik op een rij om dat profiel te kiezen": "next {} h · click a row to choose that profile"});
+  Object.assign(TPL, {"nog niet geleerd: gelijk verdeeld ({} % per kamer)": "not learned yet: split equally ({} % per room)"});
+  Object.assign(P, {"Zon per kamer": "Sun per room"});
   window.HM_I18N = { P: P, TPL: TPL };
   // translator: templates first (longest first), then phrases (anywhere) and single words (whole word)
   window.HM_makeTr = function (P, TPL) {
