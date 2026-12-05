@@ -578,7 +578,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.10.3";   // set by tools/release.sh; shown as "ingebed v…" and busts the iframe cache
+  window.__heatmindDashV = "1.10.4";   // set by tools/release.sh; shown as "ingebed v…" and busts the iframe cache
 
   const HM = window.HM = window.HM || {};
   const STATUS = "sensor.mpc_heating_status", PLAN = "sensor.mpc_heating_plan", ACTIVE = "switch.mpc_heating_active";
