@@ -513,6 +513,18 @@
     "tapwater verschoven: € {} deze week": "hot water shifted: € {} this week", "{} dag(en) zonder weerverwachting": "{} day(s) without weather forecast",
     "{} d vooruit: {} kWh": "{} d ahead: {} kWh", "gemeten {} kWh": "measured {} kWh"});
   Object.assign(P, {"De eerste uren volgen het MPC-plan, daarna het normale schema van vorige week. De band (p10–p90) komt uit 40 varianten met onzekere buitentemperatuur, zon, interne warmte en modelfout. Elke dag wordt de voorspelling naast het gemeten verbruik gelegd; staan de echte fouten vaker buiten de band, dan wordt hij voor die vooruitkijktijd breder.": "The first hours follow the MPC plan, then last week's normal schedule. The band (p10–p90) comes from 40 variants with uncertain outdoor temperature, sun, internal heat and model error. Every day the forecast is set next to the measured use; if the real errors fall outside the band more often, it widens for that lead time.", "warmte geschat uit": "heat estimated from", "komt uit": "comes from"});
+  Object.assign(TPL, {"Wat elk profiel de komende {} u zou kosten": "What each profile would cost over the next {} h",
+    "{} kWh · beste": "{} kWh · best",
+    "Balk = energiekosten plus de nadelen die het plan meeweegt (te koud, lucht, compressorstarts), in euro's gewaardeerd met de gewichten van het actieve profiel. Het getal rechts is de energierekening. Hover voor kWh, K·u en starts. Na {} u: het normale schema van vorige week.": "Bar = energy cost plus the drawbacks the plan weighs (too cold, air, compressor starts), valued in euros with the weights of the active profile. The number on the right is the energy bill. Hover for kWh, K·h and starts. After {} h: last week's normal schedule.",
+    "Slechtste dag: {}, {} u in het slechte geval": "Worst day: {}, {} h in the bad case", "{} u": "{} h",
+    "{}: mediaan {} u, slecht geval {} u · {} kWh warmte per dag (p10)": "{}: median {} h, bad case {} h · {} kWh heat per day (p10)",
+    "laagste buitentemperatuur (p10) {} °C": "lowest outdoor temperature (p10) {} °C", "met batterij + PV: {} u": "with battery + PV: {} h"});
+  Object.assign(P, {"Stroomstoring: hoe lang blijft het warm genoeg?": "Power cut: how long does it stay warm enough?",
+    "energie (€)": "energy (€)", "lucht": "air", "rust (starts)": "calm (starts)", "uren zonder verwarming (mediaan)": "hours without heating (median)",
+    "slecht geval (p10)": "bad case (p10)", "laagste buitentemperatuur": "lowest outdoor temperature", "met batterij + PV": "with battery + PV",
+    "Uren tot de koudste kamer onder de overlevingstemperatuur zakt als de stroom op die dag uitvalt.": "Hours until the coldest room drops below the survival temperature if the power fails that day.",
+    " Geen thuisbatterij ingesteld: autonomie met batterij wordt niet berekend.": " No home battery configured: autonomy with a battery is not computed."});
+  Object.assign(P, {"Geen thuisbatterij ingesteld: autonomie met batterij wordt niet berekend.": "No home battery configured: autonomy with a battery is not computed."});
   window.HM_I18N = { P: P, TPL: TPL };
   // translator: templates first (longest first), then phrases (anywhere) and single words (whole word)
   window.HM_makeTr = function (P, TPL) {
