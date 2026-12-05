@@ -206,6 +206,30 @@
   .cols > div, section, .card, .ctl, .hbox { min-width: 0; max-width: 100%; }
   svg, img, canvas { max-width: 100%; }
   .list li { flex-wrap: wrap; }
+  .lstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .ltile { border: 1px solid var(--grid); border-radius: 8px; padding: 6px 4px; text-align: center; display: flex; flex-direction: column; gap: 1px; }
+  .ltile b { font-size: var(--fs-sm, 12px); color: var(--mute); font-weight: 600; } .ltile span { font-size: 15px; font-weight: 700; }
+  .ltile small { font-size: 10px; color: var(--mute); }
+  .srcbar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 10px 0 4px; }
+  .srcleg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-sm, 12px); color: var(--mute); }
+  .srcleg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .kvchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .kvchips span { border: 1px solid var(--grid); border-radius: 99px; padding: 2px 10px; font-size: var(--fs-sm, 12px); color: var(--mute); }
+  /* checks: the status dot stays left of the text, also when the title wraps */
+  .checks li { flex-wrap: nowrap; }
+  /* entity table: only the name; the entities show in a popup on hover, focus or tap */
+  td.entcell { position: relative; max-width: 260px; }
+  td.entcell .entpop { display: none; position: absolute; left: 0; top: 100%; z-index: 20; min-width: 240px; max-width: min(440px, 90vw);
+    background: var(--raised, var(--panel)); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  tr.entrow { cursor: help; } tr.entrow:hover .entpop, tr.entrow:focus-within .entpop, tr.entrow.open .entpop { display: block; }
+  /* parameter tables: the sparks sit in one fixed right-hand column in every table */
+  #ptabR, #ptabC, #ptabK { width: 100%; }
+  #ptabR td.spk, #ptabC td.spk, #ptabK td.spk, #ptabR tr > th:last-child, #ptabC tr > th:last-child, #ptabK tr > th:last-child { width: 96px; text-align: right; padding-right: 4px; }
+  #ptabR td.spk svg, #ptabC td.spk svg, #ptabK td.spk svg { display: block; margin-left: auto; }
+  #ptabR td:not(:first-child):not(.spk), #ptabC td:not(:first-child):not(.spk), #ptabK td:nth-child(2) { text-align: right; white-space: nowrap; }
+  #ptabR th:not(:first-child), #ptabC th:not(:first-child), #ptabK th:nth-child(2) { text-align: right; }
+  /* sparks in list rows (Model block, Learning tab) line up on the right */
+  .list li > svg { margin-left: auto; flex: none; align-self: center; }
   /* events: time in its own column, the text wraps in the second column (also on phones) */
   #events li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: baseline; }
   #events li time { min-width: 0; white-space: nowrap; }
@@ -270,17 +294,15 @@
     </div>
   </div>
   <div id="outlook" hidden>
-    <p class="note">De eerste uren volgen het MPC-plan, daarna het normale schema van vorige week. De band (p10–p90) komt uit
-      40 varianten met onzekere buitentemperatuur, zon, interne warmte en modelfout. Elke dag wordt de voorspelling naast het
-      gemeten verbruik gelegt; staan de echte fouten vaker buiten de band, dan wordt hij voor die vooruitkijktijd breder.</p>
+    <p class="note">De eerste uren volgen het MPC-plan, daarna het normale schema van vorige week. De band (p10–p90) komt uit 40 varianten met onzekere buitentemperatuur, zon, interne warmte en modelfout. Elke dag wordt de voorspelling naast het gemeten verbruik gelegd; staan de echte fouten vaker buiten de band, dan wordt hij voor die vooruitkijktijd breder.</p>
     <p class="note" id="snapnote" hidden></p>
     <section><h2>Elektriciteit warmtepomp per dag <span class="legend"><span><i style="border-top-color:var(--plan)"></i>MPC-plan</span><span><i style="border-top-color:var(--base)"></i>normaal schema</span><span><i style="border-top-color:var(--water)"></i>tapwater</span><span>streep = p10–p90</span></span></h2>
       <div id="odaily"></div></section>
     <div id="ocharts"></div>
     <div id="oplan"></div>
     <div class="cols">
-      <div><h2>Hoe betrouwbaar is de band?</h2><ul class="list" id="ocal"></ul></div>
-      <div><h2>Voorspeld en gemeten</h2><ul class="list" id="ohist"></ul></div>
+      <div><h2>Hoe betrouwbaar is de band?</h2><div id="ocal"></div></div>
+      <div><h2>Voorspeld en gemeten</h2><div id="ohist"></div></div>
     </div>
   </div>
   <div id="health" hidden>
@@ -362,6 +384,7 @@
 const $ = s => document.querySelector(s);
 const NS = "http://www.w3.org/2000/svg";
 const css = getComputedStyle(document.documentElement);
+const LOC = () => (document.documentElement.lang === "en" ? "en-GB" : "nl-NL");   // dates follow the page language
 const C = k => css.getPropertyValue("--" + k).trim();
 const ui = { view: (window.HM_VIEW && window.HM_VIEW !== "page") ? window.HM_VIEW : "overview", zone: 0, node: 0, range: innerWidth < 700 ? 12 : 48 };
 let D = null;
@@ -422,8 +445,8 @@ function watchLive() {
 }
 
 function el(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
-const fmtT = ms => new Date(ms).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" });
-const fmtD = ms => new Date(ms).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric" });
+const fmtT = ms => new Date(ms).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
+const fmtD = ms => new Date(ms).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" });
 const num = (v, d = 1) => { const n = Number(v); return v == null || isNaN(n) ? "–" : n.toFixed(d).replace(".", ","); };
 
 // ---------- data shaping: one time axis, past then future
@@ -805,17 +828,7 @@ function renderOverview() {
         o => callHA("input_select", "select_option", { entity_id: "input_select.mpc_cv_modus", option: o }, "CV-modus: " + o));
     }
   }
-  // Apparaat-koppelingen (fase 3): wat de leermodus heeft geaccepteerd en nu in het model meedoet
-  const lk = (hass() || { states: {} }).states["sensor.mpc_appliance_links"];
-  if (lk) {
-    const links = (lk.attributes || {}).links || [];
-    const corr = (hass() || { states: {} }).states["sensor.mpc_appliance_correlations"];
-    card({ title: "Apparaat-koppelingen", tag: [links.length ? links.length + " in model" : "leermodus", ""],
-      value: links.length, unit: "koppelingen",
-      sub: links.length ? links.map(l => `${l.appliance} ${l.dir === "koel" ? "▼" : "▲"}${l.kind === "power" && l.w != null ? " " + num(l.w, 0) + " W" : ""}${l.on ? " aan" : " uit"}`).join(" · ")
-        : (corr ? corr.state : "leermodus wacht op metingen"),
-      open: () => { ui.view = "learn"; header(); render(); scrollTo(0, 0); } });
-  }
+  // (the appliance-links card was removed from the overview; the links live on the Learning tab)
   const price = cat(D.past.price, D.future.price);
   card({ title: "Prijs (EnergyZero + voorspelling) en zon", value: "€ " + num(D.future.price[0], 3), unit: "/kWh nu", common, zero: true, fmt: v => num(v, 2),
     sub: "groen = prijs, geel = verwachte PV (op schaal)",
@@ -1458,7 +1471,7 @@ function renderGoals() {
       <dl style="display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:12px;margin:4px 0 8px">
         ${dl("entiteit", `${PR.entity || "–"}${PR.override_entity ? ` · override: ${PR.override_entity} (${PR.override_state || "?"})` : ""}`)}
         ${dl("status", `<b>${PR.present === null || PR.present === undefined ? "onbekend" : (PR.present ? "aanwezig" : "afwezig")}</b>${PR.predicted !== null && PR.predicted !== undefined ? ` · voorspeld: ${PR.predicted ? "aanwezig" : "afwezig"} (predictie ${PR.predict === false ? "uit" : "aan"})` : ""}`)}
-        ${dl("bij afwezigheid", `setpoints −${away} K × massafactor ${PR.mass_factor != null ? PR.mass_factor : 1} → nu −${num(drop, 1)} K${PR.away_active ? ` · <b>weg tot ${new Date(PR.away_until * 1000).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })} (nog ${num(Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000), 1)} u)</b>` : ""}`)}
+        ${dl("bij afwezigheid", `setpoints −${away} K × massafactor ${PR.mass_factor != null ? PR.mass_factor : 1} → nu −${num(drop, 1)} K${PR.away_active ? ` · <b>weg tot ${new Date(PR.away_until * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit" })} (nog ${num(Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000), 1)} u)</b>` : ""}`)}
         ${dl("personen in HA", `${pTxt}${PR.auto ? " · auto-modus: iemand home = aanwezig" : ""}`)}
       </dl>
       <div class="tblwrap"><table class="tbl"><thead><tr><th>Ruimte</th><th>nu</th><th>bij afwezig</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -1669,7 +1682,7 @@ function renderCooling() {
 // ---------- 7-day outlook, HACS payload: de integratie levert ev_windows + pareto (geen uurlijkse band-arrays)
 function renderOutlookHacs(O) {
   O = O || {};
-  const dayLbl = d => new Date(d + "T12:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+  const dayLbl = d => new Date(d + "T12:00").toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short" });
   const sn = D.snap || {};
   const snEl = $("#snapnote");
   if (sn.strength > 0) {
@@ -1682,7 +1695,7 @@ function renderOutlookHacs(O) {
       ? `<div class="tblwrap"><table class="tbl"><tr><th>dag</th><th>aanbevolen laadvensters</th><th>kWh</th></tr>` +
         ev.map(d => `<tr><td>${dayLbl(d.date)}</td><td>${(d.windows || []).length ? d.windows.map(w => {
             const t0 = new Date(w.start), t1 = new Date(t0.getTime() + (w.hours || 0) * 3600e3);
-            return `${t0.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}\u2013${t1.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })} (${num(w.kwh, 1)} kWh${w.avg_price != null ? `, ${num(w.avg_price * 100, 1)} ct` : ""})`;
+            return `${t0.toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" })}\u2013${t1.toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" })} (${num(w.kwh, 1)} kWh${w.avg_price != null ? `, ${num(w.avg_price * 100, 1)} ct` : ""})`;
           }).join("<br>") : "geen vensters"}</td><td>${d.kwh == null ? "\u2013" : num(d.kwh, 1)}</td></tr>`).join("") + `</table></div>`
       : `<p class="note">Nog geen EV-laadvensters voor de komende 7 dagen.</p>`;
   } catch (e) { $("#odaily").innerHTML = `<p class="note">EV-vensters: ${e.message}</p>`; }
@@ -1716,8 +1729,8 @@ function renderOutlookHacs(O) {
     if ((D.future.pv || []).some(v => v != null)) chart({ ...common, into: $("#ocharts"), title: "Zon (Solcast verwachting)", unit: " W", zero: true, fmt: v => Math.round(v), series: [
       { name: "PV", data: futOnly(D.future.pv), color: C("pv"), area: true, opacity: .3 }] });
   } catch (e) { /* grafieken zijn optioneel */ }
-  $("#ocal").innerHTML = `<li><time>Band</time><span>De HACS-vooruitblik levert vensters en profielkosten; een uurlijkse p10\u2013p90 betrouwbaarheidsband wordt (nog) niet berekend.</span></li>`;
-  $("#ohist").innerHTML = `<li>De vergelijking gemeten vs voorspeld per dag is een AppDaemon-functie; de HACS-integratie levert die (nog) niet.</li>`;
+  $("#ocal").innerHTML = `<p class="note">De HACS-vooruitblik levert vensters en profielkosten; een uurlijkse p10\u2013p90 betrouwbaarheidsband wordt (nog) niet berekend.</p>`;
+  $("#ohist").innerHTML = `<p class="note">De vergelijking gemeten vs voorspeld per dag is een AppDaemon-functie; de HACS-integratie levert die (nog) niet.</p>`;
 }
 
 // ---------- 7-day outlook with uncertainty band
@@ -1745,7 +1758,7 @@ function renderOutlook() {
     for (const v of [d.p10, d.p90]) el("line", { x1: cx - 7, x2: cx + 7, y1: y(v), y2: y(v), stroke: C("txt"), "stroke-width": 1.4 }, svg);
     el("text", { x: cx, y: y(d.p90) - 5, "text-anchor": "middle", class: "ax", fill: C("txt") }, svg).textContent = num(d.p50, 0);
     const dt = new Date(d.date + "T12:00:00");
-    el("text", { x: cx, y: H - 22, "text-anchor": "middle", class: "ax", fill: C("txt") }, svg).textContent = dt.toLocaleDateString("nl-NL", { weekday: "short", day: "numeric" });
+    el("text", { x: cx, y: H - 22, "text-anchor": "middle", class: "ax", fill: C("txt") }, svg).textContent = dt.toLocaleDateString(LOC(), { weekday: "short", day: "numeric" });
     el("text", { x: cx, y: H - 8, "text-anchor": "middle", class: "ax" }, svg).textContent = `€ ${num(d.cost, 2)}`;
     const t = el("title", {}, svg); t.textContent = `${d.date}: ${num(d.p10, 1)}–${num(d.p90, 1)} kWh (mediaan ${num(d.p50, 1)}), waarvan tapwater ${num(d.dhw, 1)}${d.cool > 0 ? `, koelen ${num(d.cool, 1)}` : ""}${d.factor !== 1 ? `, band ×${num(d.factor, 2)} na kalibratie` : ""}`;
   });
@@ -1830,7 +1843,7 @@ function renderOutlook() {
       n.innerHTML = msgs.map(m => `<span style="display:block">${m}</span>`).join("");
     } else if (n) n.remove(); }
   // week planning: alerts, profile comparison, EV windows, battery plan, island matrix
-  const dayLbl = d => new Date(d + "T12:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" });
+  const dayLbl = d => new Date(d + "T12:00").toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short" });
   let ph = "";
   if (O.alerts && O.alerts.length) ph += `<section><h2>Comfortrisico's komende week (p10 onder setpoint)</h2><ul class="list">` +
     O.alerts.map(a => `<li><time>${a.name} · ${dayLbl(a.date)}</time><span>band zakt tot ${num(a.min_p10, 1)} °C (setpoint ${num(a.sp, 1)} °C)</span></li>`).join("") + `</ul></section>`;
@@ -1841,7 +1854,7 @@ function renderOutlook() {
   if (O.ev_windows && O.ev_windows.length) ph += `<section><h2>Aanbevolen EV laadvensters</h2><ul class="list">` +
     O.ev_windows.map(d => `<li><time>${dayLbl(d.date)}</time><span>${num(d.kwh, 1)} kWh: ` +
       d.windows.map(w => { const t0 = new Date(w.start), t1 = new Date(t0.getTime() + w.hours * 3600e3);
-        return `${t0.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })}–${t1.toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })} (${num(w.kwh, 1)} kWh, ${num(w.avg_price * 100, 1)} ct)`; }).join(", ") +
+        return `${t0.toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" })}–${t1.toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" })} (${num(w.kwh, 1)} kWh, ${num(w.avg_price * 100, 1)} ct)`; }).join(", ") +
       `</span></li>`).join("") +
     `</ul><p class="note">Goedkoopste uren van de dag, met een straf voor gelijktijdig warmtepompverbruik; max ${num(7400, 0)} W per uur (ev_max_w).</p></section>`;
   if (O.battery) ph += `<section><h2>Batterijplan 7 dagen</h2><ul class="list">
@@ -1859,14 +1872,47 @@ function renderOutlook() {
   // calibration
   const cal = O.cal || {}, f = cal.factor || {}, n = cal.n || {}, bias = cal.bias || {};
   const sd = (O.sources || {}).week_kwh_sd || {};
-  $("#ocal").innerHTML = [1, 2, 3, 4, 5, 6, 7].map(L => `<li><time>${L} dag${L > 1 ? "en" : ""} vooruit</time><span>${n[L] ? `${n[L]} dagen vergeleken · band ×${num(f[L] ?? 1, 2)}${f[L] == null ? " (nog niet, minimaal 3)" : ""} · gemiddeld ${bias[L] >= 0 ? "+" : ""}${num(bias[L], 1)} kWh (gemeten − voorspeld)` : "nog geen vergelijking"}</span></li>`).join("") +
-    `<li><time>Modelfout per zone</time><span>${O.sources.sd_bias_w.map(v => Math.round(v)).join(" / ")} W (spreiding daggemiddelde storing vorige week)</span></li>` +
-    `<li><time>Band per bron</time><span>spreiding week-kWh: weer ${num(sd.T_o, 1)}, zon ${num(sd.zon, 1)}, interne warmte ${num(sd.internal, 1)}, model ${num(sd.model, 1)} kWh</span></li>` +
-    (O.dhw_shift ? `<li><time>Tapwater verschoven</time><span>naar de goedkoopste uren van de dag: € ${num(O.dhw_shift.saving_eur, 2)} besparing deze week</span></li>` : "") +
-    `<li><time>Weer</time><span>${O.T_o.no_forecast_h ? `${Math.round(O.T_o.no_forecast_h / 24)} dag(en) zonder verwachting: band breder` : "verwachting voor alle 7 dagen"}</span></li>`;
-  const hist = (cal.history || []).slice().reverse();
-  $("#ohist").innerHTML = hist.map(h => `<li><time>${new Date(h.date + "T12:00").toLocaleDateString("nl-NL", { weekday: "short", day: "numeric", month: "short" })}</time><span>gemeten ${num(h.measured, 1)} kWh · voorspeld ${Object.entries(h.fc).sort().map(([L, v]) => `${num(v, 1)} (${L} d)`).join(", ")}</span></li>`).join("")
-    || "<li>Na de eerste volle dag verschijnt hier de vergelijking (verwarming, zonder tapwater).</li>";
+  // lead-time strip: one tile per "days ahead"; colour = how far the measurements fall from the forecast
+  const tile = L => {
+    const has = !!n[L], b = bias[L] ?? 0, ready = f[L] != null;
+    const mag = Math.min(1, Math.abs(b) / 5);
+    const bg = !has ? "transparent" : `color-mix(in srgb, ${b >= 0 ? C("bad") : C("water")} ${Math.round(15 + 55 * mag)}%, transparent)`;
+    return `<div class="ltile" style="background:${bg};${has ? "" : "opacity:.45"}" title="${has ? `${n[L]} dagen vergeleken · band ×${num(f[L] ?? 1, 2)}${ready ? "" : " (nog niet, minimaal 3)"} · gemiddeld ${b >= 0 ? "+" : ""}${num(b, 1)} kWh (gemeten − voorspeld)` : "nog geen vergelijking"}">` +
+      `<b>${L} d</b><span>${has ? `${b >= 0 ? "+" : ""}${num(b, 1)}` : "–"}</span><small>${has ? `×${num(f[L] ?? 1, 2)} · n${n[L]}` : "–"}</small></div>`;
+  };
+  const srcs = [["weer", sd.T_o, C("water")], ["zon", sd.zon, C("pv")], ["intern", sd.internal, C("pred")], ["model", sd.model, C("mute")]]
+    .filter(x => x[1] != null && x[1] > 0);
+  const tot = srcs.reduce((a, x) => a + x[1], 0) || 1;
+  const sdz = (O.sources.sd_bias_w || []).map(v => Math.round(v));
+  $("#ocal").innerHTML =
+    `<div class="lstrip">${[1, 2, 3, 4, 5, 6, 7].map(tile).join("")}</div>` +
+    `<p class="note">Per vooruitkijktijd: gemiddeld verschil gemeten − voorspeld (kWh/dag, rood = meer verbruikt dan voorspeld), bandfactor en aantal vergeleken dagen. Hover voor details.</p>` +
+    (srcs.length ? `<div class="srcbar" title="spreiding week-kWh per bron">${srcs.map(([k, v, c]) => `<span style="flex:${v};background:${c}" title="${k} ${num(v, 1)} kWh"></span>`).join("")}</div>` +
+      `<div class="srcleg">${srcs.map(([k, v, c]) => `<span><i style="background:${c}"></i>${k} ${num(v, 1)}</span>`).join("")}<span class="small-mute">kWh spreiding per week</span></div>` : "") +
+    `<div class="kvchips">` +
+      (sdz.length ? `<span title="spreiding daggemiddelde storing vorige week, per zone">modelfout ${Math.min(...sdz)}${Math.max(...sdz) !== Math.min(...sdz) ? `–${Math.max(...sdz)}` : ""} W</span>` : "") +
+      (O.dhw_shift ? `<span>tapwater verschoven: € ${num(O.dhw_shift.saving_eur, 2)} deze week</span>` : "") +
+      `<span>${O.T_o.no_forecast_h ? `${Math.round(O.T_o.no_forecast_h / 24)} dag(en) zonder weerverwachting` : "weerverwachting voor 7 dagen"}</span></div>`;
+  // forecast vs measured: per day the measured kWh (dot) and what was forecast 1..7 days earlier (ticks, darker = closer)
+  const hist = (cal.history || []).slice(-14);
+  if (!hist.length) $("#ohist").innerHTML = `<p class="note">Na de eerste volle dag verschijnt hier de vergelijking (verwarming, zonder tapwater).</p>`;
+  else {
+    const W = 520, H = 150, pl = 34, pb = 26, pt = 8;
+    const vals = hist.flatMap(h => [h.measured, ...Object.values(h.fc || {})]).filter(v => v != null);
+    const ymax = Math.max(1, ...vals) * 1.1;
+    const xw = (W - pl - 8) / hist.length, y = v => pt + (H - pt - pb) * (1 - v / ymax);
+    let g = "";
+    for (let k = 0; k <= 4; k++) { const v = ymax * k / 4; g += `<line x1="${pl}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="${C("grid")}"/><text x="${pl - 4}" y="${y(v) + 3}" text-anchor="end" font-size="9" fill="${C("mute")}">${Math.round(v)}</text>`; }
+    hist.forEach((h, i) => {
+      const cx = pl + xw * (i + .5);
+      Object.entries(h.fc || {}).forEach(([L, v]) => { if (v == null) return;
+        g += `<line x1="${cx - xw * .32}" x2="${cx + xw * .32}" y1="${y(v)}" y2="${y(v)}" stroke="${C("plan")}" stroke-width="2" opacity="${(1.05 - L / 8).toFixed(2)}"><title>${L} d vooruit: ${num(v, 1)} kWh</title></line>`; });
+      if (h.measured != null) g += `<circle cx="${cx}" cy="${y(h.measured)}" r="4" fill="${C("txt")}"><title>gemeten ${num(h.measured, 1)} kWh</title></circle>`;
+      g += `<text x="${cx}" y="${H - 8}" text-anchor="middle" font-size="9" fill="${C("mute")}">${new Date(h.date + "T12:00").toLocaleDateString(LOC(), { weekday: "short", day: "numeric" })}</text>`;
+    });
+    $("#ohist").innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">${g}</svg>` +
+      `<div class="srcleg"><span><i style="background:${C("txt")};border-radius:50%"></i>gemeten</span><span><i style="background:${C("plan")}"></i>voorspeld 1–7 d eerder (donker = korter vooruit)</span><span class="small-mute">kWh/dag, verwarming zonder tapwater</span></div>`;
+  }
 }
 
 function sendCmd(data, label, btn) {
@@ -1932,12 +1978,12 @@ function renderControls() {
     : [["Autoleermodus", "Uit: zet hem aan met de schakelaar hieronder."]];
   $("#learnlist").innerHTML = (Lr.active ? [
     ["Status", Lr.info ? Lr.info.text : "wacht op de volgende cyclus"],
-    ["Tot", new Date(Lr.until * 1000).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" })],
+    ["Tot", new Date(Lr.until * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit" })],
     ["Gevarieerd", `${Lr.steps || 0} kwartieren (${Lr.scaled || 0} gehalveerd, ${Lr.dropped || 0} overgeslagen om comfort)`],
     ["Leerkosten", `€ ${num(Lr.cost_eur || 0, 2)} · ${num(Lr.kwh || 0, 1)} kWh extra`],
     ["Autoleermodus", "gestaakt tijdens de sessie; gaat automatisch weer verder na afloop"],
   ] : auRows)
-    .concat(hist.map(h => [new Date(h.end * 1000).toLocaleDateString("nl-NL", { weekday: "short", day: "numeric" }), `${h.why}: ${h.steps} kwartieren, € ${num(h.cost_eur || 0, 2)}`]))
+    .concat(hist.map(h => [new Date(h.end * 1000).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" }), `${h.why}: ${h.steps} kwartieren, € ${num(h.cost_eur || 0, 2)}`]))
     .map(([a, b]) => `<li><time style="min-width:90px">${a}</time><span>${b}</span></li>`).join("");
   // Autoleermodus instelbaar: schakelaar + amplitude + dagbudget (HA-helpers; buiten HA alleen lezen)
   const pickE = (...c) => c.find(e => helperState(e).state != null) || c[0];
@@ -2044,16 +2090,19 @@ function renderEntSrc(lv) {
     if (s) seen.add(key);
     // several entities (internal gains, fallbacks): one per line, long ids may wrap, so the table stays narrow
     const ents = String(e.entity || "–").split(/,\s*/);
-    const entTxt = ents.length > 4
-      ? ents.slice(0, 3).map(x => `<span class="entid">${x}</span>`).join("") + `<details class="entmore"><summary>+${ents.length - 3}</summary>${ents.slice(3).map(x => `<span class="entid">${x}</span>`).join("")}</details>`
-      : ents.map(x => `<span class="entid">${x}</span>`).join("");
-    rows.push(`<tr><td class="entcell">${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}${entTxt}</td>` +
+    const pop = `<span class="entpop">${ents.map(x => `<span class="entid">${x}</span>`).join("")}</span>`;
+    rows.push(`<tr class="entrow" tabindex="0"><td class="entcell">${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}${ents.length > 1 ? ` <span class="small-mute">×${ents.length}</span>` : ""}${pop}</td>` +
       cell(e.status, e.status) + covCell(s ? s.coverage : null) + `</tr>`);
   }
   for (const [key, s] of byEnt) if (!seen.has(key))
-    rows.push(`<tr><td>${s.label}<br><span class="small-mute">${s.entity}</span></td>${cell("–", "niet ingesteld")}` + covCell(s.coverage) + `</tr>`);
+    rows.push(`<tr class="entrow" tabindex="0"><td class="entcell">${s.label}<span class="entpop"><span class="entid">${s.entity}</span></span></td>${cell("–", "niet ingesteld")}` + covCell(s.coverage) + `</tr>`);
   for (const r of srcRows) if (!r.entity)
     rows.push(`<tr><td>${SRC_LBL[r.key] || r.key}</td>${cell("–", "niet ingesteld")}` + covCell(r.coverage) + `</tr>`);
+  if (!$("#ents").dataset.tap) {           // phones: tap a row to show/hide its entities
+    $("#ents").dataset.tap = "1";
+    $("#ents").addEventListener("click", ev => { const tr = ev.target.closest("tr.entrow"); if (!tr) return;
+      const was = tr.classList.contains("open"); $("#ents").querySelectorAll("tr.open").forEach(x => x.classList.remove("open")); if (!was) tr.classList.add("open"); });
+  }
   $("#ents").innerHTML = rows.length
     ? `<div class="tblwrap"><table class="tbl"><thead><tr><th>Naam</th><th>Status</th><th>Dekking</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`
     : `<p class="note">Nog geen entiteiten of databronnen.</p>`;
@@ -2208,7 +2257,20 @@ function renderPresencePred() {
   return el;
 }
 
+// Re-rendering replaces the blocks' HTML; for a moment the page is shorter, the iframe shrinks and
+// the browser (or the HA dashboard around the iframe) jumps up. Hold the current height and scroll
+// position while the new content lays out.
 function render() {
+  const el = document.querySelector(".wrap") || document.body;
+  const sy = scrollY, h = el.offsetHeight;
+  el.style.minHeight = h + "px";
+  try { renderNow(); } finally {
+    if (scrollY !== sy) scrollTo(0, sy);
+    clearTimeout(render._t);
+    render._t = setTimeout(() => { el.style.minHeight = ""; }, 800);
+  }
+}
+function renderNow() {
   if (!D) return;
   $("#overview").hidden = ui.view !== "overview";
   $("#detail").hidden = ui.view !== "detail";
@@ -2354,7 +2416,7 @@ function header() {
   $("#statusText").append(txt);
   if (meta) { const m = document.createElement("span"); m.className = "meta"; m.textContent = " · " + meta; $("#statusText").append(m); }
   $("#status").title = [D.source ? `bron: ${D.source}` : "", D.presence && D.presence.entity ? `presence: ${D.presence.entity}` : "",
-                        `gegenereerd ${new Date(D.generated).toLocaleString("nl-NL")}`].filter(Boolean).join("\n");
+                        `gegenereerd ${new Date(D.generated).toLocaleString(LOC())}`].filter(Boolean).join("\n");
   const vb = $("#views"); vb.innerHTML = "";
   [["overview", "Overzicht"], ["detail", "Per zone"], ["outlook", "7 dagen"], ["goals", "Doelen"], ["network", "RC-netwerk"], ["params", "Parameters"], ["learn", "Leren"], ["health", "Gezondheid"]].forEach(([v, l]) => {
     const b = document.createElement("button");
@@ -2395,7 +2457,7 @@ function header() {
   ];
   $("#kpis").innerHTML = cells.map(([b, s, c]) => `<div class="kpi"><b class="${c}">${b}</b><span>${s}</span></div>`).join("");
   // events + model
-  const fmtE = e => new Date(e.t * 1000).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const fmtE = e => new Date(e.t * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
   $("#events").innerHTML = (D.events || []).slice().reverse().map(e => `<li><time>${fmtE(e)}</time><span>${e.text}</span></li>`).join("")
     || "<li>Nog geen gebeurtenissen.</li>";
   const mo = D.model || {}, pl = mo.plant || {};
