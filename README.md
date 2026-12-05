@@ -170,3 +170,11 @@ turns it into the GitHub release automatically (HACS then shows `1.0.2` as the a
 version). Current: `v1.5.4`.
 
 MIT license.
+
+## Releasing
+
+Pull requests with the label `automerge` merge themselves once they are out of draft and the tests
+pass. Every merged pull request into `main` is released automatically (`autorelease.yml`): the version
+is the PR's own bump, otherwise the last tag + 1 (labels `release:minor` / `release:major`; `no-release`
+skips). The workflow sets the version in `src/00_core.js`, rebuilds the bundle, commits, tags and
+creates the GitHub release. `tools/release.sh` still works by hand.
