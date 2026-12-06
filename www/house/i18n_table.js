@@ -219,7 +219,7 @@
     "C massa verdieping": "C mass upper floor", "Zonfactor (som": "Solar factor (sum", "Interne winst kI": "Internal gain kI",
     "Warmteverlies model": "Model heat loss", "Transmissie model": "Model transmission", "Gemeten H (referentie": "Measured H (reference",
     "Warmteverlies per m² vloer (incl. ventilatie": "Heat loss per m² floor (incl. ventilation", "Vloeroppervlak": "Floor area",
-    "Gevel Rc": "Facade Rc", "Dak Rc": "Roof Rc", "Vloer Rc": "Floor Rc", "Ramen U": "Windows U", "indicatieve klassen": "indicative classes", "Meer kentallen (warmteverlies per m², gevel, dak, vloer, ramen): vul gebruiksoppervlak en labelwaarden in bij Opties → Regelinstellingen.": "More indicators (heat loss per m², walls, roof, floor, windows): enter floor area and label values under Options → Control settings.",
+    "Gevel Rc": "Facade Rc", "Dak Rc": "Roof Rc", "Vloer Rc": "Floor Rc", "Ramen U": "Windows U", "indicatieve klassen": "indicative classes", "Watermeter niet beschikbaar": "Water meter unavailable", "Mogelijk waterlek": "Possible water leak", "Watermeter: geen lek": "Water meter: no leak", "Controleer de watermeter-entiteit; lekdetectie en de COP-splitsing staan stil.": "Check the water meter entity; leak detection and the COP split are paused.", "Controleer kranen, toiletspoeling en leidingen; sluit de hoofdkraan als je het niet vindt.": "Check taps, the toilet cistern and the pipes; close the main valve if you cannot find it.", "Meer kentallen (warmteverlies per m², gevel, dak, vloer, ramen): vul gebruiksoppervlak en labelwaarden in bij Opties → Regelinstellingen.": "More indicators (heat loss per m², walls, roof, floor, windows): enter floor area and label values under Options → Control settings.",
     "Modelkwaliteit: validatiefout 24 u": "Model quality: validation error 24 h", "Validatiefout": "Validation error",
     "Validatiefout 24 u": "Validation error 24 h", "Validatiefout 6 u": "Validation error 6 h", "Modelfout per zone": "Model error per zone",
     "Model in gebruik": "Model in use", "Stooklijn (gemeten": "Heating curve (measured", "Stooklijn (standaard": "Heating curve (default",
@@ -411,6 +411,10 @@
 "Nachtverlaging tot": "Night setback to"
 });
   const TPL = {
+"{} L in 24 u, {} tappingen": "{} L in 24 h, {} draws",
+"{} L in 24 u, {} tappingen, {} % warm water": "{} L in 24 h, {} draws, {} % hot water",
+"{} L in 24 u, {} tappingen, {} % warm water, COP warm water {}": "{} L in 24 h, {} draws, {} % hot water, hot-water COP {}",
+"Mogelijk waterlek ({}): {}": "Possible water leak ({}): {}",
 "Aanvoer-setpoint nog niet beschikbaar; {} teruggezet op {} °C (poging {}/3)": "Supply setpoint not available yet; {} set back to {} °C (attempt {}/3)",
 "Aanvoer-setpoint weer beschikbaar, teruggezet op {} °C": "Supply setpoint available again, set back to {} °C",
 "Warmtepomp niet vrijgegeven: {}": "Heat pump not released: {}",
