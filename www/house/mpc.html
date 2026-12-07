@@ -276,6 +276,15 @@
     .cols { grid-template-columns: 1fr; }
     .kpi b { font-size: var(--fs-lg); }
   }
+table.learned{border-collapse:collapse;width:100%;font-size:13px}
+table.learned th{text-align:left;color:var(--mute);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--grid)}
+table.learned td{padding:6px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+table.learned td.mute{color:var(--mute)}
+.lbar{display:inline-block;width:60px;height:7px;background:var(--grid);border-radius:4px;overflow:hidden;vertical-align:middle}
+.lbar i{display:block;height:7px}
+.showerdays{display:flex;gap:3px;align-items:flex-end;height:44px;margin:8px 0 2px}
+.showerdays span{flex:1;height:100%;display:flex;align-items:flex-end;background:color-mix(in srgb,var(--grid) 50%,transparent);border-radius:2px}
+.showerdays i{display:block;width:100%;background:var(--water);border-radius:2px;min-height:2px}
 </style>
 <script src="i18n_table.js?v=1"></script>
 <script src="i18n.js?v=2"></script>
@@ -348,6 +357,13 @@
         <div><h2>Geleerd uit de data</h2><ul class="list" id="learned"></ul></div>
         <div><h2>Leermodus &amp; autoleermodus</h2><ul class="list" id="learnlist"></ul></div>
       </div>
+    </section>
+    <section class="ctl"><h2>Wat HeatMind geleerd heeft</h2>
+      <p class="note">Per onderdeel: wat het leert, de waarde nu, uit welke gegevens, wanneer en hoeveel data. Grijs = nog niets geleerd.</p>
+      <div style="overflow-x:auto"><table class="learned" id="learnedTbl"></table></div>
+    </section>
+    <section class="ctl" id="showerSec"><h2>Douche: wat er geleerd wordt</h2>
+      <div id="showerBox"></div>
     </section>
     <section class="ctl"><h2>Leertijdlijn</h2>
       <p class="note">Elk vakje is een kwartier: blauw = lager, oranje = hoger dan het plan, hoe feller hoe groter. Rechts van de nu-lijn gearceerd: wat de leermodus van plan is. Onderste rij: of de comfortcontrole de variatie doorliet.</p>
@@ -633,7 +649,7 @@ function compactChart(spec) {
   const { t: T, i0, i1 } = spec;
   const x = i => m.l + (i - i0) / (i1 - i0) * (W - m.l - m.r);
   let lo = Infinity, hi = -Infinity;
-  for (const s of spec.series) for (let i = i0; i <= i1; i++) { const v = s.data[i]; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  for (const s of spec.series) if (!s.shade) for (let i = i0; i <= i1; i++) { const v = s.data[i]; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
   if (spec.zero) lo = Math.min(lo, 0);
   if (!isFinite(lo)) { el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "ax" }, svg).textContent = "geen data"; return; }
   const pad = (hi - lo) * .1 || .5; if (!spec.zero) lo -= pad; hi += pad;
@@ -650,6 +666,16 @@ function compactChart(spec) {
       el("line", { x1: x(i), x2: x(i), y1: m.t, y2: H - m.b, stroke: C("grid") }, svg);
   }
   for (const s of spec.series) {
+    if (s.dots) {               // markers (e.g. showers): a dot per non-null value
+      for (let i = i0; i <= i1; i++) if (s.data[i] != null)
+        el("circle", { cx: x(i), cy: y(s.data[i]), r: 3.6, fill: s.color, stroke: C("bg"), "stroke-width": 1.2 }, svg);
+      continue;
+    }
+    if (s.shade) {              // shaded periods (e.g. hot-water runs): full-height bands where the value is on
+      for (let i = i0; i <= i1; i++) if ((s.data[i] || 0) > .5)
+        el("rect", { x: x(i), y: m.t, width: Math.max(1, x(i + 1) - x(i)), height: H - m.t - m.b, fill: s.color, "fill-opacity": .14 }, svg);
+      continue;
+    }
     if (s.area) {
       const base = y(Math.max(lo, 0)); let a = "", run = [];
       const flush = () => { if (run.length) { a += `M${x(run[0])},${base}` + run.map(i => `L${x(i)},${y(s.data[i])}`).join("") + `L${x(run[run.length - 1])},${base}Z`; run = []; } };
@@ -755,18 +781,36 @@ function renderOverview() {
     open: () => { ui.view = "detail"; header(); render(); },
     series: [{ name: "normaal", data: cat(D.past.sup_base, D.future.sup_base), color: C("base"), step: true, dash: true, width: 1 },
              { name: "ingesteld", data: pastOnly(D.past.sup), color: C("sp"), step: true }, { name: "plan", data: futOnly(D.future.sup), color: C("plan"), step: true, width: 2 }] });
-  const GB = (D.goals || {}).boiler;
-  if (GB && (D.past.tank || []).some(v => v != null)) {
-    const inf = GB.info || {}, cy = D.cycles || {};
+  // ---- domestic water: hot-water tank, DHW runs, showers and (when fitted) the water meter
+  const GB = (D.goals || {}).boiler, SH = (D.learning || {}).shower, WM = D.water;
+  if ((D.past.tank || []).some(v => v != null) || SH || (WM && WM.configured)) {
+    const inf = (GB || {}).info || {};
     const runs = (D.past.dhw || []).reduce((a, v, i, arr) => a + ((v || 0) > .5 && !((arr[i - 1] || 0) > .5) ? 1 : 0), 0);
-    card({ title: "Boiler (tapwater)", tag: GB.active && D.mode === "active" ? ["MPC", "mpc"] : ["advies", ""],
-      value: num(nv.tank ?? last(D.past.tank), 0), unit: "°C in de boiler", common,
-      sub: `setpoint ${num(inf.current ?? nv.tank_sp ?? last(D.past.tank_sp), 0)} °C · MPC ${GB.active ? "stuurt" : "adviseert"} ${num(inf.sp, 0)} °C: ${inf.why || "–"}` +
-        ` · ${runs}× geladen in de getoonde periode` + (inf.old != null ? ` · oude formule ${num(inf.old, 0)} °C` : ""),
+    const showerSeries = (D.past.tank || []).map(() => null);
+    for (const [t, kwh] of (SH && SH.events) || []) {
+      const i = Math.round((t - D.t_past0) / D.step_s);
+      if (i >= 0 && i < showerSeries.length) showerSeries[i] = (D.past.tank[i] ?? 40);
+    }
+    const td = (SH && SH.today) || {}, lg = (SH && SH.log) || [];
+    const avg7 = lg.length ? lg.slice(-7).reduce((a, d) => a + d.events, 0) / Math.min(7, lg.length) : null;
+    const bits = [];
+    if (SH) bits.push(`${td.events ?? 0}× gedoucht vandaag (≈ ${num(td.kwh ?? 0, 1)} kWh warm water)` + (avg7 != null ? ` · gemiddeld ${num(avg7, 1)}/dag` : ""));
+    bits.push(`${runs}× boiler geladen in de getoonde periode`);
+    if (GB) bits.push(`setpoint ${num(inf.current ?? D.now_values?.tank_sp ?? last(D.past.tank_sp), 0)} °C · MPC ${GB.active ? "stuurt" : "adviseert"} ${num(inf.sp, 0)} °C: ${inf.why || "–"}`);
+    if (WM && WM.configured) bits.push(WM.available ? `water ${num(WM.litres_24h, 0)} L in 24 u` + (WM.hot_share != null ? `, ${num(100 * WM.hot_share, 0)} % warm` : "") +
+      (WM.cop_dhw != null ? ` · COP tapwater ${num(WM.cop_dhw, 1)}` : "") + ((WM.leak || {}).kind ? ` · ⚠ mogelijk lek: ${WM.leak.detail}` : " · geen lek")
+      : "watermeter niet beschikbaar");
+    const c = card({ title: "Huishoudwater", tag: GB && GB.active && D.mode === "active" ? ["MPC", "mpc"] : ["", ""],
+      value: num(D.now_values?.tank ?? last(D.past.tank), 0), unit: "°C in de boiler", common,
+      sub: bits.join(" · "),
+      open: () => { ui.view = "learn"; header(); render(); setTimeout(() => document.getElementById("showerSec")?.scrollIntoView(), 60); },
       series: [{ name: "setpoint", data: pastOnly(D.past.tank_sp), color: C("sp"), step: true, width: 1.2 },
                { name: "plan", data: futOnly(D.future.dhw_sp), color: C("plan"), step: true, width: 2 },
                { name: "verwacht", data: futOnly(D.future.tank), color: C("meas"), dash: true, width: 1.6 },
-               { name: "gemeten", data: pastOnly(D.past.tank), color: C("meas"), width: 1.8 }] });
+               { name: "gemeten", data: pastOnly(D.past.tank), color: C("meas"), width: 1.8 },
+               { name: "boiler laadt", data: pastOnly(D.past.dhw), color: C("pv"), shade: true },
+               { name: "douche", data: cat(showerSeries, null), color: C("water"), dots: true }] });
+    if (lg.length) c.insertAdjacentHTML("beforeend", showerDays(lg.slice(-14)));
   }
   const k = D.kpi;
   card({ title: "Warmtepomp elektrisch", tag: ["gevolg", ""], value: Math.round(nv.P ?? last(D.past.P) ?? 0), unit: "W", common, zero: true,
@@ -1404,8 +1448,59 @@ function liSpark(li, vals, color) {
 // ---------- leren-tab: model-leermodus + apparaten-leermodus bij elkaar
 function renderLearn() {
   renderControls();
+  renderLearned();
+  renderShower();
   renderLearnTimeline();
   renderAppliances();
+}
+
+// ---------- what has been learned (one row per module) and the shower
+const STATE_COL = { "geleerd": "price", "leert": "pv", "onbekend": "mute", "uit": "mute" };
+function renderLearned() {
+  const tb = $("#learnedTbl"); if (!tb) return;
+  const T = window.T || (v => v);
+  const rows = ((D.learning || {}).learned) || [];
+  if (!rows.length) { tb.innerHTML = `<tr><td>${T("Na de volgende cyclus verschijnt hier wat HeatMind per onderdeel geleerd heeft.")}</td></tr>`; return; }
+  const when = w => w ? `${fmtD(Date.parse(w))} ${fmtT(Date.parse(w))}` : "–";
+  tb.innerHTML = `<tr><th>${T("onderdeel")}</th><th>${T("wat")}</th><th>${T("waarde nu")}</th><th>${T("geleerd uit")}</th><th>${T("wanneer")}</th><th>${T("data")}</th><th></th></tr>` +
+    rows.map(r => {
+      const pct = r.ratio != null ? Math.round(100 * (1 - r.ratio)) : (r.state === "geleerd" ? 100 : r.state === "leert" ? 50 : 0);
+      const col = C(STATE_COL[r.state] || "mute");
+      return `<tr><td><b>${T(r.module)}</b></td><td>${T(r.what)}</td><td>${r.value ?? "–"}</td><td class="mute">${T(r.from)}</td>` +
+        `<td>${when(r.when)}</td><td>${r.n ?? "–"}</td>` +
+        `<td style="min-width:110px"><span class="lbar"><i style="width:${pct}%;background:${col}"></i></span> <span style="color:${col}">${T(r.state)}</span></td></tr>`;
+    }).join("");
+}
+function showerDays(log) {
+  const T = window.T || (v => v);
+  const mx = Math.max(1, ...log.map(d => d.events));
+  return `<div class="showerdays" title="${T("douchebeurten per dag")}">` + log.map(d =>
+    `<span title="${d.date}: ${d.events}× · ${num(d.kwh, 1)} kWh${d.home ? "" : " · " + T("niet thuis")}"><i style="height:${Math.round(100 * d.events / mx)}%;${d.home ? "" : "opacity:.35"}"></i></span>`).join("") + `</div>`;
+}
+function renderShower() {
+  const box = $("#showerBox"); if (!box) return;
+  const T = window.T || (v => v);
+  const S = (D.learning || {}).shower;
+  if (!S) { box.innerHTML = `<p class="note">${T("Geen doucheruimte ingesteld. Zet bij Opties → Kamers het vinkje 'De douche zit in deze kamer' (en kies bij voorkeur een absolute-vochtsensor).")}</p>`; return; }
+  const td = S.today || {}, lg = S.log || [], prof = S.profile || [];
+  const home = lg.filter(d => d.home).length;
+  // learned profile: expected hot water per quarter of the day
+  const W = 640, H = 110, mx = Math.max(1, ...prof);
+  const bars = prof.map((v, k) => `<rect x="${(k * W / 96).toFixed(1)}" y="${(H - 18 - (H - 26) * v / mx).toFixed(1)}" width="${(W / 96 - 1).toFixed(1)}" height="${((H - 26) * v / mx).toFixed(1)}" fill="var(--water)" opacity=".8"><title>${String(Math.floor(k / 4)).padStart(2, "0")}:${String(15 * (k % 4)).padStart(2, "0")} · ${num(v / 1000, 2)} kW</title></rect>`).join("");
+  const ticks = [0, 6, 12, 18, 24].map(h => `<text x="${(h * W / 24).toFixed(0)}" y="${H - 4}" font-size="10" fill="var(--mute)" text-anchor="${h === 0 ? "start" : h === 24 ? "end" : "middle"}">${String(h).padStart(2, "0")}:00</text>`).join("");
+  const ev = (S.events || []).slice(-8).reverse().map(([t, k]) => `<li><span>${fmtD(t * 1000)} ${fmtT(t * 1000)}</span><b>≈ ${num(k, 1)} kWh</b></li>`).join("");
+  box.innerHTML =
+    `<ul class="list">` +
+    `<li><span>${T("Doucheruimte")}</span><b>${S.room}</b></li>` +
+    `<li><span>${T("Herkend uit")}</span><b>${S.humidity ? T("daling boilervat + stijgende vocht") + " (" + S.humidity + ")" : T("daling boilervat (geen vochtsensor: minder zeker)")}</b></li>` +
+    `<li><span>${T("Vandaag")}</span><b>${td.events ?? 0}× · ≈ ${num(td.kwh ?? 0, 1)} kWh</b></li>` +
+    `<li><span>${T("Aandeel warm water dat de ruimte verwarmt (kS)")}</span><b>${S.kS != null ? num(100 * S.kS, 0) + " %" : "–"}</b></li>` +
+    `<li><span>${T("Constante warmte in de ruimte")}</span><b>${S.b != null ? num(S.b, 0) + " W" : "–"}${S.b > 400 ? " ⚠" : ""}</b></li>` +
+    `<li><span>${T("Douchetijden geleerd uit")}</span><b>${home} ${T("dagen thuis")} (${T("geheugen ~3 weken")})</b></li></ul>` +
+    `<h3 style="margin:12px 0 4px">${T("Verwachte douchetijden (warm water per kwartier)")}</h3>` +
+    (prof.length ? `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">${bars}${ticks}</svg>` : `<p class="note">${T("Nog geen profiel: dit vult zich na een dag met data.")}</p>`) +
+    (lg.length ? `<h3 style="margin:12px 0 4px">${T("Douchebeurten per dag")}</h3>` + showerDays(lg.slice(-30)) : "") +
+    (ev ? `<h3 style="margin:12px 0 4px">${T("Laatste douchebeurten")}</h3><ul class="list">${ev}</ul>` : "");
 }
 
 // ---------- learning timeline: all channels in one chart (past log + planned variation + fits)
