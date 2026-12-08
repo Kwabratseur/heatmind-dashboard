@@ -600,7 +600,21 @@
   const STATUS = "sensor.mpc_heating_status", PLAN = "sensor.mpc_heating_plan", ACTIVE = "switch.mpc_heating_active";
   HM.STATUS = STATUS; HM.PLAN = PLAN; HM.ACTIVE = ACTIVE;
 
-  HM.st = (hass, eid) => (hass && hass.states && hass.states[eid]) || null;
+  // the status / plan / switch ids are fixed, but HA adds "_2" when an old entity from an earlier
+  // install still holds the id: fall back to the suffixed id, then to any sensor with HeatMind's api attribute
+  const FALLBACK = {};
+  HM.st = (hass, eid) => {
+    const S = hass && hass.states;
+    if (!S) return null;
+    if (S[eid]) return S[eid];
+    if (eid !== STATUS && eid !== PLAN && eid !== ACTIVE) return null;
+    if (FALLBACK[eid] && S[FALLBACK[eid]]) return S[FALLBACK[eid]];
+    const base = eid.replace(/\./g, "\\.");
+    let hit = Object.keys(S).find(k => new RegExp("^" + base + "_\\d+$").test(k));
+    if (!hit && eid === STATUS) hit = Object.keys(S).find(k => k.startsWith("sensor.") && S[k].attributes && S[k].attributes.api != null && S[k].attributes.layout);
+    if (hit) FALLBACK[eid] = hit;
+    return hit ? S[hit] : null;
+  };
   HM.attr = (hass, eid) => ((HM.st(hass, eid) || {}).attributes) || {};
   HM.esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
