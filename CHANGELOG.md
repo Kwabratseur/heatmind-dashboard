@@ -5,6 +5,9 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 ## Unreleased
+- Charts without any data (ventilation on a house without a fan sensor) drew NaN / -Infinity axes; now an empty axis or 'no data'
+- Goals page: changing a time sent {value} to time.set_value, which Home Assistant rejects; it sends {time} now
+- Tests: every tab of the pages in Chromium per house profile (fixtures from HeatMind's harness), in Dutch and English
 - Goals page: times (night setback, hot water) in 24 h with an own hour/minute picker; the browser's time field showed AM/PM by region (12 h only when the HA profile asks for it)
 - Goals page (mpc.html): *Hot water* row with the 'ready for the showers' switch, tonight's plan, the learned showers, boost state and all its settings
 - Goals card: *Hot water* section (ready-by times, showers, tonight's plan, learned showers, boost)

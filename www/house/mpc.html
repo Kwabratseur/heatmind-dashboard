@@ -562,8 +562,9 @@ function chart(spec) {
   const x = i => m.l + (i - i0) / (i1 - i0) * (W - m.l - m.r);
   let lo = Infinity, hi = -Infinity;
   for (const s of spec.series) for (const arr of s.band ? s.band : [s.data]) for (let i = i0; i <= i1; i++) { const v = arr[i]; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
-  if (spec.zero) lo = Math.min(lo, 0);
-  if (!isFinite(lo)) { lo = 0; hi = 1; }
+  // no data at all: with spec.zero lo became 0 while hi stayed -Infinity (NaN axis labels and lines)
+  if (!isFinite(hi)) { lo = 0; hi = 1; }
+  else if (spec.zero) lo = Math.min(lo, 0);
   const pad = (hi - lo) * .08 || 1; lo -= spec.zero ? 0 : pad; hi += pad;
   const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
   // grid + y labels
@@ -651,8 +652,8 @@ function compactChart(spec) {
   const x = i => m.l + (i - i0) / (i1 - i0) * (W - m.l - m.r);
   let lo = Infinity, hi = -Infinity;
   for (const s of spec.series) if (!s.shade) for (let i = i0; i <= i1; i++) { const v = s.data[i]; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  if (!isFinite(hi)) { el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "ax" }, svg).textContent = "geen data"; return; }
   if (spec.zero) lo = Math.min(lo, 0);
-  if (!isFinite(lo)) { el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "ax" }, svg).textContent = "geen data"; return; }
   const pad = (hi - lo) * .1 || .5; if (!spec.zero) lo -= pad; hi += pad;
   const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
   for (const v of [lo + pad * (spec.zero ? 0 : 1), hi - pad]) {
@@ -1710,7 +1711,8 @@ function helperControl(target, e, label, note, fmt) {
     for (const m of mins) ms.add(new Option(String(m).padStart(2, "0"), m, false, m === m0));
     hs.disabled = ms.disabled = !s.live;
     const send = () => { const v = `${String(hs.value).padStart(2, "0")}:${String(ms.value).padStart(2, "0")}`;
-      callHA(dom, dom === "time" ? "set_value" : "set_datetime", dom === "time" ? { entity_id: e, value: v + ":00" } : { entity_id: e, time: v + ":00" }, label + " → " + v); };
+      // time.set_value and input_datetime.set_datetime both take the field "time" (not "value")
+      callHA(dom, dom === "time" ? "set_value" : "set_datetime", { entity_id: e, time: v + ":00" }, label + " → " + v); };
     hs.onchange = ms.onchange = send;
     t.append(hs, document.createTextNode(" : "), ms);
     row.append(t, document.createElement("span"));
