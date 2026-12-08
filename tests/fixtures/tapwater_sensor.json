@@ -1,0 +1,236 @@
+{
+ "afternoon": {
+  "state": 62.2,
+  "attributes": {
+   "plan": {
+    "t_ready": 1796751000.0,
+    "t_until": 1796761800.0,
+    "target": 65.0,
+    "preload_c": 65.0,
+    "window_c": 56.0,
+    "load_start": 1796736600.0,
+    "load_from": 1796727600.0,
+    "load_to": 1796739300.0,
+    "reheat_kwh": 5.81,
+    "tank_at_ready": 62.2,
+    "min_in_window": 42.1,
+    "shortfall_k": 0.0,
+    "boost_needed": false,
+    "showers_ready": 1,
+    "demand_k": 43.2,
+    "cost": 1.546,
+    "in_window": false,
+    "max_c": 65.0,
+    "band_now": 60.0,
+    "why": "warm water klaar om 18:30: voorladen tot 65 \u00b0C (12:00\u201315:15)",
+    "boost": {
+     "entity": "select.wp_powerful",
+     "on": false,
+     "reason": "buiten het douchevenster",
+     "on_option": "Powerful 30 min",
+     "off_option": "Off"
+    },
+    "demand": {
+     "minutes": 9.0,
+     "drop_k": 10.8,
+     "k_per_min": 1.2,
+     "litres": 72.0,
+     "kwh": 2.51,
+     "n_evening": 4.0,
+     "n_evening_hi": 4.0,
+     "drop_evening_k": 43.2,
+     "drop_evening_hi_k": 43.2,
+     "events": 0,
+     "days": 0,
+     "learned": false,
+     "manual": {
+      "n": 4.0,
+      "min": 9.0
+     },
+     "source": null,
+     "window": [
+      18.5,
+      21.5
+     ]
+    },
+    "tank_pred": [
+     53.8,
+     56.2,
+     58.5,
+     60.0,
+     59.8,
+     59.6,
+     59.4,
+     59.2,
+     59.0,
+     58.8,
+     61.1,
+     63.4,
+     65.0,
+     64.8,
+     64.6,
+     64.3,
+     64.1,
+     63.9,
+     63.7,
+     63.4,
+     63.2,
+     63.0,
+     62.8,
+     62.6,
+     62.4,
+     62.2,
+     58.4,
+     54.6,
+     53.3,
+     52.0,
+     50.8,
+     49.5,
+     48.3,
+     47.0,
+     45.8,
+     44.6,
+     43.3,
+     42.1,
+     44.5
+    ]
+   },
+   "showers": {
+    "minutes": 9.0,
+    "drop_k": 10.8,
+    "k_per_min": 1.2,
+    "litres": 72.0,
+    "kwh": 2.51,
+    "n_evening": 4.0,
+    "n_evening_hi": 4.0,
+    "drop_evening_k": 43.2,
+    "drop_evening_hi_k": 43.2,
+    "events": 0,
+    "days": 0,
+    "learned": false,
+    "manual": {
+     "n": 4.0,
+     "min": 9.0
+    },
+    "source": null,
+    "window": [
+     18.5,
+     21.5
+    ]
+   },
+   "boost": {
+    "entity": "select.wp_powerful",
+    "on": false,
+    "reason": "buiten het douchevenster",
+    "on_option": "Powerful 30 min",
+    "off_option": "Off"
+   },
+   "tank": 51.5,
+   "setpoint": 60.0,
+   "reason": "nu goedkoper dan 92% van de komende 24u"
+  }
+ },
+ "busy_evening": {
+  "state": 44.0,
+  "attributes": {
+   "plan": {
+    "t_ready": 1796751000.0,
+    "t_until": 1796761800.0,
+    "target": 65.0,
+    "preload_c": null,
+    "window_c": 65.0,
+    "load_start": null,
+    "load_from": null,
+    "load_to": null,
+    "reheat_kwh": 5.81,
+    "tank_at_ready": 44.0,
+    "min_in_window": 12.5,
+    "shortfall_k": 29.5,
+    "boost_needed": true,
+    "showers_ready": 0,
+    "demand_k": 86.4,
+    "cost": 0.76,
+    "in_window": true,
+    "max_c": 65.0,
+    "band_now": 47.0,
+    "why": "douchevenster tot 21:30: bijwarmen tot 65 \u00b0C",
+    "boost": {
+     "entity": "select.wp_powerful",
+     "on": true,
+     "reason": "tank zakt naar 12 \u00b0C bij de verwachte douches (grens 42 \u00b0C)",
+     "on_option": "Powerful 30 min",
+     "off_option": "Off"
+    },
+    "demand": {
+     "minutes": 12.0,
+     "drop_k": 14.4,
+     "k_per_min": 1.2,
+     "litres": 96.0,
+     "kwh": 3.35,
+     "n_evening": 6.0,
+     "n_evening_hi": 6.0,
+     "drop_evening_k": 86.4,
+     "drop_evening_hi_k": 86.4,
+     "events": 0,
+     "days": 0,
+     "learned": false,
+     "manual": {
+      "n": 6.0,
+      "min": 12.0
+     },
+     "source": null,
+     "window": [
+      18.5,
+      21.5
+     ]
+    },
+    "tank_pred": [
+     37.7,
+     31.5,
+     25.3,
+     19.1,
+     13.0,
+     12.5,
+     12.5,
+     12.5,
+     12.5,
+     12.5,
+     15.0
+    ]
+   },
+   "showers": {
+    "minutes": 12.0,
+    "drop_k": 14.4,
+    "k_per_min": 1.2,
+    "litres": 96.0,
+    "kwh": 3.35,
+    "n_evening": 6.0,
+    "n_evening_hi": 6.0,
+    "drop_evening_k": 86.4,
+    "drop_evening_hi_k": 86.4,
+    "events": 0,
+    "days": 0,
+    "learned": false,
+    "manual": {
+     "n": 6.0,
+     "min": 12.0
+    },
+    "source": null,
+    "window": [
+     18.5,
+     21.5
+    ]
+   },
+   "boost": {
+    "entity": "select.wp_powerful",
+    "on": true,
+    "reason": "tank zakt naar 12 \u00b0C bij de verwachte douches (grens 42 \u00b0C)",
+    "on_option": "Powerful 30 min",
+    "off_option": "Off"
+   },
+   "tank": 44.0,
+   "setpoint": 65.0,
+   "reason": "douchevenster tot 21:30: bijwarmen tot 65 \u00b0C"
+  }
+ }
+}

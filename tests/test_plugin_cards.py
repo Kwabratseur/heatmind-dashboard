@@ -105,6 +105,42 @@ def test_node_smoke():
     assert r.returncode == 0 and "ok" in r.stdout, r.stderr[-2000:]
 
 
+NODE_GOALS = r"""
+global.window = global; global.localStorage = { getItem: () => null };
+global.HTMLElement = class { attachShadow() { this.shadowRoot = { innerHTML: "", querySelectorAll: () => [], getElementById: () => null }; } };
+const defs = {}; global.customElements = { define: (n, c) => { defs[n] = c; }, get: n => defs[n] };
+global.requestAnimationFrame = f => f(); global.fetch = async () => ({ ok: false });
+global.document = { querySelector: () => null, createElement: () => ({}) };
+require(process.argv[1]);
+const fx = require(process.argv[2]);
+const S = (state, attributes) => ({ state: String(state), attributes: attributes || {}, last_updated: "1" });
+for (const lang of ["en", "nl"]) for (const [name, f] of Object.entries(fx)) {
+  const states = { "switch.mpc_heating_tapwater_plan": S("on"), "sensor.mpc_heating_tapwater": S(f.state, f.attributes),
+                   "time.mpc_heating_tapwater_klaar": S("18:30:00"), "number.mpc_heating_tapwater_douches": S("0") };
+  const c = new defs["heatmind-goals-card"](); c._config = {}; c._hass = { language: lang, states };
+  const rows = c._rows().filter(Boolean);
+  const text = rows.filter(r => r.type === "text");
+  if (text.length < 2) throw new Error(name + ": expected the hot-water summary rows, got " + JSON.stringify(rows));
+  const all = JSON.stringify(text);
+  if (/undefined|NaN|\[object Object\]|null/.test(all)) throw new Error(name + "/" + lang + ": " + all);
+  if (name === "busy_evening" && !/Boost/.test(all)) throw new Error("no boost row: " + all);
+  console.log(lang, name, text.map(r => r.name + ": " + r.text).join(" | "));
+}
+console.log("ok");
+"""
+
+
+def test_goals_card_hot_water_rows_from_the_integration_payload():
+    """Contract with HeatMind: tests/fixtures/tapwater_sensor.json is sensor.mpc_heating_tapwater as
+    the integration's fixture harness produces it (an afternoon plan and a busy evening with boost)."""
+    node = shutil.which("node")
+    if not node:
+        return
+    fx = os.path.join(HERE, "fixtures", "tapwater_sensor.json")
+    r = subprocess.run([node, "-e", NODE_GOALS, JS, fx], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "ok" in r.stdout, (r.stdout[-2000:], r.stderr[-2000:])
+
+
 if __name__ == "__main__":
     for name, fn in sorted({k: v for k, v in globals().items() if k.startswith("test_")}.items()):
         fn()
