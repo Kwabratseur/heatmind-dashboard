@@ -283,6 +283,9 @@
 "niet ingesteld": "not configured",
 "ontbreekt": "missing",
 "geen getal": "not a number",
+"buiten het douchevenster": "outside the shower window",
+"genoeg warm water voor de rest van de avond": "enough hot water for the rest of the evening",
+"tapwaterplan uit": "hot water plan off",
 "prijsverwachting (forecast-attribuut op de prijssensor)": "price forecast (forecast attribute on the price sensor)",
 "wacht op entiteiten na herstart": "waiting for entities after restart",
 "geen duidelijk verband tussen setpoint-afstand en vrijgave": "no clear relation between setpoint distance and release",
@@ -550,6 +553,7 @@
   Object.assign(P, {"↑ minder comfortabel (K·u)": "↑ less comfortable (K·h)"});
   Object.assign(P, {"beter ↙": "better ↙", "komende 36 u · klik op een rij om dat profiel te kiezen": "next 36 h · click a row to choose that profile"});
   Object.assign(TPL, {"komende {} u · klik op een rij om dat profiel te kiezen": "next {} h · click a row to choose that profile"});
+  Object.assign(TPL, {"tank zakt naar {} °C bij de verwachte douches (grens {} °C)": "tank drops to {} °C with the expected showers (limit {} °C)", "tank {} °C, bijna te koud om te douchen": "tank {} °C, almost too cold to shower", "warm water klaar om {}: voorladen tot {} °C ({}–{})": "hot water ready at {}: preload to {} °C ({}–{})", "warm water klaar om {}": "hot water ready at {}", "douchevenster tot {}: bijwarmen tot {} °C": "shower window until {}: reheat to {} °C", "Douche gemeten: {} min, tank {} K lager, ~{} L": "Shower measured: {} min, tank {} K lower, ~{} L", "Douche gemeten: {} min, tank {} K lager": "Shower measured: {} min, tank {} K lower", "Douche gemeten: {} min": "Shower measured: {} min"});
   Object.assign(TPL, {"nog niet geleerd: gelijk verdeeld ({} % per kamer)": "not learned yet: split equally ({} % per room)"});
   Object.assign(P, {"Zon per kamer": "Sun per room"});
   window.HM_I18N = { P: P, TPL: TPL };

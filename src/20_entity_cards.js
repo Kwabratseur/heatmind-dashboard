@@ -78,7 +78,8 @@
       }
       if (c.show_boiler !== false && this._has("switch.mpc_heating_boiler_actief"))
         rows.push({ type: "section", label: T("Hot water", "Tapwater") },
-                  this._row("switch.mpc_heating_boiler_actief", T("HeatMind sets the boiler temperature", "HeatMind stuurt de boilertemperatuur")));
+                  this._row("switch.mpc_heating_boiler_actief", T("HeatMind sets the boiler temperature", "HeatMind stuurt de boilertemperatuur")),
+                  ...[this._row("switch.mpc_heating_tapwater_plan", T("Hot water ready for the showers", "Warm water klaar voor het douchen"))].filter(Boolean));
       if (c.show_learning) {
         const l = [this._row("switch.mpc_heating_leermodus_auto", T("Learn while running", "Automatisch leren")),
                    this._row("number.mpc_heating_leermodus_schaal", T("Learning amplitude", "Leer-amplitude")),
@@ -104,10 +105,44 @@
         { name: "title", selector: { text: {} } },
         { name: "show_rooms", selector: { boolean: {} } },
         { name: "show_weights", selector: { boolean: {} } },
+        { name: "show_hot_water", selector: { boolean: {} } },
       ], computeLabel: s => ({ title: "Title", show_rooms: "Preference per room",
-                               show_weights: "Weights of the own profile (only shown with profile 'Eigen')" }[s.name]) };
+                               show_weights: "Weights of the own profile (only shown with profile 'Eigen')",
+                               show_hot_water: "Hot water for the showers" }[s.name]) };
     }
     _title() { return this.T("Comfort goals", "Comfortdoelen"); }
+    /* Text rows from sensor.mpc_heating_tapwater: what the plan does tonight and what was learned. */
+    _hotWaterSummary() {
+      const h = this._hass, T = this.T.bind(this), n = (v, d = 0) => HM.num(h, v, d), tm = v => HM.time(h, v);
+      const a = HM.attr(h, "sensor.mpc_heating_tapwater");
+      const p = a.plan || null, sh = a.showers || null, b = a.boost || null, out = [];
+      if (p) {
+        let txt = p.in_window
+          ? T(`Shower window until ${tm(p.t_until)}: reheating to ${n(p.window_c)} °C`, `Douchevenster tot ${tm(p.t_until)}: bijwarmen tot ${n(p.window_c)} °C`)
+          : T(`~${n(p.tank_at_ready)} °C at ${tm(p.t_ready)}`, `~${n(p.tank_at_ready)} °C om ${tm(p.t_ready)}`);
+        if (!p.in_window && p.load_from && p.preload_c)
+          txt += T(` · preload to ${n(p.preload_c)} °C ${tm(p.load_from)}–${tm(p.load_to)}`, ` · voorladen tot ${n(p.preload_c)} °C ${tm(p.load_from)}–${tm(p.load_to)}`);
+        if (p.reheat_kwh > 0.05)
+          txt += T(` · ${n(p.reheat_kwh, 1)} kWh reheating in the evening`, ` · ${n(p.reheat_kwh, 1)} kWh bijwarmen in de avond`);
+        out.push({ type: "text", icon: "mdi:water-boiler", name: T("Tonight", "Vanavond"), text: txt });
+        if (p.boost_needed)
+          out.push({ type: "text", icon: "mdi:alert-outline", name: T("Not enough", "Niet genoeg"),
+                     text: T(`a busy evening can run ${n(p.shortfall_k, 0)} K short: boost will help`,
+                             `een drukke avond komt ${n(p.shortfall_k, 0)} K tekort: de boost helpt`) });
+      }
+      if (sh) {
+        const busy = sh.n_evening_hi > sh.n_evening ? T(` (busy evening: ${n(sh.n_evening_hi)})`, ` (drukke avond: ${n(sh.n_evening_hi)})`) : "";
+        const src = sh.learned ? T(`measured, ${sh.events} showers`, `gemeten, ${sh.events} douches`)
+                               : T(`estimate until 5 showers are measured (${sh.events} so far)`, `schatting tot er 5 douches gemeten zijn (nu ${sh.events})`);
+        out.push({ type: "text", icon: "mdi:shower", name: T("Showers", "Douches"),
+                   text: T(`${n(sh.minutes)} min each, ${n(sh.n_evening)} per evening${busy} · ${src}`,
+                           `${n(sh.minutes)} min per stuk, ${n(sh.n_evening)} per avond${busy} · ${src}`) });
+      }
+      if (b && b.entity)
+        out.push({ type: "text", icon: "mdi:rocket-launch-outline", name: T("Boost", "Boost"),
+                   text: (b.on ? T("on", "aan") : T("off", "uit")) + " · " + HM.tr(h, b.reason || "") });
+      return out;
+    }
     _rows() {
       if (!this._hass) return [];
       const c = this._config || {}, T = this.T.bind(this);
@@ -130,6 +165,22 @@
             rows.push(this._row(e, r ? r.name : (HM.st(this._hass, e).attributes.friendly_name || id).replace(/^HeatMind\s+Voorkeur\s+/i, "")));
           }
         }
+      }
+      if (c.show_hot_water !== false && this._has("switch.mpc_heating_tapwater_plan")) {
+        const on = (HM.st(this._hass, "switch.mpc_heating_tapwater_plan") || {}).state === "on";
+        const hw = [this._row("switch.mpc_heating_tapwater_plan", T("Hot water ready for the showers", "Warm water klaar voor het douchen"))];
+        if (on) {
+          hw.push(this._row("time.mpc_heating_tapwater_klaar", T("Ready at", "Klaar om")),
+                  this._row("time.mpc_heating_tapwater_tot", T("Enough until", "Genoeg tot")),
+                  this._row("time.mpc_heating_tapwater_klaar_weekend", T("Ready at (weekend)", "Klaar om (weekend)")),
+                  this._row("time.mpc_heating_tapwater_tot_weekend", T("Enough until (weekend)", "Genoeg tot (weekend)")),
+                  this._row("number.mpc_heating_tapwater_douches", T("Showers per evening (0 = learn)", "Douches per avond (0 = leren)")),
+                  this._row("number.mpc_heating_tapwater_minuten", T("Minutes per shower (0 = learn)", "Minuten per douche (0 = leren)")),
+                  this._row("number.mpc_heating_tapwater_max", T("Boiler at most", "Boiler maximaal")),
+                  this._row("number.mpc_heating_tapwater_grens", T("Shower turns lukewarm below", "Douchen lauw onder")),
+                  ...this._hotWaterSummary());
+        }
+        rows.push({ type: "section", label: T("Hot water", "Warm water") }, ...hw.filter(Boolean));
       }
       if (c.show_weights) {
         const w = [["number.mpc_heating_w_comfort", T("Weight comfort", "Gewicht comfort")], ["number.mpc_heating_w_price", T("Weight price", "Gewicht prijs")],
