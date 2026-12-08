@@ -5,6 +5,8 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 ## Unreleased
+- Goals card: *Hot water* section (ready-by times, showers, tonight's plan, learned showers, boost)
+- Health texts 'missing', 'not a number' and the price-forecast hint translated
 - Warning when the integration's data format is newer/older than this dashboard understands
   (health card, strategy overview, MPC page)
 - English: ~70 page texts that stayed Dutch (zone cards, outlook, learning, RC table, health checks);
