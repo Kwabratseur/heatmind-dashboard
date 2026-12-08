@@ -5,6 +5,7 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 ## Unreleased
+- Goals page: times (night setback, hot water) in 24 h with an own hour/minute picker; the browser's time field showed AM/PM by region (12 h only when the HA profile asks for it)
 - Goals page (mpc.html): *Hot water* row with the 'ready for the showers' switch, tonight's plan, the learned showers, boost state and all its settings
 - Goals card: *Hot water* section (ready-by times, showers, tonight's plan, learned showers, boost)
 - Health texts 'missing', 'not a number' and the price-forecast hint translated
