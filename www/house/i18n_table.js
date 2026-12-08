@@ -417,6 +417,8 @@
 "{}× gedoucht vandaag (≈ {} kWh warm water)": "{}× showered today (≈ {} kWh hot water)",
 "{}× gedoucht vandaag (≈ {} kWh warm water) · gemiddeld {}/dag": "{}× showered today (≈ {} kWh hot water) · average {}/day",
 "{}× boiler geladen in de getoonde periode": "tank heated {}× in the period shown",
+"boiler {}× geladen, {}× gepland": "tank heated {}×, {}× planned",
+"Wacht op volledige meetdata voor: {}.": "Waiting for complete measurements for: {}.", "Voorspellingen bewaard voor {} afgelopen dag(en).": "Forecasts stored for {} past day(s).",
 "schakelpunt {}": "switching point {}", "{} K onder setpoint": "{} K below setpoint",
 "validatie 6 u {} K": "validation 6 h {} K", "COP mediaan {}": "COP median {}",
 "radiatoren {} W, passief {} W, zon/intern {} W, ventilatie {} W, douche {} W": "radiators {} W, passive {} W, sun/internal {} W, ventilation {} W, shower {} W",
