@@ -194,6 +194,7 @@
   .hctl small { grid-column: 1 / -1; color: var(--mute); font-size: var(--fs-xs); margin-top: -2px; }
   .hctl b { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-md); }
   .hctl input[type=range] { width: 100%; accent-color: var(--plan); }
+  .tpick select { background: var(--bg, transparent); color: inherit; border: 1px solid var(--grid); border-radius: 6px; padding: 3px 6px; font: inherit; font-variant-numeric: tabular-nums; }
   .hctl input[type=time] { justify-self: start; width: 120px; background: var(--bg); color: var(--txt); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 3px 6px; font: inherit; color-scheme: dark; }
   .hbox { padding: 8px 14px 10px; margin: 8px 0 var(--gap); }
   .hbox h3 { font-size: var(--fs-md); margin: 4px 0 2px; font-weight: 600; }
@@ -1697,9 +1698,21 @@ function helperControl(target, e, label, note, fmt) {
     const box = document.createElement("div"); row.append(box, document.createElement("span"));
     sw(box, s.state === "on" ? "aan" : "uit", e, s.state === "on");
   } else if (dom === "input_datetime" || dom === "time") {
-    const t = document.createElement("input"); t.type = "time"; t.value = String(s.state).slice(0, 5); t.disabled = !s.live;
-    t.setAttribute("aria-label", label);
-    t.onchange = () => callHA(dom, dom === "time" ? "set_value" : "set_datetime", dom === "time" ? { entity_id: e, value: t.value + ":00" } : { entity_id: e, time: t.value + ":00" }, label + " → " + t.value);
+    // own hour/minute picker: <input type=time> shows AM/PM whenever the browser or OS region says so,
+    // whatever the page language. 24 h unless the user's HA profile asks for 12 h.
+    const [h0, m0] = String(s.state).slice(0, 5).split(":").map(Number);
+    const h12 = (((hass() || {}).locale) || {}).time_format === "12";
+    const t = document.createElement("span"); t.className = "tpick";
+    const hs = document.createElement("select"), ms = document.createElement("select");
+    hs.setAttribute("aria-label", label + " (uur)"); ms.setAttribute("aria-label", label + " (minuten)");
+    for (let h = 0; h < 24; h++) hs.add(new Option(h12 ? `${(h % 12) || 12} ${h < 12 ? "AM" : "PM"}` : String(h).padStart(2, "0"), h, false, h === h0));
+    const mins = [...new Set([...Array(12).keys()].map(i => i * 5).concat(isNaN(m0) ? [] : [m0]))].sort((a, b) => a - b);
+    for (const m of mins) ms.add(new Option(String(m).padStart(2, "0"), m, false, m === m0));
+    hs.disabled = ms.disabled = !s.live;
+    const send = () => { const v = `${String(hs.value).padStart(2, "0")}:${String(ms.value).padStart(2, "0")}`;
+      callHA(dom, dom === "time" ? "set_value" : "set_datetime", dom === "time" ? { entity_id: e, value: v + ":00" } : { entity_id: e, time: v + ":00" }, label + " → " + v); };
+    hs.onchange = ms.onchange = send;
+    t.append(hs, document.createTextNode(" : "), ms);
     row.append(t, document.createElement("span"));
   }
   if (note) { const sm = document.createElement("small"); sm.textContent = note; row.append(sm); }
