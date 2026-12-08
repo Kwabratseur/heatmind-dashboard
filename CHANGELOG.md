@@ -5,6 +5,7 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 ## Unreleased
+- Goals page (mpc.html): *Hot water* row with the 'ready for the showers' switch, tonight's plan, the learned showers, boost state and all its settings
 - Goals card: *Hot water* section (ready-by times, showers, tonight's plan, learned showers, boost)
 - Health texts 'missing', 'not a number' and the price-forecast hint translated
 - Warning when the integration's data format is newer/older than this dashboard understands
