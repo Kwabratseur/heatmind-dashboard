@@ -1809,11 +1809,55 @@ function renderGoals() {
   if (G.blind) sw(a, `Zonwering ${G.blind.zone}${G.blind.guard ? ` (${G.blind.guard})` : ""}`, G.blind.toggle, G.blind.active, "Zonwering");
   if (G.boiler && G.boiler.toggle) sw(a, `Boilertemperatuur${G.boiler.info ? ` (advies ${num(G.boiler.info.sp, 0)} °C: ${G.boiler.info.why})` : ""}`, G.boiler.toggle, G.boiler.active, "Boilersturing");
   if (!G.fan && !G.blind) a.innerHTML = `<span class="note">Geen ventilator of zonwering ingesteld.</span>`;
+  // warm water klaar voor het douchen (switch, tijden, douches, en wat het plan vanavond doet)
+  {
+    const HW = "switch.mpc_heating_tapwater_plan";
+    if (helperState(HW).state != null) {
+      const hwOn = cur(HW) === "on";
+      const hr = row("Warm water");
+      sw(hr, hwOn ? "klaar voor het douchen" : "uit", HW, hwOn, "Warm water klaar voor het douchen");
+      if (hwOn) {
+        const hb = document.createElement("div"); hb.className = "hbox"; hb.dataset.k = "hotwater"; gs.append(hb);
+        const h3 = document.createElement("h3"); h3.textContent = "Warm water voor het douchen"; hb.append(h3);
+        const sum = document.createElement("dl");
+        sum.style.cssText = "display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:12px;margin:4px 0 8px";
+        const hh = h => (h && h.states["sensor.mpc_heating_tapwater"]) || null;
+        const at = (hh(hass()) || {}).attributes || {};
+        const P = at.plan, S = at.showers, B = at.boost;
+        const tm = x => x ? new Date(x * 1000).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" }) : "–";
+        const dl = (k, v) => `<dt style="color:var(--mute)">${k}</dt><dd style="margin:0">${v}</dd>`;
+        let html = "";
+        if (P) {
+          html += dl("vanavond", P.in_window
+            ? `douchevenster tot ${tm(P.t_until)}: bijwarmen tot ${num(P.window_c, 0)} °C`
+            : `~${num(P.tank_at_ready, 0)} °C om ${tm(P.t_ready)}` +
+              (P.load_from && P.preload_c ? ` · voorladen tot ${num(P.preload_c, 0)} °C ${tm(P.load_from)}–${tm(P.load_to)}` : ""));
+          if (P.reheat_kwh > 0.05) html += dl("bijwarmen", `${num(P.reheat_kwh, 1)} kWh in het douchevenster`);
+          if (P.boost_needed) html += dl("let op", `<b>een drukke avond komt ${num(P.shortfall_k, 0)} K tekort</b>: de boost helpt`);
+        } else {
+          html += dl("vanavond", "nog geen plan (volgt bij de volgende cyclus)");
+        }
+        if (S) html += dl("douches", `${num(S.minutes, 0)} min per stuk, ${num(S.n_evening, 0)} per avond` +
+          (S.n_evening_hi > S.n_evening ? ` (drukke avond: ${num(S.n_evening_hi, 0)})` : "") +
+          ` · ${S.learned ? `gemeten, ${S.events} douches` : `schatting tot er 5 douches gemeten zijn (nu ${S.events})`}`);
+        if (B && B.entity) html += dl("boost", `${B.on ? "aan" : "uit"} · ${B.reason || ""}`);
+        sum.innerHTML = html; hb.append(sum);
+        helperControl(hb, "time.mpc_heating_tapwater_klaar", "Klaar om", null);
+        helperControl(hb, "time.mpc_heating_tapwater_tot", "Genoeg tot", null);
+        helperControl(hb, "time.mpc_heating_tapwater_klaar_weekend", "Klaar om (weekend)", null);
+        helperControl(hb, "time.mpc_heating_tapwater_tot_weekend", "Genoeg tot (weekend)", null);
+        helperControl(hb, "number.mpc_heating_tapwater_douches", "Douches per avond", "0 = leren uit de gemeten douches.");
+        helperControl(hb, "number.mpc_heating_tapwater_minuten", "Minuten per douche", "0 = leren uit de gemeten douches.");
+        helperControl(hb, "number.mpc_heating_tapwater_max", "Boiler maximaal", "Boven het maximum van de warmtepomp zonder element (boilerinstellingen) rekent het plan met het element.");
+        helperControl(hb, "number.mpc_heating_tapwater_grens", "Douchen lauw onder", "Het plan houdt de tank in het douchevenster boven deze temperatuur.");
+      }
+    }
+  }
   // order: what you choose (profile and what each profile would do), its fine-tuning, comfort,
   // presence, then the side effects; the cost breakdown and band stay below
   {
     const ORDER = ["Profiel", "pt", "paretoSec", "Eigen", "Comfortklasse (ATG)", "Luchtkwaliteit", "Nachtverlaging", "nightbox",
-                   "presenceCard", "Afwezigheid", "Pendelen", "MPC stuurt ook"];
+                   "presenceCard", "Afwezigheid", "Pendelen", "MPC stuurt ook", "Warm water", "hotwater"];
     const sec = $("#paretoSec");
     if (sec) gs.append(sec);
     const key = el => el.id === "presenceCard" || el.id === "paretoSec" ? el.id : el.dataset.k
