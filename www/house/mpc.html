@@ -283,7 +283,7 @@ table.learned td.mute{color:var(--mute)}
 .lbar{display:inline-block;width:60px;height:7px;background:var(--grid);border-radius:4px;overflow:hidden;vertical-align:middle}
 .lbar i{display:block;height:7px}
 .showerdays{display:flex;gap:3px;align-items:flex-end;height:44px;margin:8px 0 2px}
-.showerdays span{flex:1;height:100%;display:flex;align-items:flex-end;background:color-mix(in srgb,var(--grid) 50%,transparent);border-radius:2px}
+.showerdays span{flex:0 0 14px;height:100%;display:flex;align-items:flex-end;background:color-mix(in srgb,var(--grid) 50%,transparent);border-radius:2px}
 .showerdays i{display:block;width:100%;background:var(--water);border-radius:2px;min-height:2px}
 </style>
 <script src="i18n_table.js?v=1"></script>
@@ -785,7 +785,14 @@ function renderOverview() {
   const GB = (D.goals || {}).boiler, SH = (D.learning || {}).shower, WM = D.water;
   if ((D.past.tank || []).some(v => v != null) || SH || (WM && WM.configured)) {
     const inf = (GB || {}).info || {};
-    const runs = (D.past.dhw || []).reduce((a, v, i, arr) => a + ((v || 0) > .5 && !((arr[i - 1] || 0) > .5) ? 1 : 0), 0);
+    // boiler loads = rises of the tank temperature (≥ 3 K), with hysteresis: the tap-water flag
+    // flickers per quarter and counted every flicker as a load
+    const loads = arr => { let n = 0, lo = Infinity, hi = -Infinity, up = false;
+      for (const v of arr || []) { if (v == null) continue;
+        if (!up) { lo = Math.min(lo, v); if (v >= lo + 3) { n++; up = true; hi = v; } }
+        else { hi = Math.max(hi, v); if (v <= hi - 1.5) { up = false; lo = v; } } }
+      return n; };
+    const runs = loads(D.past.tank), planned = loads(futOnly(D.future.tank).filter(v => v != null));
     const showerSeries = (D.past.tank || []).map(() => null);
     for (const [t, kwh] of (SH && SH.events) || []) {
       const i = Math.round((t - D.t_past0) / D.step_s);
@@ -795,8 +802,10 @@ function renderOverview() {
     const avg7 = lg.length ? lg.slice(-7).reduce((a, d) => a + d.events, 0) / Math.min(7, lg.length) : null;
     const bits = [];
     if (SH) bits.push(`${td.events ?? 0}× gedoucht vandaag (≈ ${num(td.kwh ?? 0, 1)} kWh warm water)` + (avg7 != null ? ` · gemiddeld ${num(avg7, 1)}/dag` : ""));
-    bits.push(`${runs}× boiler geladen in de getoonde periode`);
-    if (GB) bits.push(`setpoint ${num(inf.current ?? D.now_values?.tank_sp ?? last(D.past.tank_sp), 0)} °C · MPC ${GB.active ? "stuurt" : "adviseert"} ${num(inf.sp, 0)} °C: ${inf.why || "–"}`);
+    bits.push(`boiler ${runs}× geladen, ${planned}× gepland`);
+    const spNow = inf.current ?? D.now_values?.tank_sp ?? last(D.past.tank_sp);
+    if (spNow != null) bits.push(`setpoint ${num(spNow, 0)} °C`);
+    if (GB && inf.sp != null) bits.push(`MPC ${GB.active ? "stuurt" : "adviseert"} ${num(inf.sp, 0)} °C` + (inf.why ? `: ${inf.why}` : ""));
     if (WM && WM.configured) bits.push(WM.available ? `water ${num(WM.litres_24h, 0)} L in 24 u` + (WM.hot_share != null ? `, ${num(100 * WM.hot_share, 0)} % warm` : "") +
       (WM.cop_dhw != null ? ` · COP tapwater ${num(WM.cop_dhw, 1)}` : "") + ((WM.leak || {}).kind ? ` · ⚠ mogelijk lek: ${WM.leak.detail}` : " · geen lek")
       : "watermeter niet beschikbaar");
@@ -810,7 +819,7 @@ function renderOverview() {
                { name: "gemeten", data: pastOnly(D.past.tank), color: C("meas"), width: 1.8 },
                { name: "boiler laadt", data: pastOnly(D.past.dhw), color: C("pv"), shade: true },
                { name: "douche", data: cat(showerSeries, null), color: C("water"), dots: true }] });
-    if (lg.length) c.insertAdjacentHTML("beforeend", showerDays(lg.slice(-14)));
+    if (lg.length >= 2) c.insertAdjacentHTML("beforeend", showerDays(lg.slice(-14)));
   }
   const k = D.kpi;
   card({ title: "Warmtepomp elektrisch", tag: ["gevolg", ""], value: Math.round(nv.P ?? last(D.past.P) ?? 0), unit: "W", common, zero: true,
@@ -1474,6 +1483,7 @@ function renderLearned() {
 function showerDays(log) {
   const T = window.T || (v => v);
   const mx = Math.max(1, ...log.map(d => d.events));
+  // fixed slots: a single logged day must not become one full-width block
   return `<div class="showerdays" title="${T("douchebeurten per dag")}">` + log.map(d =>
     `<span title="${d.date}: ${d.events}× · ${num(d.kwh, 1)} kWh${d.home ? "" : " · " + T("niet thuis")}"><i style="height:${Math.round(100 * d.events / mx)}%;${d.home ? "" : "opacity:.35"}"></i></span>`).join("") + `</div>`;
 }
@@ -2243,7 +2253,9 @@ function renderOutlook() {
       `<span>${O.T_o.no_forecast_h ? `${Math.round(O.T_o.no_forecast_h / 24)} dag(en) zonder weerverwachting` : "weerverwachting voor 7 dagen"}</span></div>`;
   // forecast vs measured: per day the measured kWh (dot) and what was forecast 1..7 days earlier (ticks, darker = closer)
   const hist = (cal.history || []).slice(-14);
-  if (!hist.length) $("#ohist").innerHTML = `<p class="note">Na de eerste volle dag verschijnt hier de vergelijking (verwarming, zonder tapwater).</p>`;
+  if (!hist.length) $("#ohist").innerHTML = `<p class="note">Na de eerste volle dag verschijnt hier de vergelijking (verwarming, zonder tapwater).</p>` +
+    ((cal.waiting || []).length ? `<p class="note">Wacht op volledige meetdata voor: ${cal.waiting.join(", ")}.</p>` : "") +
+    (cal.logged ? `<p class="note">Voorspellingen bewaard voor ${cal.logged.length} afgelopen dag(en).</p>` : "");
   else {
     const W = 520, H = 150, pl = 34, pb = 26, pt = 8;
     const vals = hist.flatMap(h => [h.measured, ...Object.values(h.fc || {})]).filter(v => v != null);
