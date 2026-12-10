@@ -29,6 +29,7 @@
         live.t_out != null ? `${this.T("outside", "buiten")} ${this.n(live.t_out, 1)} °C` : null,
         live.price != null ? `${HM.cur(h)} ${this.n(live.price, 3)}/kWh` : null,
         live.hp_power_w != null ? `${this.T("heat pump", "warmtepomp")} ${Math.round(live.hp_power_w)} W` : null,
+        (status.attributes.split || {}).running ? this.T("airco cooling", "airco koelt") : null,
         live.next_cycle_in_s != null ? `${this.T("next plan in", "volgend plan over")} ${Math.max(0, Math.round(live.next_cycle_in_s / 60))} min` : null,
       ].filter(Boolean).join(" · ");
       // rooms
@@ -52,6 +53,11 @@
         k.cost_base != null ? this.T(`cost, normal ${HM.money(this._hass, k.cost_base, 2)}`, `kosten, normaal ${HM.money(this._hass, k.cost_base, 2)}`) : this.T("cost", "kosten")]);
       if (p.sup_now != null) kv.push([`${this.n(p.sup_now, 1)} °C`, this.T("supply now", "aanvoer nu")]);
       if (p.need_w != null) kv.push([`${Math.round(p.need_w)} W`, this.T("heat needed now", "warmtevraag nu")]);
+      const sp = status.attributes.split;
+      if (sp && (sp.units || []).length) kv.push([
+        sp.running ? this.T("split unit cooling now", "split-unit koelt nu") : this.T("split units idle", "split-units uit"),
+        (sp.units || []).map(u => u.zone).join(", ") +
+          (sp.swaps_today != null ? ` · ${this.T("switches today", "schakelingen vandaag")} ${sp.swaps_today}` : "")]);
       let body = (kv.length ? `<div class="kv">${kv.map(([b, s]) => `<div><b>${b}</b><span>${HM.esc(s)}</span></div>`).join("")}</div>` : "") +
         (c.show_rooms !== false && rows ? `<table class="t"><tr><th>${this.T("Room", "Ruimte")}</th><th class="n">${this.T("Now", "Nu")}</th>` +
           `<th class="n">${this.T("Setpoint", "Setpoint")}</th></tr>${rows}</table>` : "") +
