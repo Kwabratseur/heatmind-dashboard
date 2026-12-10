@@ -105,11 +105,12 @@ const tip = document.getElementById('tip');
 
 // ------------------------------------------------- live values (inside Home Assistant)
 function getHass() { try { const h = parent.document.querySelector('home-assistant'); return h && h.hass; } catch (e) { return null; } }
+const LOC = () => (document.documentElement.lang === "en" ? "en-GB" : "nl-NL");   // numbers follow the page language
 function lfmt(v, d) {
   if (v === undefined || v === null || v === 'unavailable' || v === 'unknown' || v === '') return '–';
   const n = Number(v); if (isNaN(n)) return String(v);
   const a = Math.abs(n), dec = (d === undefined || d === null) ? (a >= 100 ? 0 : a >= 10 ? 1 : 2) : d;
-  return n.toLocaleString('en-GB', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  return n.toLocaleString(LOC(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
 async function fetchMpcJson() {              // mpc.json zoals mpc.html die laadt (eerst /local/house)
   const cands = ['/local/house/mpc.json', 'mpc.json', '/hacsfiles/heatmind-dashboard/www/house/mpc.json'];
@@ -262,7 +263,9 @@ function liveUpdate() {
       const s = st(S.e); if (!s) return;
       const v = S.a ? s.attributes[S.a] : s.state;
       if (v === undefined || v === null || v === 'unavailable' || v === 'unknown') return;
-      txt = (S.p || '') + lfmt(Number(v) * (S.k || 1), S.d) + (S.u || '') + (S.s || '');
+      let suf = S.s || '';
+      if (suf.indexOf('€') >= 0) { const cm = String(s.attributes.unit_of_measurement || '').match(/^\s*([^\d\s\/]+)\s*\/\s*kwh\s*$/i); suf = suf.replace('€', cm ? cm[1] : '€'); }
+      txt = (S.p || '') + lfmt(Number(v) * (S.k || 1), S.d) + (S.u || '') + suf;
     }
     t.textContent = txt;
     if (el.tagName !== 'text') {                // pill: resize the background to the new text

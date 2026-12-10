@@ -31,6 +31,7 @@
   // service per domain: toggle a switch/input_boolean, select an option, set a number
   const svc = { toggle: e => [e.split(".")[0], "toggle"], select: e => [e.split(".")[0], "select_option"],
                 set: e => [e.split(".")[0], "set_value"] };
+  const T = window.T || (v => v);   // page language (i18n.js); option values stay Dutch
   const MAIN = ["Comfort", "Balans", "Zuinig"];             // als knop; de rest in het keuzemenu
   const HINT = {
     Comfort: "Zo dicht mogelijk bij je voorkeurstemperatuur",
@@ -175,7 +176,8 @@
 
   const profSeg = el("span", { class: "seg" });
   const profGrp = el("div", { class: "grp", role: "group", "aria-label": "Stand" }, [el("span", { class: "lab", text: "Stand" }), profSeg]);
-  const profBtns = MAIN.map(o => { const b = el("button", { "aria-pressed": "false", title: HINT[o] || "", text: o });
+  const profBtns = MAIN.map(o => { const b = el("button", { "aria-pressed": "false", title: T(HINT[o] || ""), text: T(o) });
+    b.dataset.opt = o;
     b.onclick = () => call(...svc.select(E.profile), { entity_id: E.profile, option: o }); profSeg.append(b); return b; });
   const more = el("select", { "aria-label": "Andere stand" });
   more.onchange = () => { if (more.value) call(...svc.select(E.profile), { entity_id: E.profile, option: more.value }); };
@@ -191,7 +193,8 @@
   };
   const cvSeg = el("span", { class: "seg" });
   const cvGrp = el("div", { class: "grp", role: "group", "aria-label": "CV-modus" }, [el("span", { class: "lab", text: "CV-modus" }), cvSeg]);
-  const cvBtns = CV.map(o => { const b = el("button", { "aria-pressed": "false", title: CVHINT[o] || "", text: o });
+  const cvBtns = CV.map(o => { const b = el("button", { "aria-pressed": "false", title: T(CVHINT[o] || ""), text: T(o) });
+    b.dataset.opt = o;
     b.onclick = () => call(...svc.select(E.cv), { entity_id: E.cv, option: o }); cvSeg.append(b); return b; });
 
   const nightBtn = switchBtn("Nacht koeler", "'s Nachts mag het koeler worden (tijden en ondergrens: Regeling > Doelen)");
@@ -313,18 +316,18 @@
     offGrp.hidden = !offS || !on; offNum.textContent = signed(off);
     profGrp.hidden = !prof || !on;
     if (prof) {
-      profBtns.forEach(b => b.setAttribute("aria-pressed", b.textContent === prof.state));
+      profBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.opt === prof.state));
       const rest = (prof.attributes.options || []).filter(o => !MAIN.includes(o));
       if (more.dataset.opts !== rest.join("|")) {
-        more.replaceChildren(el("option", { value: "", text: "Meer…" }),
-                             ...rest.map(o => el("option", { value: o, text: o, title: HINT[o] || "" })));
+        more.replaceChildren(el("option", { value: "", text: T("Meer…") }),
+                             ...rest.map(o => el("option", { value: o, text: T(o), title: T(HINT[o] || "") })));
         more.dataset.opts = rest.join("|");
       }
       more.value = rest.includes(prof.state) ? prof.state : "";
       more.hidden = !rest.length;
     }
     cvGrp.hidden = !cvm || !on;
-    if (cvm) cvBtns.forEach(b => b.setAttribute("aria-pressed", b.textContent === cvm.state));
+    if (cvm) cvBtns.forEach(b => b.setAttribute("aria-pressed", b.dataset.opt === cvm.state));
     nightBtn.hidden = !night || !on; if (night) nightBtn.setAttribute("aria-checked", night.state === "on");
     visGrp.hidden = !vis; if (vis) vNum.textContent = Math.round(numVal(E.visitors) || 0);
     // presence + away timer

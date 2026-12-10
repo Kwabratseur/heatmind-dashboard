@@ -72,6 +72,25 @@
   HM.locale = hass => HM.lang(hass) === "nl" ? "nl-NL" : ((hass && hass.locale && hass.locale.language) || "en-GB");
   HM.num = (hass, v, d = 1) => (v == null || v === "" || isNaN(Number(v))) ? "—"
     : Number(v).toLocaleString(HM.locale(hass), { minimumFractionDigits: d, maximumFractionDigits: d });
+  // currency symbol for amounts: from an energy price sensor's unit ("£/kWh" -> "£"), else from
+  // HA's configured currency, else €. Never hardcoded: the user's currency is not always EUR.
+  HM.cur = hass => {
+    const S = hass && hass.states;
+    if (S) {
+      const unitOf = eid => { const s = S[eid]; return s && s.attributes && s.attributes.unit_of_measurement; };
+      const curOf = u => { const m = typeof u === "string" && u.match(/^\s*([^\d\s\/]+)\s*\/\s*kwh\s*$/i); return m ? m[1] : null; };
+      const keys = Object.keys(S);
+      for (const eid of keys.filter(e => /price|prijs|tarief|tariff/i.test(e))) { const c = curOf(unitOf(eid)); if (c) return c; }
+      for (const eid of keys) { const c = curOf(unitOf(eid)); if (c) return c; }
+    }
+    const code = hass && hass.config && hass.config.currency;
+    if (code) {
+      try { return new Intl.NumberFormat(HM.locale(hass), { style: "currency", currency: code }).format(0).replace(/[\d\s.,\-]/g, "") || code; }
+      catch (e) { return code; }
+    }
+    return "€";
+  };
+  HM.money = (hass, v, d = 2) => `${HM.cur(hass)} ${HM.num(hass, v, d)}`;
   HM.time = (hass, epochOrIso, withDay) => {
     if (epochOrIso == null || epochOrIso === "") return "—";
     const d = typeof epochOrIso === "number" ? new Date(epochOrIso * (epochOrIso < 1e12 ? 1000 : 1)) : new Date(epochOrIso);
