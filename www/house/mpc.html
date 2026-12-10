@@ -486,7 +486,16 @@ function watchLive() {
 function el(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
 const fmtT = ms => new Date(ms).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" });
 const fmtD = ms => new Date(ms).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" });
-const num = (v, d = 1) => { const n = Number(v); return v == null || isNaN(n) ? "–" : n.toFixed(d).replace(".", ","); };
+const num = (v, d = 1) => { const n = Number(v); return v == null || isNaN(n) ? "–" : n.toLocaleString(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }); };
+// currency symbol for amounts: from an energy price sensor's unit ("£/kWh"), else HA's configured currency, else €
+const CUR = () => { const h = hass(), S = h && h.states;
+  if (S) { const curOf = u => { const m = typeof u === "string" && u.match(/^\s*([^\d\s\/]+)\s*\/\s*kwh\s*$/i); return m ? m[1] : null; };
+    const keys = Object.keys(S);
+    for (const e of keys.filter(e => /price|prijs|tarief|tariff/i.test(e))) { const c = curOf(S[e].attributes && S[e].attributes.unit_of_measurement); if (c) return c; }
+    for (const e of keys) { const c = curOf(S[e].attributes && S[e].attributes.unit_of_measurement); if (c) return c; } }
+  const c = h && h.config && h.config.currency;
+  if (c) { try { return new Intl.NumberFormat(LOC(), { style: "currency", currency: c }).format(0).replace(/[\d\s.,\-]/g, "") || c; } catch (e) { return c; } }
+  return "€"; };
 
 // ---------- data shaping: one time axis, past then future
 function axis() {
@@ -907,7 +916,7 @@ function renderOverview() {
   }
   // (the appliance-links card was removed from the overview; the links live on the Learning tab)
   const price = cat(D.past.price, D.future.price);
-  card({ title: "Prijs (EnergyZero + voorspelling) en zon", value: "€ " + num(D.future.price[0], 3), unit: "/kWh nu", common, zero: true, fmt: v => num(v, 2),
+  card({ title: "Prijs (EnergyZero + voorspelling) en zon", value: CUR() + " " + num(D.future.price[0], 3), unit: "/kWh nu", common, zero: true, fmt: v => num(v, 2),
     sub: "groen = prijs, geel = verwachte PV (op schaal)",
     series: [{ name: "zon", data: futOnly(D.future.pv.map(v => v == null ? null : v / Math.max(...D.future.pv.filter(Number.isFinite), 1) * Math.max(...price.filter(Number.isFinite), .01))), color: C("pv"), area: true },
              { name: "prijs", data: price, color: C("price"), step: true, width: 1.6 }] });
@@ -1554,7 +1563,7 @@ function renderLearnTimeline() {
       const t = D.t_past0 + i * D.step_s; if (!Number.isFinite(v) || t < t0 || t > t1) return;
       const r = el("rect", { x: x(t), y: y("price") + 2, width: Math.max(.6, x(t + D.step_s) - x(t)), height: RH - 4,
         fill: v <= lo + (hi - lo) / 3 ? C("price") : v >= hi - (hi - lo) / 3 ? C("bad") : C("pv"), "fill-opacity": .55 }, svg);
-      el("title", {}, r).textContent = `${fmtD(t * 1000)} ${fmtT(t * 1000)} · € ${num(v, 3)}`;
+      el("title", {}, r).textContent = `${fmtD(t * 1000)} ${fmtT(t * 1000)} · ${CUR()} ${num(v, 3)}`;
     });
   }
   const RES = { ok: [C("price"), "doorgelaten"], half: [C("pv"), "halve sterkte"], nosup: [C("pv"), "alleen setpoints"],
@@ -1568,7 +1577,7 @@ function renderLearnTimeline() {
     if (r.pr && r.pr.length) cell(r.t, 900, "pr", 1, 1, false, `${when} · proef zone ${r.pr.map(z => zones[z] || z).join(", ")}`);
     const [c, lab] = RES[r.r] || [C("mute"), r.r];
     const m = el("rect", { x: x(r.t), y: y("res") + 4, width: Math.max(.6, x(r.t + 900) - x(r.t)), height: RH - 8, fill: c, "fill-opacity": r.r === "drop" ? .95 : .6 }, svg);
-    el("title", {}, m).textContent = `${when} · ${T(r.m === "s" ? "leermodus" : "autoleermodus")}: ${T(lab)}${r.c ? ` · € ${num(r.c, 3)}` : ""}${r.pf != null ? ` · prijsfactor ${num(r.pf, 1)}` : ""}`;
+    el("title", {}, m).textContent = `${when} · ${T(r.m === "s" ? "leermodus" : "autoleermodus")}: ${T(lab)}${r.c ? ` · ${CUR()} ${num(r.c, 3)}` : ""}${r.pf != null ? ` · prijsfactor ${num(r.pf, 1)}` : ""}`;
   }
   if (plan) (plan.ds || []).forEach((v, k) => {
     const t = plan.t0 + k * plan.dt; if (t < now - 1) return;
@@ -1612,7 +1621,7 @@ function renderLearnTimeline() {
   const line = (k, v) => { const li = document.createElement("li"); li.innerHTML = `<span style="flex:1">${T(k)}</span><b>${v}</b>`; rl.append(li); };
   for (const [k, lab] of [["day", "afgelopen dag"], ["week", "afgelopen 7 dagen"]]) {
     const r = R[k]; if (!r) continue;
-    line(lab, `${r.applied}/${r.quarters} ${T("kwartieren")} · ±${num(r.dz_mean, 2)} K · ${T("aanvoer")} ±${num(r.ds_mean, 1)} K · € ${num(r.cost, 2)}`);
+    line(lab, `${r.applied}/${r.quarters} ${T("kwartieren")} · ±${num(r.dz_mean, 2)} K · ${T("aanvoer")} ±${num(r.ds_mean, 1)} K · ${CUR()} ${num(r.cost, 2)}`);
   }
   if (inf.price_factor != null) line("prijsfactor nu", num(inf.price_factor, 1) + "×");
   if (inf.boost && inf.boost > 1) line("versterking (te weinig variatie)", num(inf.boost, 1) + "×");
@@ -1883,7 +1892,7 @@ function renderGoals() {
   }
   // trade-off table
   const P = G.pareto, tb = $("#pareto");
-  const cols = [["kwh", "kWh", 1], ["energie", "€", 2], ["kh_onder", "K·u onder band", 1], ["kh_voorkeur", "K·u onder setpoint", 1], ["kh_boven", "K·u te warm", 1], ["ppmh", "ppm·u boven doel", 0], ["starts", "starts", 0]];
+  const cols = [["kwh", "kWh", 1], ["energie", CUR(), 2], ["kh_onder", "K·u onder band", 1], ["kh_voorkeur", "K·u onder setpoint", 1], ["kh_boven", "K·u te warm", 1], ["ppmh", "ppm·u boven doel", 0], ["starts", "starts", 0]];
   if (P && P.rows) {
     // columns that are 0 for every profile say nothing: leave them out
     const shown = cols.filter(([k]) => P.rows.some(r => Math.abs(r[k] || 0) > 1e-6));
@@ -1904,7 +1913,7 @@ function renderGoals() {
     const x1 = Math.max(...xs) * 1.1 || 1, y1 = Math.max(...ys) * 1.12 || 1;
     const X = v => pl + (W - pl - pr) * v / x1, Y = v => pt + (H - pt - pb) * (1 - v / y1);
     let g = `<line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="${C("grid")}"/><line x1="${pl}" x2="${pl}" y1="${pt}" y2="${Y(0)}" stroke="${C("grid")}"/>` +
-      `<text x="${W - pr}" y="${H - 8}" text-anchor="end" font-size="11" fill="${C("mute")}">€ komende 36 u →</text>` +
+      `<text x="${W - pr}" y="${H - 8}" text-anchor="end" font-size="11" fill="${C("mute")}">${CUR()} komende 36 u →</text>` +
       `<text x="${pl - 6}" y="${pt + 4}" text-anchor="end" font-size="11" fill="${C("mute")}">K·u</text>` +
       `<text x="${pl + 6}" y="${Y(0) - 6}" font-size="10" fill="${C("price")}">beter ↙</text>`;
     // profiles close together on the plot share one dot; the names go in a list on the right, joined by a leader
@@ -1917,7 +1926,7 @@ function renderGoals() {
       const act = gp.rs.some(q => q.active);
       const ty = Math.max(ly, gp.y + 4); ly = ty + 16;
       const r = gp.rs[0];
-      g += `<circle cx="${gp.x}" cy="${gp.y}" r="${act ? 6 : 4.5}" fill="${act ? C("plan") : C("water")}" stroke="${act ? C("txt") : "none"}" stroke-width="1.5"><title>${gp.rs.map(q => q.profile).join(", ")}: € ${num(r.energie, 2)}, ${num(r.kwh, 1)} kWh, ${num(disc(r), 1)} K·u</title></circle>` +
+      g += `<circle cx="${gp.x}" cy="${gp.y}" r="${act ? 6 : 4.5}" fill="${act ? C("plan") : C("water")}" stroke="${act ? C("txt") : "none"}" stroke-width="1.5"><title>${gp.rs.map(q => q.profile).join(", ")}: ${CUR()} ${num(r.energie, 2)}, ${num(r.kwh, 1)} kWh, ${num(disc(r), 1)} K·u</title></circle>` +
         `<polyline points="${gp.x + 6},${gp.y} ${W - pr + 4},${ty - 4} ${W - pr + 10},${ty - 4}" fill="none" stroke="${C("grid")}"/>` +
         `<text x="${W - pr + 12}" y="${ty}" font-size="11" fill="${act ? C("txt") : C("mute")}" font-weight="${act ? 700 : 400}">${gp.rs.map(q => q.profile).join(" · ")}</text>`;
     });
@@ -1932,17 +1941,17 @@ function renderGoals() {
   const T = G.terms, B = G.terms_base;
   const items = [["Energie", "energie"], ["Comfort", "comfort"], ["Luchtkwaliteit", "lucht"], ["Rust", "rust"]];
   const mx = Math.max(...items.flatMap(([, k]) => [T[k] || 0, B[k] || 0]), .01);
-  $("#terms").innerHTML = items.map(([l, k]) => `<span>${l}</span><div class="tb"><i class="p" style="width:${(T[k] || 0) / mx * 100}%"></i><i class="b" style="width:${(B[k] || 0) / mx * 100}%"></i></div><b>€ ${num(T[k] || 0, 2)}</b>`).join("") +
-    `<span>Totaal</span><div class="note" style="font-size:11.5px">normaal € ${num(B.totaal, 2)}${G.terminal ? ` · warmte in de massa aan het eind: € ${num(-G.terminal, 2)}` : ""}</div><b>€ ${num(T.totaal, 2)}</b>`;
+  $("#terms").innerHTML = items.map(([l, k]) => `<span>${l}</span><div class="tb"><i class="p" style="width:${(T[k] || 0) / mx * 100}%"></i><i class="b" style="width:${(B[k] || 0) / mx * 100}%"></i></div><b>${CUR()} ${num(T[k] || 0, 2)}</b>`).join("") +
+    `<span>Totaal</span><div class="note" style="font-size:11.5px">normaal ${CUR()} ${num(B.totaal, 2)}${G.terminal ? ` · warmte in de massa aan het eind: ${CUR()} ${num(-G.terminal, 2)}` : ""}</div><b>${CUR()} ${num(T.totaal, 2)}</b>`;
   const w = G.weights || {};
   $("#bandinfo").innerHTML = [
     ["Lopend gemiddelde buiten", G.trm != null ? `${num(G.trm, 1)} °C (NEN-EN 16798-1)` : "–"],
     ["ATG-grenzen klasse " + G.cls, G.atg && G.atg[0] != null ? `${num(G.atg[0], 1)} – ${num(G.atg[1], 1)} °C` : "–"],
     ["Ruimte onder setpoint", `${num(w.band, 1)} K (ondergrens nooit onder ATG als je de kamer warmer houdt)`],
-    ["Comfort onder de band", `€ ${num(w.w_under, 1)} per K²·u`],
-    ["Onder setpoint, binnen band", `€ ${num(w.w_track, 3)} per K·u`],
+    ["Comfort onder de band", `${CUR()} ${num(w.w_under, 1)} per K²·u`],
+    ["Onder setpoint, binnen band", `${CUR()} ${num(w.w_track, 3)} per K·u`],
     ["Prijs", w.alpha != null ? `${Math.round(w.alpha * 100)} % dynamisch, ${Math.round((1 - w.alpha) * 100)} % kWh` : "–"],
-    ["CO2", `doel ${G.co2_target} ppm, max ${G.co2_max} ppm · € ${num(w.w_iaq, 2)} per 100 ppm·u`],
+    ["CO2", `doel ${G.co2_target} ppm, max ${G.co2_max} ppm · ${CUR()} ${num(w.w_iaq, 2)} per 100 ppm·u`],
     ["Ventilatorcurve", G.fan ? (G.fan.curve && G.fan.curve.b ? `${num(G.fan.curve.a, 0)} + ${num(G.fan.curve.b, 2)}·% m³/u${G.fan.curve.prior ? " (aanname)" : ` (gefit, R² ${num(G.fan.curve.r2, 2)})`}` : "–") : "geen ventilator"],
   ].map(([a, b]) => `<li><time style="min-width:170px">${a}</time><span>${b}</span></li>`).join("");
   renderCooling();
@@ -2050,14 +2059,14 @@ function profileBars(O, D) {
   const best = Math.min(...parts.map(p => p.seg.reduce((t, x) => t + x[1], 0)));
   const bars = parts.map(({ r, seg }) => {
     const tot = seg.reduce((t, x) => t + x[1], 0);
-    const tip = `${r.profile}: ${num(r.kwh, 1)} kWh, energie € ${num(r.energie, 2)}` +
+    const tip = `${r.profile}: ${num(r.kwh, 1)} kWh, energie ${CUR()} ${num(r.energie, 2)}` +
       (r.kh_voorkeur != null ? ` · ${num(r.kh_voorkeur, 1)} K·u onder voorkeur, ${num(r.kh_onder, 2)} K·u onder de band` : "") +
       (r.ppmh ? ` · ${Math.round(r.ppmh)} ppm·u CO₂` : "") + (r.starts != null ? ` · ${num(r.starts, 0)} starts` : "");
     return `<div class="pbar${r.active ? " act" : ""}" title="${tip}"><span class="pl">${r.profile}${r.active ? " ●" : ""}</span>` +
-      `<span class="ptrack">${seg.filter(x => x[1] > 0).map(x => `<i style="width:${(x[1] / max * 100).toFixed(1)}%;background:${x[2]}" title="${x[0]} € ${num(x[1], 2)}"></i>`).join("")}</span>` +
-      `<span class="pv">€ ${num(r.energie, 2)}<small>${num(r.kwh, 1)} kWh${tot - best < 1e-6 ? " · beste" : ""}</small></span></div>`;
+      `<span class="ptrack">${seg.filter(x => x[1] > 0).map(x => `<i style="width:${(x[1] / max * 100).toFixed(1)}%;background:${x[2]}" title="${x[0]} ${CUR()} ${num(x[1], 2)}"></i>`).join("")}</span>` +
+      `<span class="pv">${CUR()} ${num(r.energie, 2)}<small>${num(r.kwh, 1)} kWh${tot - best < 1e-6 ? " · beste" : ""}</small></span></div>`;
   }).join("");
-  const leg = [["energie (€)", C("plan")], ...(rC != null ? [["comfort", C("bad")]] : []), ...(rA != null ? [["lucht", C("air")]] : []), ...(rS != null ? [["rust (starts)", C("pred")]] : [])];
+  const leg = [["energie (" + CUR() + ")", C("plan")], ...(rC != null ? [["comfort", C("bad")]] : []), ...(rA != null ? [["lucht", C("air")]] : []), ...(rS != null ? [["rust (starts)", C("pred")]] : [])];
   return `<section><h2>${title}</h2><div class="pbars">${bars}</div>` +
     `<div class="srcleg" style="margin-top:8px">${leg.map(([k, c]) => `<span><i style="background:${c}"></i>${k}</span>`).join("")}</div>` +
     `<p class="note">Balk = energiekosten plus de nadelen die het plan meeweegt (te koud, lucht, compressorstarts), in euro's gewaardeerd met de gewichten van het actieve profiel. Het getal rechts is de energierekening. Hover voor kWh, K·u en starts. Na ${H} u: het normale schema van vorige week.</p></section>`;
@@ -2181,7 +2190,7 @@ function renderOutlook() {
     el("text", { x: cx, y: y(d.p90) - 5, "text-anchor": "middle", class: "ax", fill: C("txt") }, svg).textContent = num(d.p50, 0);
     const dt = new Date(d.date + "T12:00:00");
     el("text", { x: cx, y: H - 22, "text-anchor": "middle", class: "ax", fill: C("txt") }, svg).textContent = dt.toLocaleDateString(LOC(), { weekday: "short", day: "numeric" });
-    el("text", { x: cx, y: H - 8, "text-anchor": "middle", class: "ax" }, svg).textContent = `€ ${num(d.cost, 2)}`;
+    el("text", { x: cx, y: H - 8, "text-anchor": "middle", class: "ax" }, svg).textContent = `${CUR()} ${num(d.cost, 2)}`;
     const t = el("title", {}, svg); t.textContent = `${d.date}: ${num(d.p10, 1)}–${num(d.p90, 1)} kWh (mediaan ${num(d.p50, 1)}), waarvan tapwater ${num(d.dhw, 1)}${d.cool > 0 ? `, koelen ${num(d.cool, 1)}` : ""}${d.factor !== 1 ? `, band ×${num(d.factor, 2)} na kalibratie` : ""}`;
   });
   el("text", { x: ml, y: 11, class: "ax" }, svg).textContent = "kWh per dag";
@@ -2278,7 +2287,7 @@ function renderOutlook() {
       `</span></li>`).join("") +
     `</ul><p class="note">Goedkoopste uren van de dag, met een straf voor gelijktijdig warmtepompverbruik; max ${num(7400, 0)} W per uur (ev_max_w).</p></section>`;
   if (O.battery) ph += `<section><h2>Batterijplan 7 dagen</h2><ul class="list">
-    <li><time>Verwachte besparing</time><span>€ ${num(O.battery.week_saving_eur, 2)} (zonder batterij € ${num(O.battery.cost_without_eur, 2)}, met € ${num(O.battery.cost_with_eur, 2)})</span></li>
+    <li><time>Verwachte besparing</time><span>${CUR()} ${num(O.battery.week_saving_eur, 2)} (zonder batterij ${CUR()} ${num(O.battery.cost_without_eur, 2)}, met ${CUR()} ${num(O.battery.cost_with_eur, 2)})</span></li>
     <li><time>Eind-SOC</time><span>${num(O.battery.end_soc_kwh, 1)} van ${num(O.battery.cap_kwh, 0)} kWh (max ${num(O.battery.max_w / 1000, 1)} kW)</span></li></ul>
     <div id="obat"></div><p class="note">Laden in het goedkoopste kwartiel van de week, ontladen in het duurste tot de belasting; PV-overschot laadt tussendoor.</p></section>`;
   if (O.island && O.island.length) ph += islandChart(O);
@@ -2308,7 +2317,7 @@ function renderOutlook() {
       `<div class="srcleg">${srcs.map(([k, v, c]) => `<span><i style="background:${c}"></i>${k} ${num(v, 1)}</span>`).join("")}<span class="small-mute">kWh spreiding per week</span></div>` : "") +
     `<div class="kvchips">` +
       (sdz.length ? `<span title="spreiding daggemiddelde storing vorige week, per zone">modelfout ${Math.min(...sdz)}${Math.max(...sdz) !== Math.min(...sdz) ? `–${Math.max(...sdz)}` : ""} W</span>` : "") +
-      (O.dhw_shift ? `<span>tapwater verschoven: € ${num(O.dhw_shift.saving_eur, 2)} deze week</span>` : "") +
+      (O.dhw_shift ? `<span>tapwater verschoven: ${CUR()} ${num(O.dhw_shift.saving_eur, 2)} deze week</span>` : "") +
       `<span>${O.T_o.no_forecast_h ? `${Math.round(O.T_o.no_forecast_h / 24)} dag(en) zonder weerverwachting` : "weerverwachting voor 7 dagen"}</span></div>`;
   // forecast vs measured: per day the measured kWh (dot) and what was forecast 1..7 days earlier (ticks, darker = closer)
   const hist = (cal.history || []).slice(-14);
@@ -2394,18 +2403,18 @@ function renderControls() {
   const auRows = Au.active ? [
     ["Autoleermodus", "Aan: laag-amplitude variatie (±" + num(Au.scale ?? 0.25, 2) + "× de sessie-amplitude), zolang MPC stuurt; de nachtelijke fit pikt de data op. Een handmatige sessie draait op volle amplitude."],
     ["Status", Lr.info && Lr.info.state === "auto" ? Lr.info.text : (Lr.info && Lr.info.state === "pauze" ? Lr.info.text : "actief (wacht op de volgende cyclus)")],
-    ["Dagbudget", `€ ${num(Au.today_eur || 0, 2)} van € ${num(Au.budget ?? 0.15, 2)}${(Au.today_kwh ?? 0) > 0 ? ` · ${num(Au.today_kwh, 2)} kWh extra` : ""}`],
+    ["Dagbudget", `${CUR()} ${num(Au.today_eur || 0, 2)} van ${CUR()} ${num(Au.budget ?? 0.15, 2)}${(Au.today_kwh ?? 0) > 0 ? ` · ${num(Au.today_kwh, 2)} kWh extra` : ""}`],
     ["Vandaag", `${Au.steps || 0} kwartieren gevarieerd (${Au.scaled || 0} gehalveerd, ${Au.dropped || 0} overgeslagen)`],
-  ] : Au.scale != null ? [["Autoleermodus", `Wacht: MPC stuurt nu niet actief (schaduw of terugval). Instelling${Au.source === "helper" ? " (via het dashboard)" : ""}: amplitude ${num(Au.scale, 2)}×, dagbudget € ${num(Au.budget, 2)}.`]]
+  ] : Au.scale != null ? [["Autoleermodus", `Wacht: MPC stuurt nu niet actief (schaduw of terugval). Instelling${Au.source === "helper" ? " (via het dashboard)" : ""}: amplitude ${num(Au.scale, 2)}×, dagbudget ${CUR()} ${num(Au.budget, 2)}.`]]
     : [["Autoleermodus", "Uit: zet hem aan met de schakelaar hieronder."]];
   $("#learnlist").innerHTML = (Lr.active ? [
     ["Status", Lr.info ? Lr.info.text : "wacht op de volgende cyclus"],
     ["Tot", new Date(Lr.until * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit" })],
     ["Gevarieerd", `${Lr.steps || 0} kwartieren (${Lr.scaled || 0} gehalveerd, ${Lr.dropped || 0} overgeslagen om comfort)`],
-    ["Leerkosten", `€ ${num(Lr.cost_eur || 0, 2)} · ${num(Lr.kwh || 0, 1)} kWh extra`],
+    ["Leerkosten", `${CUR()} ${num(Lr.cost_eur || 0, 2)} · ${num(Lr.kwh || 0, 1)} kWh extra`],
     ["Autoleermodus", "gestaakt tijdens de sessie; gaat automatisch weer verder na afloop"],
   ] : auRows)
-    .concat(hist.map(h => [new Date(h.end * 1000).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" }), `${h.why}: ${h.steps} kwartieren, € ${num(h.cost_eur || 0, 2)}`]))
+    .concat(hist.map(h => [new Date(h.end * 1000).toLocaleDateString(LOC(), { weekday: "short", day: "numeric" }), `${h.why}: ${h.steps} kwartieren, ${CUR()} ${num(h.cost_eur || 0, 2)}`]))
     .map(([a, b]) => `<li><time style="min-width:90px">${a}</time><span>${b}</span></li>`).join("");
   // Autoleermodus instelbaar: schakelaar + amplitude + dagbudget (HA-helpers; buiten HA alleen lezen)
   const pickE = (...c) => c.find(e => helperState(e).state != null) || c[0];
@@ -2801,7 +2810,7 @@ function renderDetail() {
   chart({ ...common, title: "Prijs en zon", height: innerWidth < 700 ? 120 : 140, zero: true, fmt: v => num(v, 2), series: [
     { name: "PV-verwachting (op schaal)", data: pv.map(v => v == null ? null : v / pvmax * pmax), color: C("pv"), area: true,
       tipFmt: i => num(pv[i], 2) + " kW" },
-    { name: "Prijs €/kWh (HAEO)", data: price, color: C("price"), step: true, width: 1.8, tipFmt: i => "€ " + num(price[i], 3) },
+    { name: "Prijs " + CUR() + "/kWh (HAEO)", data: price, color: C("price"), step: true, width: 1.8, tipFmt: i => CUR() + " " + num(price[i], 3) },
   ]});
   // fase 3: koppelingen en fan-band van deze kamer, direct naast de warmtegrafieken
   if (!unc) {
@@ -2868,7 +2877,7 @@ function header() {
   const pct = k.cost_base > 0 ? Math.round(save / k.cost_base * 100) : 0;
   const hPlan = Math.round((D.n_future || 144) / 4);          // werkelijke planhorizon: 36 u, of 72 bij een koufront
   const cells = [
-    [`€ ${num(k.cost_plan, 2)}`, `kosten komende ${hPlan} u met MPC, normaal € ${num(k.cost_base, 2)}`, save > 0.01 ? "good" : ""],
+    [`${CUR()} ${num(k.cost_plan, 2)}`, `kosten komende ${hPlan} u met MPC, normaal ${CUR()} ${num(k.cost_base, 2)}`, save > 0.01 ? "good" : ""],
     [`${save >= 0 ? "−" : "+"}${Math.abs(pct)} %`, `${num(k.kwh_plan, 1)} kWh in plaats van ${num(k.kwh_base, 1)} kWh`, save > 0.01 ? "good" : ""],
     (D.goals && D.goals.terms) ? [`${num(D.goals.terms.kh_onder, 1)} K·u`, `onder de comfortband (${D.goals.profile}; normaal ${num(D.goals.terms_base.kh_onder, 1)} K·u)`, D.goals.terms.kh_onder > 1 ? "warn" : ""]
       : [`${num(k.under_kh_plan, 1)} K·u`, `te koud volgens plan (normaal ${num(k.under_kh_base, 1)} K·u)`, k.under_kh_plan > 1 ? "warn" : ""],

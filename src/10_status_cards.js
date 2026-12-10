@@ -27,7 +27,7 @@
           plan.state === "error" ? "var(--error-color)" : "var(--warning-color)") : "");
       const bits = [
         live.t_out != null ? `${this.T("outside", "buiten")} ${this.n(live.t_out, 1)} °C` : null,
-        live.price != null ? `€ ${this.n(live.price, 3)}/kWh` : null,
+        live.price != null ? `${HM.cur(h)} ${this.n(live.price, 3)}/kWh` : null,
         live.hp_power_w != null ? `${this.T("heat pump", "warmtepomp")} ${Math.round(live.hp_power_w)} W` : null,
         live.next_cycle_in_s != null ? `${this.T("next plan in", "volgend plan over")} ${Math.max(0, Math.round(live.next_cycle_in_s / 60))} min` : null,
       ].filter(Boolean).join(" · ");
@@ -48,8 +48,8 @@
       const kv = [];
       if (p.kwh != null || k.kwh_plan != null) kv.push([`${this.n(k.kwh_plan != null ? k.kwh_plan : p.kwh, 1)} kWh`,
         k.kwh_base != null ? this.T(`next 36 h, normal ${this.n(k.kwh_base, 1)}`, `komende 36 u, normaal ${this.n(k.kwh_base, 1)}`) : this.T("next 36 h", "komende 36 u")]);
-      if (p.cost != null || k.cost_plan != null) kv.push([`€ ${this.n(k.cost_plan != null ? k.cost_plan : p.cost, 2)}`,
-        k.cost_base != null ? this.T(`cost, normal € ${this.n(k.cost_base, 2)}`, `kosten, normaal € ${this.n(k.cost_base, 2)}`) : this.T("cost", "kosten")]);
+      if (p.cost != null || k.cost_plan != null) kv.push([HM.money(this._hass, k.cost_plan != null ? k.cost_plan : p.cost, 2),
+        k.cost_base != null ? this.T(`cost, normal ${HM.money(this._hass, k.cost_base, 2)}`, `kosten, normaal ${HM.money(this._hass, k.cost_base, 2)}`) : this.T("cost", "kosten")]);
       if (p.sup_now != null) kv.push([`${this.n(p.sup_now, 1)} °C`, this.T("supply now", "aanvoer nu")]);
       if (p.need_w != null) kv.push([`${Math.round(p.need_w)} W`, this.T("heat needed now", "warmtevraag nu")]);
       let body = (kv.length ? `<div class="kv">${kv.map(([b, s]) => `<div><b>${b}</b><span>${HM.esc(s)}</span></div>`).join("")}</div>` : "") +
@@ -72,7 +72,7 @@
       const xl = []; for (let i = 0; i < n; i += 24) xl.push([i, HM.time(this._hass, (t0 + i * step) / 1000)]);
       el.innerHTML =
         HM.chart({ label: "price", height: 90, fmt: v => v.toFixed(2), xlabels: xl, series: [
-          { name: this.T("Price €/kWh", "Prijs €/kWh"), data: (F.price_eff && F.price_eff.some(v => v != null) ? F.price_eff : F.price) || [], color: HM.COL.price, step: true },
+          { name: this.T(`Price ${HM.cur(this._hass)}/kWh`, `Prijs ${HM.cur(this._hass)}/kWh`), data: (F.price_eff && F.price_eff.some(v => v != null) ? F.price_eff : F.price) || [], color: HM.COL.price, step: true },
         ] }) +
         HM.chart({ label: "heat pump", height: 100, zero: true, fmt: v => Math.round(v), xlabels: xl, series: [
           { name: this.T("Heat pump with HeatMind (W)", "Warmtepomp met HeatMind (W)"), data: F.P || [], color: HM.COL.plan, area: true },
@@ -191,7 +191,7 @@
       const bat = o.battery;
       if (bat && bat.cap_kwh) parts.push(`<div class="row"><ha-icon icon="mdi:home-battery" style="color:var(--primary-color)"></ha-icon><div class="txt">` +
         `<div class="ttl">${this.T("Home battery", "Thuisbatterij")} ${this.n(bat.cap_kwh, 1)} kWh</div><div class="det">` +
-        this.T(`saves about € ${this.n(bat.week_saving_eur, 2)} this week`, `bespaart deze week ongeveer € ${this.n(bat.week_saving_eur, 2)}`) + `</div></div></div>`);
+        this.T(`saves about ${HM.money(this._hass, bat.week_saving_eur, 2)} this week`, `bespaart deze week ongeveer ${HM.money(this._hass, bat.week_saving_eur, 2)}`) + `</div></div></div>`);
       const isl = (o.island || []).filter(r => r.coast_h_p50 != null || r.hours_p50 != null);
       if (isl.length) {
         const hasBat = isl.some(r => r.hours_p50 != null);
