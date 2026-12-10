@@ -328,6 +328,9 @@ def doorsnede(huis, inst, snap):
                   f'stroke-width="2"{" stroke-dasharray=\"8 6\"" if not controlled else ""}/>')
         cx = (x1 + x2) / 2
         el.append(tekst(cx, y1 + 26, k.get("naam", kid), 17, LIJN, weight="600"))
+        ets = k.get("emitter_types") or []
+        if ets:
+            el.append(tekst(x2 - 10, y2 - 10, " · ".join(ets), 10.5, MUTE, "end"))
         ts = f"{t:.1f}°" if t is not None else "–"
         el.append(f'<g class="klik" data-entity="{k.get("temperatuur") or ""}"{_slot({"e": k.get("temperatuur"), "s": "°", "d": 1}, klik=False)}>'
                   f'<rect x="{cx - 54:.0f}" y="{y1 + 40:.0f}" width="108" height="42" rx="21" '
