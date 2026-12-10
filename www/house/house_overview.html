@@ -127,6 +127,7 @@ async function sankeyLive() {               // rebuild bronnen/takken live uit m
   if (Date.now() - sankeyLastFetch < 30000) return;   // mpc.json is zwaar: max 1x per 30 s
   const D = await fetchMpcJson(); if (!D || !D.network) return;
   sankeyLastFetch = Date.now();
+  window.MPCJSON = D;
   const net = D.network, nv = D.now_values || {};
   NET = net; drawFlows();
   const rooms = (net.nodes || []).filter(n => n.zid && !String(n.zid).startsWith('mass'));
@@ -245,10 +246,28 @@ function coolStrip() {                       // MPC cooling & appliance links, l
   if (cv) h += `<span data-entity="input_select.mpc_cv_modus">CV ${cv.state}</span>`;
   if (lk) h += `<span data-entity="sensor.mpc_appliance_links"><b>${links.length}</b> appliance link${links.length === 1 ? '' : 's'}: ` +
     (links.length ? links.map(l => `${l.appliance} ${l.dir === 'koel' ? '&#9660;' : '&#9650;'}${l.kind === 'power' && l.w != null ? ' ' + Math.round(l.w) + ' W' : ''}${l.on ? '' : ' (off)'}`).join(', ') : 'none yet (learning)') + '</span>';
+  const sp = (window.MPCJSON && MPCJSON.split) || null;      // split airco units (issue #28)
+  if (sp && sp.units && sp.units.length) {
+    const on = sp.on || {}, nOn = sp.units.filter(u => on[u.zone]).length;
+    h += '<span class="naam">split airco</span>' +
+      `<span data-entity="sensor.mpc_heating_plan"><b>${nOn}/${sp.units.length} aan</b>` +
+      (sp.power_w != null ? ' &middot; ' + Math.round(sp.power_w) + ' W' : '') + '</span>' +
+      sp.units.map(u => `<span data-entity="climate.${u.zone}">${u.zone} ${on[u.zone] ? '&#10052; koelt' : 'uit'}</span>`).join('');
+  }
   box.innerHTML = h;
+}
+function aircoPills() {                       // per-room airco state on the section (hvac_split rooms)
+  const H = getHass(); if (!H) return;
+  document.querySelectorAll('.airco-pill').forEach(el => {
+    const s = H.states[el.getAttribute('data-entity')];
+    const cooling = !!s && String(s.state).indexOf('cool') === 0;
+    el.textContent = cooling ? 'airco koelt' : 'airco uit';
+    el.setAttribute('fill', cooling ? '#4FB3D9' : '#66727D');
+  });
 }
 function liveUpdate() {
   const hass = getHass(); if (!hass) return;
+  aircoPills();
   const st = id => hass.states[id];
   SLOTD.forEach((S, i) => {
     const el = document.querySelector('[data-slot="' + i + '"]'); if (!el) return;
@@ -394,6 +413,22 @@ function renderHouse(layout) {
       t3.setAttribute('fill', '#9DB0BF');
       t3.textContent = r.controlled ? 'gestuurd door MPC' : 'ongestuurd (alleen gemeten)';
       svg.appendChild(t3);
+      const ets = r.emitter_types || [];
+      if (ets.length) {
+        const te = document.createElementNS(NS, 'text');
+        te.setAttribute('x', x + cw - 12); te.setAttribute('y', y + floorH - 24);
+        te.setAttribute('font-size', '11'); te.setAttribute('fill', '#66727D'); te.setAttribute('text-anchor', 'end');
+        te.textContent = ets.join(' \u00b7 ');
+        svg.appendChild(te);
+      }
+      if (ets.includes('hvac_split') && r.entity) {
+        const p = document.createElementNS(NS, 'text');
+        p.setAttribute('class', 'airco-pill'); p.setAttribute('data-airco', id); p.setAttribute('data-entity', r.entity);
+        p.setAttribute('x', x + 14); p.setAttribute('y', y + floorH - 48);
+        p.setAttribute('font-size', '12'); p.setAttribute('fill', '#66727D');
+        p.textContent = 'airco \u2026';
+        svg.appendChild(p);
+      }
       ZONES[id] = { t: r.entity || null, rad: null };
       bindKamerHover(rect);
     });
