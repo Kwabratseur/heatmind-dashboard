@@ -559,6 +559,36 @@
   Object.assign(TPL, {"{} (uur)": "{} (hour)", "{} (minuten)": "{} (minutes)"});
   Object.assign(TPL, {"nog niet geleerd: gelijk verdeeld ({} % per kamer)": "not learned yet: split equally ({} % per room)"});
   Object.assign(P, {"Zon per kamer": "Sun per room"});
+  // --- gap fill (user report + full-codebase scan, dashboard v1.11.x) ---
+  Object.assign(P, {
+    // page-card caption (top left) and control-state pills
+    "bron:": "source:", "ingebed in heatmind-dashboard.js": "embedded in heatmind-dashboard.js", "(geen house_gen)": "(no house_gen)",
+    "schaduw": "shadow", "schaduwmodus": "shadow mode", "terugval": "fallback", "bewaking": "guard",
+    "normaal (vangnet)": "normal (safety net)", "vangnet": "safety net", "handmatig": "manual",
+    // KPI chips and their subtexts
+    "vooruit": "ahead", "gemiddeld": "on average", "laatste": "last", "alle zones": "all zones", "/dag": "/day",
+    "starts per dag": "starts per day", "onder voorkeur": "below preference", "onder de band": "below the band",
+    "t.o.v.": "vs.", "tot": "until", "kouder dan nu": "colder than now", "verder vooruit": "further ahead",
+    "verwarmt voor": "pre-heats", "voorladen": "preload", "bijwarmen": "reheat", "in de avond": "in the evening",
+    "warmtepomp binnen": "heat pump indoors", "gemeten \u2212 voorspeld": "measured \u2212 predicted",
+    "1 u / 6 u vooruit (48 u": "1 h / 6 h ahead (48 h",
+    // section notes that were still Dutch
+    "De kolom \"starts\" in de tabel hieronder laat zien wat elk profiel doet.": "The \"starts\" column in the table below shows what each profile does.",
+    "Alle gefitte parameters over alle fits (elke nacht en na \"Fit nu\"), als sparkline met huidige waarde en bereik.": "All fitted parameters over all fits (every night and after \"Fit now\"), as a sparkline with current value and range.",
+    "(werkt pas als MPC stuurt; in schaduwmodus wordt niets gevarieerd)": "(only works while the MPC controls; in shadow mode nothing is varied)",
+    "gekozen sensoren dragen de naam van een andere kamer (klopt de toewijzing in HA?):": "chosen sensors carry the name of another room (is the assignment in HA correct?):",
+    "sensoren overgenomen uit de engine-config; ze hangen in HA in:": "sensors taken from the engine config; in HA they live in:",
+    "Na 1 u (1 u vooruit) en 6 u (6 u vooruit) verschijnen de eerste vergelijkingen.": "After 1 h (1 h ahead) and 6 h (6 h ahead) the first comparisons appear.",
+    "Zone(s) tijdelijk op normaal (vangnet):": "Zone(s) temporarily on normal (safety net):",
+    "Klik een ruimte:": "Click a room:",
+    "bij zijn weerstanden": "at its resistances", "verschijnen de gefitte geleiding per fit": "the fitted conductance per fit appears", "(grijs)": "(grey)", "warmtestroom van de afgelopen": "heat flow of the past", "(gekleurd)": "(coloured)", "Na ": "After ", "verschijnen de eerste vergelijkingen": "the first comparisons appear", "deze week": "this week", "zonder batterij": "without battery", "de laagste band": "the lowest band", "en de": "and the", "met": "with",
+    ". Lijndikte = warmtestroom nu, stippen lopen van warm naar koud.": ". Line width = heat flow now, dots run from warm to cold.",
+    "Kolommen die voor alle profielen 0 zijn, zijn weggelaten.": "Columns that are 0 for every profile are left out."
+  });
+  Object.assign(TPL, {
+    "Voor niveau {} ontbreekt: {}.": "For level {} missing: {}.",
+    "Berekend {} (elk uur, {} s). Balk = waarde ten opzichte van het hoogste profiel in die kolom; groen = beste.": "Computed {} (every hour, {} s). Bar = value relative to the highest profile in that column; green = best."
+  });
   window.HM_I18N = { P: P, TPL: TPL };
   // translator: templates first (longest first), then phrases (anywhere) and single words (whole word)
   window.HM_makeTr = function (P, TPL) {

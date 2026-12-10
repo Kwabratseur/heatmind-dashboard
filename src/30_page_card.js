@@ -60,7 +60,8 @@
       if (bundle && frame && page !== "house") {
         frame.srcdoc = this._prefix() + bundle;
         const cap = this.querySelector(".hm-src");
-        if (cap) cap.textContent = `bron: ingebed in heatmind-dashboard.js · v${window.__heatmindDashV || "?"}`;
+        if (cap) cap.textContent = this.T(`source: embedded in heatmind-dashboard.js · v${window.__heatmindDashV || "?"}`,
+          `bron: ingebed in heatmind-dashboard.js · v${window.__heatmindDashV || "?"}`);
         const label = this.querySelectorAll(".hm-toggle button");
         label.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === page)));
         return;
@@ -69,15 +70,16 @@
       if (!src && page === "house" && bundle && frame) {
         frame.srcdoc = this._prefix() + bundle;
         const cap = this.querySelector(".hm-src");
-        if (cap) cap.textContent = `bron: ingebed in heatmind-dashboard.js · v${window.__heatmindDashV || "?"} (geen house_gen)`;
+        if (cap) cap.textContent = this.T(`source: embedded in heatmind-dashboard.js · v${window.__heatmindDashV || "?"} (no house_gen)`,
+          `bron: ingebed in heatmind-dashboard.js · v${window.__heatmindDashV || "?"} (geen house_gen)`);
         return;
       }
       if (!src) {
         this.querySelector(".hm-body").innerHTML =
-          `<div style="padding:12px;color:#E2675A"><b>${this._title}</b> kon niet geladen worden ` +
-          `(geprobeerd: <code>${this._candidates(page).join("</code>, <code>")}</code>).<br>` +
-          `HACS → <b>Update</b> op <code>heatmind-dashboard</code>, ververs daarna het dashboard (app-cache legen).</div>` +
-          `<div style="font-size:11px;margin-top:4px">De pagina&#39;s staan in de repo onder <code>www/house/</code>. Staat alleen de JS in <code>/config/www/community/heatmind-dashboard/</code>? Kopieer dan www/house daarheen (SSH/File editor, vanuit de repo-clone).</div>` + (this._probe && this._probe.length ? `<div style="font-size:10px;opacity:.7;margin-top:6px">${this._probe.join("<br>")}</div>` : "");
+          `<div style="padding:12px;color:#E2675A"><b>${this._title}</b> ${this.T("could not be loaded", "kon niet geladen worden")} ` +
+          `(${this.T("tried", "geprobeerd")}: <code>${this._candidates(page).join("</code>, <code>")}</code>).<br>` +
+          `HACS → <b>Update</b> ${this.T("on", "op")} <code>heatmind-dashboard</code>, ${this.T("then refresh the dashboard (clear the app cache)", "ververs daarna het dashboard (app-cache legen)")}.</div>` +
+          `<div style="font-size:11px;margin-top:4px">${this.T("The pages live in the repo under", "De pagina&#39;s staan in de repo onder")} <code>www/house/</code>. ${this.T("Is only the JS in", "Staat alleen de JS in")} <code>/config/www/community/heatmind-dashboard/</code>? ${this.T("Then copy www/house there (SSH/File editor, from the repo clone)", "Kopieer dan www/house daarheen (SSH/File editor, vanuit de repo-clone)")}.</div>` + (this._probe && this._probe.length ? `<div style="font-size:10px;opacity:.7;margin-top:6px">${this._probe.join("<br>")}</div>` : "");
         return;
       }
       this._base = src.slice(0, src.lastIndexOf("/") + 1);   // directory of the working URL
