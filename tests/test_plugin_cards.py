@@ -145,3 +145,46 @@ if __name__ == "__main__":
     for name, fn in sorted({k: v for k, v in globals().items() if k.startswith("test_")}.items()):
         fn()
         print(f"  ok {name}")
+
+
+NODE_SPLIT = r"""
+global.window = global; global.localStorage = { getItem: () => null };
+global.HTMLElement = class { attachShadow() { this.shadowRoot = { innerHTML: "", querySelectorAll: () => [], getElementById: () => null }; } };
+const defs = {}; global.customElements = { define: (n, c) => { defs[n] = c; }, get: n => defs[n] };
+global.requestAnimationFrame = f => f(); global.fetch = async () => ({ ok: false });
+global.document = { querySelector: () => null, createElement: () => ({}) };
+require(process.argv[1]);
+const S = (state, attributes) => ({ state: String(state), attributes: attributes || {}, last_updated: "1" });
+function renderCard(splitAttr) {
+  const c = new defs["heatmind-plan-card"]();
+  c._config = { show_chart: false, show_rooms: false };
+  c._hass = { language: "en", states: {
+    "sensor.mpc_heating_status": S("active", { api: 2, live: {}, split: splitAttr }),
+    "sensor.mpc_heating_plan": S("ok", { kpi: {} }),
+    "switch.mpc_heating_active": S("on") } };
+  c._render();
+  return c.shadowRoot.innerHTML;
+}
+// with split units running: the row names the zones and says cooling
+const withSplit = renderCard({ units: [{ zone: "living", climate: "climate.living" }], running: true, swaps_today: 2 });
+if (!/living/.test(withSplit) || !/cooling now/i.test(withSplit)) throw new Error("split row missing: " + withSplit.slice(0, 400));
+if (!/switches today 2|2/.test(withSplit)) throw new Error("swaps missing: " + withSplit.slice(0, 400));
+// idle: no crash, row says idle
+const idle = renderCard({ units: [{ zone: "living" }], running: false, swaps_today: 0 });
+if (!/idle/i.test(idle)) throw new Error("idle row missing: " + idle.slice(0, 400));
+// no split configured: no split row, no crash
+const none = renderCard(null);
+if (/split/i.test(none)) throw new Error("split row shown without config: " + none.slice(0, 400));
+if (/undefined|NaN|\[object Object\]/.test(withSplit + idle + none)) throw new Error("bad text in card");
+console.log("ok");
+"""
+
+
+def test_plan_card_renders_split_state():
+    """The plan card shows the split units from sensor.mpc_heating_status' split attribute:
+    zones + cooling/idle + swaps, and stays quiet when no split is configured."""
+    node = shutil.which("node")
+    if not node:
+        return
+    r = subprocess.run([node, "-e", NODE_SPLIT, JS], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "ok" in r.stdout, (r.stdout[-2000:], r.stderr[-2000:])
