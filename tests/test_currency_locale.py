@@ -33,11 +33,24 @@ vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), sandbox);
 const HM = sandbox.HM;
 const fail = m => { console.error("FAIL: " + m); process.exit(1); };
-const h1 = { locale: { language: "en-GB" }, config: { currency: "GBP" }, states: {
+// currency from the price sensor's unit, for any currency/unit spelling
+const unitCases = [["£/kWh", "£"], ["$/kWh", "$"], ["CA$/kWh", "CA$"], ["EUR/kWh", "EUR"],
+                   ["kr/kWh", "kr"], ["zł/kWh", "zł"], ["¥/kWh", "¥"]];
+for (const [unit, exp] of unitCases) {
+  const h = { locale: { language: "en-GB" }, config: {}, states: {
+    "sensor.energy_price_today": { attributes: { unit_of_measurement: unit } } } };
+  if (HM.cur(h) !== exp) fail("unit " + unit + " -> expected " + exp + ", got " + HM.cur(h));
+}
+// fallback: HA's configured currency, any ISO code -> the symbol Intl itself uses for it
+for (const code of ["EUR", "GBP", "USD", "CAD", "CHF", "SEK", "NOK", "DKK", "PLN", "CZK", "JPY", "AUD"]) {
+  const h = { locale: { language: "en-GB" }, config: { currency: code }, states: {} };
+  const exp = new Intl.NumberFormat("en-GB", { style: "currency", currency: code }).format(0).replace(/[\d\s.,\-]/g, "");
+  if (HM.cur(h) !== exp) fail("currency " + code + " -> expected " + exp + ", got " + HM.cur(h));
+}
+// sensor unit wins over the configured currency
+const h1 = { locale: { language: "en-GB" }, config: { currency: "EUR" }, states: {
   "sensor.energy_price_today": { attributes: { unit_of_measurement: "£/kWh" } } } };
 if (HM.cur(h1) !== "£") fail("price sensor unit should win, got " + HM.cur(h1));
-const h2 = { locale: { language: "en-GB" }, config: { currency: "GBP" }, states: {} };
-if (HM.cur(h2) !== "£") fail("config currency GBP -> £, got " + HM.cur(h2));
 if (HM.cur({ locale: { language: "nl" }, states: {} }) !== "€") fail("fallback should be €");
 if (HM.num(h1, 1234.5, 1) !== "1,234.5") fail("en-GB decimal point, got " + HM.num(h1, 1234.5, 1));
 const hnl = { locale: { language: "nl-NL" }, states: {} };
