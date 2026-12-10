@@ -2840,8 +2840,10 @@ function header() {
   const txt = { shadow: "Schaduwmodus: plan wordt alleen berekend", active: "MPC stuurt de setpoints",
                 fallback: "Terugval: " + (D.reason || "normale regeling") }[D.mode] || D.mode;
   const age = Math.round((Date.now() - new Date(D.generated)) / 60000);
+  const sp = h && h.states["sensor.mpc_heating_status"] ? (h.states["sensor.mpc_heating_status"].attributes || {}).split : null;
   const meta = [D.learning?.active ? "leermodus" : "", D.learning?.auto?.active ? "autoleermodus" : "",
                 D.presence && D.presence.entity ? (D.presence.present ? "thuis" : "niemand thuis") : "",
+                sp && sp.running && (sp.units || []).length ? `airco koelt: ${sp.units.map(u => u.zone).join(", ")}` : "",
                 age > 5 ? `data ${age} min oud` : ""].filter(Boolean).join(" · ");
   $("#statusText").innerHTML = "";
   $("#statusText").append(txt);
