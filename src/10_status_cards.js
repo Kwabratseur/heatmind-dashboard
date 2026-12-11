@@ -198,6 +198,16 @@
       if (bat && bat.cap_kwh) parts.push(`<div class="row"><ha-icon icon="mdi:home-battery" style="color:var(--primary-color)"></ha-icon><div class="txt">` +
         `<div class="ttl">${this.T("Home battery", "Thuisbatterij")} ${this.n(bat.cap_kwh, 1)} kWh</div><div class="det">` +
         this.T(`saves about ${HM.money(this._hass, bat.week_saving_eur, 2)} this week`, `bespaart deze week ongeveer ${HM.money(this._hass, bat.week_saving_eur, 2)}`) + `</div></div></div>`);
+      const sol = o.solar || {}, sd = (sol.days || []).filter(d => d.surplus_kwh > 0.05);
+      if (sd.length) {
+        const pol = { auto: this.T("use it yourself when exporting pays less", "zelf gebruiken als terugleveren minder oplevert"),
+          self_consume: this.T("always use it yourself first", "altijd eerst zelf gebruiken"), export_first: this.T("plan on the grid price only", "alleen op de netprijs plannen") }[sol.policy] || HM.esc(sol.policy || "");
+        parts.push(`<div class="row"><ha-icon icon="mdi:solar-power-variant" style="color:var(--warning-color,#ffa600)"></ha-icon><div class="txt">` +
+          `<div class="ttl">${this.T("Solar surplus", "Zonne-overschot")}</div><div class="det">${this.T("Policy", "Beleid")}: ${pol}</div>` +
+          `<table class="t"><tr><th>${this.T("Day", "Dag")}</th><th class="n">${this.T("surplus", "over")}</th><th class="n">${this.T("own use", "zelf")}</th><th class="n">${this.T("battery", "accu")}</th><th class="n">${this.T("export", "terug")}</th></tr>` +
+          sd.slice(0, 7).map(d => `<tr><td>${HM.day(h, d.date)}</td>` + ["surplus_kwh", "self_kwh", "battery_kwh", "export_kwh"].map(k => `<td class="n">${this.n(d[k], 1)}</td>`).join("") + `</tr>`).join("") +
+          `</table><div class="det">kWh</div></div></div>`);
+      }
       const isl = (o.island || []).filter(r => r.coast_h_p50 != null || r.hours_p50 != null);
       if (isl.length) {
         const hasBat = isl.some(r => r.hours_p50 != null);
