@@ -11,9 +11,11 @@
       const hide = new Set((config && config.hide) || []);
       const has = e => !!HM.st(hass, e);
       if (!has(HM.STATUS)) {
-        return { title: "HeatMind", views: [{ title: "HeatMind", cards: [{ type: "markdown", content:
-          T("**HeatMind (mpc_heating) is not set up yet.** Add the integration under Settings → Devices & services, then reload this dashboard.",
-            "**HeatMind (mpc_heating) is nog niet ingesteld.** Voeg de integratie toe onder Instellingen → Apparaten & diensten en laad dit dashboard opnieuw.") }] }] };
+        // right after adding the integration (or a restart) the status sensor appears only after the
+        // first planning cycle: wait for it and reload by itself, instead of claiming nothing is set up
+        return { title: "HeatMind", views: [{ title: "HeatMind", cards: [{ type: "custom:heatmind-wait-card" }, { type: "markdown", content:
+          T("If this stays for more than two minutes, HeatMind (mpc_heating) is not set up yet: add the integration under Settings → Devices & services.",
+            "Blijft dit langer dan twee minuten staan, dan is HeatMind (mpc_heating) nog niet ingesteld: voeg de integratie toe onder Instellingen → Apparaten & diensten.") }] }] };
       }
       const a = HM.attr(hass, HM.STATUS);
       const apiMsg = HM.apiNotice(hass, a.api);
@@ -50,8 +52,24 @@
 
   /* ================================================================== registration */
   const define = (name, cls) => { if (!customElements.get(name)) customElements.define(name, cls); };
+  // shown while the status sensor is missing: reloads the dashboard as soon as it appears (2 min max)
+  class HeatmindWaitCard extends HTMLElement {
+    setConfig() {}
+    getCardSize() { return 1; }
+    set hass(h) {
+      if (!this._t0) {
+        this._t0 = Date.now();
+        this.innerHTML = `<ha-card style="padding:16px">${HM.esc(HM.t(h, "HeatMind is starting… this page reloads by itself when the first plan is ready.", "HeatMind start op… deze pagina laadt vanzelf opnieuw zodra het eerste plan klaar is."))}</ha-card>`;
+      }
+      if (!this._done && HM.st(h, HM.STATUS) && Date.now() - this._t0 < 120000) {
+        this._done = true;
+        setTimeout(() => location.reload(), 500);
+      }
+    }
+  }
   // the old card names keep working; each name needs its own class
   class HeatmindCardLegacy extends HeatmindPlanCard {}
+  define("heatmind-wait-card", HeatmindWaitCard);
   define("heatmind-page", HeatmindPageCard);
   define("heatmind-control-card", HeatmindControlCard);
   define("heatmind-goals-card", HeatmindGoalsCard);
