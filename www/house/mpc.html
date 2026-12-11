@@ -2111,6 +2111,14 @@ function islandChart(O) {
     (bat ? "" : `<p class="note">Geen thuisbatterij ingesteld: autonomie met batterij wordt niet berekend.</p>`) + `</section>`;
 }
 
+// solar surplus per day (moprecont 0.17, pv_policy): where the own PV goes
+function solarSection(O, dayLbl) {
+  const SOL = (O || {}).solar, POL = { auto: "zelf gebruiken als terugleveren minder oplevert", self_consume: "altijd eerst zelf gebruiken", export_first: "alleen op de netprijs plannen" };
+  if (!SOL || !(SOL.days || []).length) return "";
+  return `<section><h2>Zon: waar het overschot heen gaat</h2><ul class="list">` +
+    SOL.days.map(d => `<li><time>${dayLbl(d.date)}</time><span>${num(d.surplus_kwh, 1)} kWh over: ${num(d.self_kwh, 1)} zelf (tapwater, EV), ${num(d.battery_kwh, 1)} batterij, ${num(d.export_kwh, 1)} terug</span></li>`).join("") +
+    `</ul><p class="note">Beleid: ${POL[SOL.policy] || SOL.policy}. Aan te passen in de opties (Energie).</p></section>`;
+}
 function renderOutlookHacs(O) {
   O = O || {};
   const dayLbl = d => new Date(d + "T12:00").toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short" });
@@ -2145,6 +2153,7 @@ function renderOutlookHacs(O) {
       ? `<section><h2>Comfortrisico's komende week</h2><ul class="list">` +
         alerts.map(a => `<li><span>${typeof a === "string" ? a : [a.name, a.date, a.detail].filter(Boolean).join(" \u00b7 ")}</span></li>`).join("") + `</ul></section>`
       : `<p class="note">Geen comfortrisico's gemeld voor de komende week.</p>`;
+    $("#oplan").innerHTML += solarSection(O, dayLbl);
   } catch (e) { $("#oplan").innerHTML = `<p class="note">${e.message}</p>`; }
   try {   // uurlijkse grafieken uit de plan-reeksen (zonder p10-p90 band; die berekent de HACS-outlook niet)
     const t = axis();
@@ -2290,11 +2299,7 @@ function renderOutlook() {
     <li><time>Verwachte besparing</time><span>${CUR()} ${num(O.battery.week_saving_eur, 2)} (zonder batterij ${CUR()} ${num(O.battery.cost_without_eur, 2)}, met ${CUR()} ${num(O.battery.cost_with_eur, 2)})</span></li>
     <li><time>Eind-SOC</time><span>${num(O.battery.end_soc_kwh, 1)} van ${num(O.battery.cap_kwh, 0)} kWh (max ${num(O.battery.max_w / 1000, 1)} kW)</span></li></ul>
     <div id="obat"></div><p class="note">Laden in het goedkoopste kwartiel van de week, ontladen in het duurste tot de belasting; PV-overschot laadt tussendoor.</p></section>`;
-  // solar surplus per day (moprecont 0.17, pv_policy): where the own PV goes
-  const SOL = O.solar, POL = { auto: "zelf gebruiken als terugleveren minder oplevert", self_consume: "altijd eerst zelf gebruiken", export_first: "alleen op de netprijs plannen" };
-  if (SOL && (SOL.days || []).length) ph += `<section><h2>Zon: waar het overschot heen gaat</h2><ul class="list">` +
-    SOL.days.map(d => `<li><time>${dayLbl(d.date)}</time><span>${num(d.surplus_kwh, 1)} kWh over: ${num(d.self_kwh, 1)} zelf (tapwater, EV), ${num(d.battery_kwh, 1)} batterij, ${num(d.export_kwh, 1)} terug</span></li>`).join("") +
-    `</ul><p class="note">Beleid: ${POL[SOL.policy] || SOL.policy}. Aan te passen in de opties (Energie).</p></section>`;
+  ph += solarSection(O, dayLbl);
   if (O.island && O.island.length) ph += islandChart(O);
   $("#oplan").innerHTML = ph;
   if (O.battery && O.battery.plan_w) chart({ ...common, into: $("#obat"), title: "Batterijplan (kW, + = laden)", unit: " kW", fmt: v => num(v, 1), series: [
