@@ -610,3 +610,14 @@
     return s => (s && /\p{L}/u.test(s)) ? trTpl(String(s)).replace(re, m => P[m] ?? m) : s;
   };
 })();
+(function () {
+  const I = window.HM_I18N; if (!I) return;
+  Object.assign(I.P, {
+    "Voorspelde en gemeten verwarmingsenergie kloppen": "Forecast and measured heating energy match",
+    "Te weinig: vaak een te hoge interne-warmtesensor (warmtepomp, laadpaal of zon erin) of zon die dubbel telt. Te veel: een ontbrekende warmtebron (houtkachel, zon door ramen).": "Too little: often an internal-heat sensor that is too high (heat pump, EV charger or sun included) or sun counted twice. Too much: a missing heat source (wood stove, sun through windows)."});
+  Object.assign(I.TPL, {
+    "Model voorspelt {} % minder verwarmingsenergie dan gemeten": "Model forecasts {} % less heating energy than measured",
+    "Model voorspelt {} % meer verwarmingsenergie dan gemeten": "Model forecasts {} % more heating energy than measured",
+    "{} dag(en) vergeleken, gemeten gemiddeld {} kWh/dag": "{} day(s) compared, measured {} kWh/day on average",
+    "{} dag(en), afwijking {} %": "{} day(s), difference {} %"});
+})();
