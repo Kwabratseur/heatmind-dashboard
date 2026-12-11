@@ -1803,6 +1803,32 @@ function renderGoals() {
       const w = document.createElement("p"); w.className = "warnline"; w.textContent = "Begin en eind zijn gelijk: er is geen nachtvenster."; nb.append(w); }
     if (nm && +nm.state <= 15) { const w = document.createElement("p"); w.className = "warnline"; w.textContent = `Ondergrens ${num(+nm.state, 1)} °C is erg laag (beginwaarde van de schuif?).`; nb.append(w); }
   }
+  // vooruitzien: voorverwarmen, voorkoelen, reageren op koufront/hittegolf (moprecont 1.1)
+  {
+    const AE = G.anticipation_entities || { preheat: "switch.mpc_heating_preheat", precool: "switch.mpc_heating_precool",
+      anticipate_cold_snap: "switch.mpc_heating_anticipate_cold_snap", anticipate_heatwave: "switch.mpc_heating_anticipate_heatwave" };
+    const AV = G.anticipation || {};
+    const isOn = k => cur(AE[k]) != null ? cur(AE[k]) === "on" : AV[k] !== false;
+    if (Object.values(AE).some(e => helperState(e).state != null) || G.anticipation) {
+      const vr = row("Vooruitzien"); vr.className = "act-sw";
+      sw(vr, "Voorverwarmen", AE.preheat, isOn("preheat"), "Voorverwarmen");
+      sw(vr, "Voorkoelen", AE.precool, isOn("precool"), "Voorkoelen");
+      sw(vr, "Koufront voorzien", AE.anticipate_cold_snap, isOn("anticipate_cold_snap"), "Koufront voorzien");
+      sw(vr, "Hittegolf voorzien", AE.anticipate_heatwave, isOn("anticipate_heatwave"), "Hittegolf voorzien");
+      const vn = document.createElement("p"); vn.className = "note"; vn.style.margin = "-4px 0 6px"; vn.dataset.k = "vn";
+      vn.textContent = "Voorverwarmen slaat warmte op voor een koude of dure periode; voorkoelen koelt vóór een hittegolf in goedkope uren. Uit = alleen reageren op het moment zelf.";
+      gs.append(vn);
+    }
+    const PE = G.pv_policy_entity || "select.mpc_heating_pv_policy";
+    if (helperState(PE).state != null || G.pv_policy) {
+      const PV = { auto: "Automatisch", self_consume: "Zelf gebruiken", export_first: "Netprijs" };
+      chips(row("Zon-overschot"), Object.keys(PV), effLive(PE, cur(PE), G.pv_policy || "auto"),
+        o => pick(PE, o, "select", "Zon-overschot: " + PV[o]), o => PV[o]);
+      const pn = document.createElement("p"); pn.className = "note"; pn.style.margin = "-4px 0 6px"; pn.dataset.k = "pvn";
+      pn.textContent = "Automatisch: eigen zonnestroom zelf gebruiken als terugleveren minder oplevert. Zelf gebruiken: altijd eerst zelf. Netprijs: plannen alsof er geen zon is. Het overschot per dag staat onder 7 dagen.";
+      gs.append(pn);
+    }
+  }
   if (prof === "Eigen") {
     const eb = document.createElement("div"); eb.className = "hbox"; eb.dataset.k = "Eigen"; gs.append(eb);
     const h3 = document.createElement("h3"); h3.textContent = "Eigen gewichten"; eb.append(h3);
