@@ -621,3 +621,16 @@
     "{} dag(en) vergeleken, gemeten gemiddeld {} kWh/dag": "{} day(s) compared, measured {} kWh/day on average",
     "{} dag(en), afwijking {} %": "{} day(s), difference {} %"});
 })();
+(function () {
+  const I = window.HM_I18N; if (!I) return;
+  Object.assign(I.P, {
+    "Zon: waar het overschot heen gaat": "Sun: where the surplus goes",
+    "zelf gebruiken als terugleveren minder oplevert": "use it myself when exporting earns less",
+    "altijd eerst zelf gebruiken": "always use it myself first",
+    "alleen op de netprijs plannen": "plan on the grid price only",
+    "Aan te passen in de opties (Energie).": "Change it in the options (Energy).",
+    " · vakantie": " · holiday", " tot ": " until "});
+  Object.assign(I.TPL, {
+    "{} kWh over: {} zelf (tapwater, EV), {} batterij, {} terug": "{} kWh surplus: {} self-used (hot water, EV), {} battery, {} exported",
+    "Beleid: {}. Aan te passen in de opties (Energie).": "Policy: {}. Change it in the options (Energy)."});
+})();
