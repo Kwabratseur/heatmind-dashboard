@@ -127,6 +127,25 @@
     "Warm water": "Hot water", "klaar voor het douchen": "ready for the showers", "Warm water voor het douchen": "Hot water for the showers", "vanavond": "tonight", "bijwarmen": "reheating", "let op": "note", "douches": "showers", "boost": "boost", "nog geen plan (volgt bij de volgende cyclus)": "no plan yet (comes with the next cycle)", "Klaar om": "Ready at", "Genoeg tot": "Enough until", "Klaar om (weekend)": "Ready at (weekend)", "Genoeg tot (weekend)": "Enough until (weekend)", "Douches per avond": "Showers per evening", "Minuten per douche": "Minutes per shower", "Boiler maximaal": "Boiler at most", "Douchen lauw onder": "Shower turns lukewarm below", "0 = leren uit de gemeten douches.": "0 = learn from the measured showers.", "Boven het maximum van de warmtepomp zonder element (boilerinstellingen) rekent het plan met het element.": "Above the heat pump's maximum without its element (boiler settings) the plan counts on the element.", "Het plan houdt de tank in het douchevenster boven deze temperatuur.": "The plan keeps the tank above this temperature during the shower window.", "Warm water klaar voor het douchen": "Hot water ready for the showers", ": de boost helpt": ": the boost helps",
     "Profiel": "Profile", "Luchtkwaliteit": "Air quality", "Comfortklasse (ATG": "Comfort class (ATG", "Nachtverlaging": "Night setback",
     "Doelen warmte": "Thermal goals",
+    "HAFO verbruik": "HAFO use",
+    "Naast HAEO en HAFO": "Next to HAEO and HAFO",
+    "alleen lezen; paarse stippellijnen in de grafieken": "read-only; purple dotted lines in the charts",
+    "HAEO: verschil in geplande lading": "HAEO: difference in planned charge",
+    "dezelfde richting": "same direction",
+    "HAFO: verbruik komende 24 u": "HAFO: use next 24 h",
+    "gemiddeld verschil": "average difference",
+    "HAEO: verwachte kosten": "HAEO: expected cost",
+    "7 dagen, met batterij": "7 days, with battery",
+    "Thermostaat + buitentemperatuur": "Thermostat + outdoor temperature",
+    "volledig model incl. eilandbedrijf": "full model incl. island operation",
+    "+ thuisbatterij, PV en EV-lader: alles elektrisch": "+ home battery, PV and EV charger: all electric",
+    "warmte en stroom samen gepland: batterij sturen, EV en flexibele lasten op prijs en zon": "heat and electricity planned together: battery control, EV and flexible loads on price and sun",
+    "Batterij-vermogen (schrijven)": "Battery power (write)",
+    "Thuisbatterij (laadtoestand + capaciteit)": "Home battery (charge + capacity)",
+    "PV-vermogen": "PV power",
+    "Mate van handel": "Trading level",
+    "zonnestroom": "solar",
+    "Vul de capaciteit in onder Opties → Energie zodra de batterij is aangesloten; dan telt hij mee in de autonomie en de stroomdoelen.": "Enter the capacity under Options → Energy once the battery is connected; then it counts in the autonomy and the electric goals.",
     "Energie per uur: zon, verbruik, batterij en net (kW)": "Energy per hour: solar, use, battery and grid (kW)",
     "huis + warmtepomp": "house + heat pump",
     "auto": "car",
@@ -705,7 +724,9 @@
       }
       return s;
     };
-    return s => (s && /\p{L}/u.test(s)) ? trTpl(String(s)).replace(re, m => P[m] ?? m) : s;
+    // an exact sentence wins over templates and words (a template matching inside a long sentence
+    // otherwise breaks it into half-translated words)
+    return s => (s && /\p{L}/u.test(s)) ? (P[String(s).trim()] ?? trTpl(String(s)).replace(re, m => P[m] ?? m)) : s;
   };
 })();
 (function () {

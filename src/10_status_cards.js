@@ -119,7 +119,7 @@
       const lvl = hl.level;
       const lt = hl.level_text;
       const levelText = lt && typeof lt === "object" ? (lt[lvl] || lt[String(lvl)] || "") : (lt || "");
-      const color = lvl >= 4 ? "var(--success-color, #43a047)" : lvl >= 2 ? "var(--info-color, #039be5)" : "var(--warning-color, #ffa600)";
+      const color = lvl >= 5 ? "var(--success-color, #2e7d32)" : lvl >= 4 ? "var(--success-color, #43a047)" : lvl >= 2 ? "var(--info-color, #039be5)" : "var(--warning-color, #ffa600)";
       const chips = lvl != null ? this._chip(`${this.T("Level", "Niveau")} ${lvl}`, color) : "";
       const order = { fail: 0, warn: 1, info: 2, ok: 3 };
       const checks = (hl.checks || []).slice().sort((a, b) => (order[a.status] ?? 2) - (order[b.status] ?? 2));

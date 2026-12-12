@@ -927,7 +927,7 @@ function renderOverview() {
     series: [{ name: "geladen", data: pastOnly(D.past.ev), color: C("water"), area: true, opacity: .35 }, { name: "plan", data: futOnly(D.future.ev_plan), color: C("water"), step: true, width: 1.6 }] });
   if (D.battery_kwh > 0) card({ title: "Thuisbatterij", tag: ["HAEO", ""], value: num(nv.bat_soc ?? last(D.past.bat_soc), 0), unit: `% van ${D.battery_kwh} kWh`, common,
     sub: "laadtoestand", series: [{ name: "SOC", data: pastOnly(D.past.bat_soc), color: C("price"), width: 1.8 }] });
-  else if (((D.level || {}).entities || []).some(e => e.role === "Thuisbatterij" && e.entity)) card({ title: "Thuisbatterij", tag: ["niet actief", ""], sub: "Zet <code>battery_capacity_kwh</code> in apps.yaml zodra de batterij is aangesloten; dan telt hij mee in de autonomie." });
+  else if (((D.level || {}).entities || []).some(e => e.role === "Thuisbatterij" && e.entity)) card({ title: "Thuisbatterij", tag: ["niet actief", ""], sub: "Vul de capaciteit in onder Opties → Energie zodra de batterij is aangesloten; dan telt hij mee in de autonomie en de stroomdoelen." });
   // island operation
   const a = D.autonomy;
   if (a) {
@@ -2057,7 +2057,7 @@ function batReason(r) {
     .replace("covers the house at", "dekt het huis bij").replace("back up to the safety/reserve floor", "terug tot de veiligheids-/reservegrens").replace("at the safety/reserve floor", "op de veiligheids-/reservegrens")
     .replace("no price gain after losses", "geen winst na verlies").replace("no surplus to store", "geen overschot om op te slaan")
     .replace("peak shaving", "piekbegrenzing").replace("the inverter runs the house, HeatMind writes nothing", "de omvormer draait het huis, HeatMind schrijft niets");
-  return `${head}: ${rest}`;
+  return `${head}: ${rest.replace(/(\d)\.(\d)/g, "$1,$2")}`;
 }
 function renderElectric() {
   const T = window.T || (v => v);
@@ -2082,7 +2082,7 @@ function renderElectric() {
     o => setNum(trE, { own_use: 0, bill: 0.5, arbitrage: 1 }[o], "Batterij: " + BAT_MODE[o]), o => T(BAT_MODE[o]));
   if (helperState(trE).state != null) {
     const tb = document.createElement("div"); tb.className = "hbox"; es.append(tb);
-    helperControl(tb, trE, T("Handel"), T("0 = alleen eigen zon opslaan · 0,5 = ook goedkoop uit het net laden · 1 = ook terugverkopen. Tussenwaarden: de drempel om uit het net te laden of terug te leveren zakt geleidelijk."));
+    helperControl(tb, trE, T("Mate van handel"), T("0 = alleen eigen zon opslaan · 0,5 = ook goedkoop uit het net laden · 1 = ook terugverkopen. Tussenwaarden: de drempel om uit het net te laden of terug te leveren zakt geleidelijk."));
   }
   note(BAT_MODE_TXT[mode] || "");
   const box = document.createElement("div"); box.className = "hbox"; es.append(box);
@@ -2121,22 +2121,36 @@ function renderElectric() {
     const common = { t, i0: 0, i1: n - 1, iNow, tickHours: 24 };
     chart({ ...common, into: ch, title: T("Batterijlading (kWh) en de grens eronder"), unit: " kWh", zero: true, fmt: x => num(x, 1), series: [
       { name: T("lading"), data: P.soc_kwh || [], color: C("pv"), width: 2.2, area: true, opacity: .18 },
-      { name: T("veiligheid + reserves"), data: P.floor_kwh || [], color: "#E2675A", width: 1.4, dash: "dash" }] });
+      { name: T("veiligheid + reserves"), data: P.floor_kwh || [], color: "#E2675A", width: 1.4, dash: "dash" },
+      ...(((B.compare || {}).soc || {}).kwh ? [{ name: "HAEO", data: B.compare.soc.kwh.map(v => v ?? null), color: "#B07CF0", width: 1.6, dash: "dot" }] : [])] });
     // one energy timeline: where the power comes from and goes to, hour by hour (#UI)
     const kw = a => (a || []).map(w => w / 1000);
     const ld = P.load_h || [], ev = P.ev_h || [], dhw = P.dhw_h || [];
     const house = ld.map((w, i) => Math.max(0, w - (ev[i] || 0) - (dhw[i] || 0)) / 1000);
     chart({ ...common, into: ch, title: T("Energie per uur: zon, verbruik, batterij en net (kW)"), unit: " kW", fmt: x => num(x, 1), series: [
-      ...(P.pv_h ? [{ name: T("zon"), data: kw(P.pv_h), color: C("pv"), area: true, opacity: .15, width: 1.4 }] : []),
+      ...(P.pv_h ? [{ name: T("zonnestroom"), data: kw(P.pv_h), color: C("pv"), area: true, opacity: .15, width: 1.4 }] : []),
       ...(ld.length ? [{ name: T("huis + warmtepomp"), data: house, color: C("heat"), width: 1.6 }] : []),
       ...(dhw.some(v => v > 0) ? [{ name: T("tapwater"), data: kw(dhw), color: C("water"), width: 1.2 }] : []),
       ...(ev.some(v => v > 0) ? [{ name: T("auto"), data: kw(ev), color: C("ev") || "#5B8DEF", width: 1.2 }] : []),
       { name: T("batterij (+ = laden)"), data: kw(P.plan_w), color: "#43A047", step: true, width: 2 },
-      { name: T("net (+ = afname)"), data: kw(P.grid_w), color: C("base"), step: true, width: 1.2, dash: "dash" }] });
+      { name: T("net (+ = afname)"), data: kw(P.grid_w), color: C("base"), step: true, width: 1.2, dash: "dash" },
+      ...(((B.compare || {}).load || {}).w ? [{ name: T("HAFO verbruik"), data: B.compare.load.w.map(v => v == null ? null : v / 1000), color: "#B07CF0", width: 1.4, dash: "dot" }] : [])] });
     if (P.buy_h || P.sell_h) chart({ ...common, into: ch, title: T("Koop- en verkoopprijs"), unit: " " + CUR() + "/kWh", fmt: x => num(x, 3), series: [
       ...(P.buy_h ? [{ name: T("koop"), data: P.buy_h, color: C("price"), step: true, width: 1.8 }] : []),
       ...(P.sell_h ? [{ name: T("verkoop"), data: P.sell_h, color: C("water"), step: true, width: 1.4 }] : [])] });
   } else ch.innerHTML = `<p class="note">${T("Nog geen batterijplan: dat volgt bij de volgende vooruitblik (elk uur).")}</p>`;
+  // ---- side by side with HAEO / HAFO when they are configured (read-only)
+  const CMPB = B.compare || {};
+  if (CMPB.soc || CMPB.load || CMPB.cost) {
+    const sec = document.createElement("section");
+    const li = (k, v) => `<li><span>${T(k)}</span><b>${v}</b></li>`;
+    sec.innerHTML = `<h2>${T("Naast HAEO en HAFO")} <span class="legend">${T("alleen lezen; paarse stippellijnen in de grafieken")}</span></h2><ul class="list">` +
+      (CMPB.soc ? li("HAEO: verschil in geplande lading", `${num(CMPB.soc.mean_abs_diff_kwh, 1)} kWh ${T("gemiddeld")} · ${num(100 * (CMPB.soc.same_direction || 0), 0)} % ${T("dezelfde richting")} (${CMPB.soc.hours} ${T("u")})`) : "") +
+      (CMPB.load ? li("HAFO: verbruik komende 24 u", `${num(CMPB.load.kwh_24h_other, 1)} kWh · HeatMind ${num(CMPB.load.kwh_24h_heatmind, 1)} kWh · ${T("gemiddeld verschil")} ${num(CMPB.load.mean_abs_diff_w, 0)} W`) : "") +
+      (CMPB.cost ? li("HAEO: verwachte kosten", `${CUR()} ${num(CMPB.cost.eur, 2)} · HeatMind ${CUR()} ${num(P.cost_with_eur, 2)} (${T("7 dagen, met batterij")})`) : "") +
+      `</ul>`;
+    ch.append(sec);
+  }
   // ---- trade-off: what each mix of trading and safety would save, against what it keeps for a power cut
   const TO = B.tradeoff || (P && P.tradeoff);
   if (TO && (TO.points || []).length) {
@@ -2709,7 +2723,8 @@ function renderHealth() {
   lv.entities = (D.level && D.level.entities) || rep.entities || [];
   const src = document.getElementById("healthSource");
   if (src) src.textContent = D.source ? "bron: " + D.source : "bron onbekend (geen source in mpc.json)";
-  $("#ladder").innerHTML = [0, 1, 2, 3, 4].map(i => `<div class="step ${i <= lv.level ? "on" : i === lv.level + 1 ? "next" : ""}">
+  const top = Math.max(5, lv.level || 0, ...Object.keys(lv.level_text || {}).map(Number).filter(Number.isFinite));
+  $("#ladder").innerHTML = Array.from({ length: top + 1 }, (_, i) => i).map(i => `<div class="step ${i <= lv.level ? "on" : i === lv.level + 1 ? "next" : ""}">
       <b>Niveau ${i}</b>${lv.level_text[i] || ""}<br><span>${lv.level_gains[i] || ""}</span>
       ${i === lv.level + 1 && lv.next.length ? `<br><span style="color:${C("sp")}">Nodig: ${lv.next.join(", ")}</span>` : ""}</div>`).join("");
   $("#checks").innerHTML = (D.health || []).map(h => `<li><span class="st ${h.status}"></span><div><b>${h.title}</b>

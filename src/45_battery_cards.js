@@ -12,7 +12,8 @@
       .replace(/now, up to ([\d.]+) later/, "nu, later tot $1").replace("covers the house at", "dekt het huis bij")
       .replace("back up to the safety/reserve floor", "terug tot de veiligheids-/reservegrens").replace("at the safety/reserve floor", "op de veiligheids-/reservegrens").replace("no price gain after losses", "geen winst na verlies")
       .replace("no surplus to store", "geen overschot om op te slaan").replace("peak shaving", "piekbegrenzing")
-      .replace("the inverter runs the house, HeatMind writes nothing", "de omvormer draait het huis, HeatMind schrijft niets");
+      .replace("the inverter runs the house, HeatMind writes nothing", "de omvormer draait het huis, HeatMind schrijft niets")
+      .replace(/(\d)\.(\d)/g, "$1,$2");
   };
 
   class HeatmindElectricGoalsCard extends HeatmindEntitiesWrap {
@@ -102,7 +103,9 @@
         row(this.T("Buy / sell now", "Koop / verkoop nu"), `${b.price_now != null ? cur(h, b.price_now, 3) : "–"} / ${b.sell_now != null ? cur(h, b.sell_now, 3) : "–"}`) +
         row(this.T("Stored energy cost", "Kostprijs opgeslagen"), v.avg_cost_eur_kwh != null ? `${cur(h, v.avg_cost_eur_kwh, 3)}/kWh${v.solar_share != null ? ` · ${n(100 * v.solar_share, 0)} % ${this.T("solar", "zon")}` : ""}` : "–") +
         row(this.T("Worth sold now / at the peak", "Waard verkocht / op de piek"), `${v.value_sell_eur != null ? cur(h, v.value_sell_eur, 2) : "–"} / ${v.value_peak_eur != null ? cur(h, v.value_peak_eur, 2) : "–"}`) +
-        (P.week_saving_eur != null ? row(this.T("Plan saves this week", "Plan bespaart deze week"), cur(h, P.week_saving_eur, 2)) : "") + `</table>`;
+        (P.week_saving_eur != null ? row(this.T("Plan saves this week", "Plan bespaart deze week"), cur(h, P.week_saving_eur, 2)) : "") +
+        ((b.compare || {}).soc ? row(this.T("HAEO plan differs", "HAEO-plan wijkt af"), `${n(b.compare.soc.mean_abs_diff_kwh, 1)} kWh · ${n(100 * (b.compare.soc.same_direction || 0), 0)} % ${this.T("same direction", "zelfde richting")}`) : "") +
+        ((b.compare || {}).load ? row(this.T("HAFO use 24 h", "HAFO-verbruik 24 u"), `${n(b.compare.load.kwh_24h_other, 1)} kWh · HeatMind ${n(b.compare.load.kwh_24h_heatmind, 1)} kWh`) : "") + `</table>`;
       const days = Math.max(1, Math.min(7, Number(c.days) || 2));
       const soc = (P.soc_kwh || []).slice(0, 24 * days), fl = (P.floor_kwh || []).slice(0, 24 * days);
       if (soc.length) body += HM.chart({ height: 120, zero: true, fmt: x => n(x, 0), series: [

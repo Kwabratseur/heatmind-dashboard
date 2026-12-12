@@ -247,3 +247,30 @@ def test_overview_battery_card_and_energy_timeline(browser):
         ctx.close()
         srv.shutdown()
         shutil.rmtree(root, ignore_errors=True)
+
+
+def test_haeo_hafo_comparison_and_level_five_ladder(browser):
+    """L5 has HAEO and HAFO next to HeatMind: the Electric tab shows the comparison (en/nl) with
+    the purple overlay series; the health ladder goes to level 5 and marks it."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    for lang, title, row in (("en", "Next to HAEO and HAFO", "HAFO: use next 24 h"),
+                             ("nl", "Naast HAEO en HAFO", "HAFO: verbruik komende 24 u")):
+        ctx, srv, root, frame, problems = _electric(browser, lang)
+        try:
+            txt = frame.locator("#eleccharts").inner_text()
+            assert title in txt and row in txt and "HAEO" in txt, txt[-800:]
+            tabs = frame.locator("#views button.tab")
+            for i in range(tabs.count()):
+                if tabs.nth(i).inner_text() in ("Health", "Gezondheid"):
+                    tabs.nth(i).click()
+            frame.wait_for_timeout(400)
+            lad = frame.locator("#ladder .step")
+            assert lad.count() == 6
+            assert "5" in lad.nth(5).inner_text()
+            m = BAD_TEXT.search(txt)
+            assert not m and not problems, (txt, problems)
+        finally:
+            ctx.close()
+            srv.shutdown()
+            shutil.rmtree(root, ignore_errors=True)

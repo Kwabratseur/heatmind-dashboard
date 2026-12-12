@@ -213,6 +213,7 @@ for (const [h, words] of [[en, ["Home battery", "Safety target", "plan only", "S
                           [nl, ["Thuisbatterij", "Veiligheidsdoel", "alleen plan", "Sturing aan", "Noodstroom nu", "Vandaag", "Daarna"]]])
   for (const w of words) if (!h.includes(w)) throw new Error(`missing '${w}': ` + h.slice(0, 600));
 if (!/<svg/.test(en)) throw new Error("no charge chart");
+if (!/HAEO plan differs/.test(en) || !/HAFO-verbruik 24 u/.test(nl)) throw new Error("comparison rows missing");
 if (/undefined|NaN|\[object Object\]|Infinity/.test(en + nl)) throw new Error("bad text: " + (en + nl).match(/.{60}(undefined|NaN|\[object Object\]|Infinity).{40}/));
 // power cut banner and no command
 const cut = card("en", Object.assign({}, bat, { backup: { active: true, hours_left: 9 }, cmd: null }));
@@ -234,6 +235,10 @@ card("en", bat, { days: 99 });
   const withB = JSON.stringify(await S.generate({}, h(bat))), without = JSON.stringify(await S.generate({}, h(null)));
   if (!withB.includes("heatmind-battery-card") || !withB.includes("heatmind-electric-goals-card")) throw new Error("strategy misses the battery cards");
   if (without.includes("heatmind-battery-card")) throw new Error("battery card without a battery");
+  // the battery card appears once per view (it was in Control and Electricity on the same view)
+  const ov = JSON.parse(withB).views.find(v => v.path === "overview");
+  const n = JSON.stringify(ov).split("heatmind-battery-card").length - 1;
+  if (n !== 1) throw new Error("battery card " + n + "x on the overview");
   console.log("ok");
 })().catch(e => { console.error(e); process.exit(1); });
 """

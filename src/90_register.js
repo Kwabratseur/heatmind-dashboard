@@ -24,8 +24,7 @@
       // row names truncated on wide screens and unreadable on a phone
       const overview = [
         ...(apiMsg ? [{ type: "grid", cards: [{ type: "markdown", content: "⚠️ " + apiMsg }] }] : []),
-        sec(T("Control", "Bediening"), [{ type: "custom:heatmind-control-card" }]
-          .concat(a.battery ? [{ type: "custom:heatmind-battery-card", days: 1 }] : [])),
+        sec(T("Control", "Bediening"), [{ type: "custom:heatmind-control-card" }]),
         sec(T("Comfort goals", "Comfortdoelen"), [{ type: "custom:heatmind-goals-card" }]),
         sec(T("Plan", "Plan"), [{ type: "custom:heatmind-plan-card" }]
           .concat(hide.has("history") ? [] : [{ type: "custom:heatmind-history-card" }])),
