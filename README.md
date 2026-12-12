@@ -2,6 +2,10 @@
 
 ![HeatMind dashboard](docs/images/hero.png)
 
+> 📖 **Setting up HeatMind? Follow the [step-by-step Setup guide](https://github.com/Kwabratseur/HeatMind/wiki/Setup-guide)** — every wizard screen and field explained.
+
+![Electricity page with the home battery](docs/images/electric.png)
+
 
 Lovelace cards and full UI pages for the **HeatMind (MoPreCont)** custom integration.
 

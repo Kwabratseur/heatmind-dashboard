@@ -4,6 +4,12 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+## v1.13.0
+- Battery texts consistent in English and Dutch (exact sentences no longer half-translated; decimal commas in Dutch reasons)
+- HAEO / HAFO next to HeatMind: planned charge and load as purple dotted lines and a comparison box; rows on the battery card
+- Health ladder shows level 5 (all electric)
+- The battery card no longer appears twice on the overview view
+
 ## v1.12.0
 - Overview: a battery card first in the grid (charge ring with safety floor and reserves, decision and why, next changes, backup time, today's money, 24 h charge over price, a warning when the battery does not follow); it opens Electric goals
 - Electric goals: one energy timeline (solar, house + heat pump, hot water, car, battery, grid)

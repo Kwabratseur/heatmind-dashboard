@@ -9,7 +9,7 @@
  *   custom:heatmind-plan-card     status, per-room plan and the next 36 h (price / heat pump)
  *   custom:heatmind-history-card  measured vs predicted vs setpoint per room (12–48 h)
  *   custom:heatmind-outlook-card  7-day outlook: cold snaps, comfort risks, EV, battery, island mode
- *   custom:heatmind-health-card   level 0–4 and the checks with what to do
+ *   custom:heatmind-health-card   level 0–5 and the checks with what to do
  *   custom:heatmind-sankey-card   heat balance (Sankey)          } the same drawing code as
  *   custom:heatmind-house-card    the house picture with flows    } the pages, in a card
  *   custom:heatmind-network-card  the RC network of the house     }
