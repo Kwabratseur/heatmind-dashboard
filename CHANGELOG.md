@@ -4,7 +4,16 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
-## Unreleased
+## v1.11.3 – v1.11.4
+- Goals page: *Anticipation* switches (pre-heat, pre-cool, cold snap, heatwave) and *Solar surplus* policy chips (#63)
+- Solar surplus per day on the MPC page (both outlook layouts) and in the 7-day outlook card (#62)
+- Page header: title, House button and source caption follow the HA language and update when it changes; the dashboard version shows on the MPC page too (#62)
+
+## v1.11.2
+- Outlook: solar surplus per day (own use, battery, export) and a holiday tag on the presence line (#61)
+- The dashboard waits for HeatMind to start instead of saying it is not set up (#60)
+
+## Earlier, unreleased notes
 - Charts without any data (ventilation on a house without a fan sensor) drew NaN / -Infinity axes; now an empty axis or 'no data'
 - Goals page: changing a time sent {value} to time.set_value, which Home Assistant rejects; it sends {time} now
 - Tests: every tab of the pages in Chromium per house profile (fixtures from HeatMind's harness), in Dutch and English

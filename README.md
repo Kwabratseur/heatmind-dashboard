@@ -36,7 +36,7 @@ Every card appears in **Add card** (search "HeatMind") with a preview and a visu
 | `custom:heatmind-goals-card` | profile, comfort class, comfort band, air quality, away drop, preference per room (optional: the own profile's weights) | native rows |
 | `custom:heatmind-plan-card` | in control or shadow, per room now vs setpoint, kWh and cost vs the normal schedule, price and heat pump for the next 36 h | "Plan again" |
 | `custom:heatmind-history-card` | per room: measured, the setpoint applied, what the model predicted 1 h / 6 h earlier, and the plan ahead | pick the room in the card |
-| `custom:heatmind-outlook-card` | next 7 days: cold snaps, comfort risks, best charging times, battery, hours warm enough in a power cut | "Recalculate" |
+| `custom:heatmind-outlook-card` | next 7 days: cold snaps, comfort risks, best charging times, battery, solar surplus per day (own use, battery, export), hours warm enough in a power cut | "Recalculate" |
 | `custom:heatmind-health-card` | level 0–4 and every check with what to do; checks that are fine are folded away | "Fit the model now", "Check again" |
 | `custom:heatmind-house-card` | the house picture with rooms, radiators and heat flows | click a room or value for its details |
 | `custom:heatmind-sankey-card` | the heat balance: where the heat comes from and where it goes | |
@@ -46,7 +46,15 @@ Every card appears in **Add card** (search "HeatMind") with a preview and a visu
 Sankey and RC-network cards use the same drawing code as the pages, so they always match.
 
 The cards follow your Home Assistant theme and language (English or Dutch); texts that come from
-the integration are translated with the same table as the pages.
+the integration are translated with the same table as the pages. The page header (title, House/MPC
+buttons, source and dashboard version) follows the language too and switches without a reload.
+
+On the Control (MPC) page, **Goals** has an *Anticipation* row (pre-heat, pre-cool, anticipate cold
+snaps, anticipate heatwaves; all on by default) and a *Solar surplus* row (Automatic / Use it
+yourself / Grid price). They are the HeatMind entities `switch.mpc_heating_preheat`,
+`switch.mpc_heating_precool`, `switch.mpc_heating_anticipate_cold_snap`,
+`switch.mpc_heating_anticipate_heatwave` and `select.mpc_heating_pv_policy` (HeatMind ≥ 1.29),
+so they also work in your own cards and automations.
 
 ### A ready-made dashboard
 
