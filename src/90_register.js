@@ -24,7 +24,8 @@
       // row names truncated on wide screens and unreadable on a phone
       const overview = [
         ...(apiMsg ? [{ type: "grid", cards: [{ type: "markdown", content: "⚠️ " + apiMsg }] }] : []),
-        sec(T("Control", "Bediening"), [{ type: "custom:heatmind-control-card" }]),
+        sec(T("Control", "Bediening"), [{ type: "custom:heatmind-control-card" }]
+          .concat(a.battery ? [{ type: "custom:heatmind-battery-card", days: 1 }] : [])),
         sec(T("Comfort goals", "Comfortdoelen"), [{ type: "custom:heatmind-goals-card" }]),
         sec(T("Plan", "Plan"), [{ type: "custom:heatmind-plan-card" }]
           .concat(hide.has("history") ? [] : [{ type: "custom:heatmind-history-card" }])),
@@ -100,7 +101,7 @@
     ["heatmind-battery-card", "HeatMind — home battery", "Charge, decision and why, value of the stored energy, 7-day charge with safety floor, power cut"],
     ["heatmind-electric-goals-card", "HeatMind — electric goals", "Battery control, mode, safety target, backup hours, reserves, solar policy"],
     ["heatmind-outlook-card", "HeatMind — next 7 days", "Cold snaps, comfort risks, charging times, power-cut outlook"],
-    ["heatmind-health-card", "HeatMind — health", "Level 0–4 and what to do about each check"],
+    ["heatmind-health-card", "HeatMind — health", "Level 0–5 and what to do about each check"],
     ["heatmind-house-card", "HeatMind — house view", "The house picture with rooms, radiators and heat flows"],
     ["heatmind-sankey-card", "HeatMind — heat balance", "Where the heat comes from and where it goes (Sankey)"],
     ["heatmind-network-card", "HeatMind — RC network", "The thermal model of the house as a network"],

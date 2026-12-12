@@ -209,14 +209,19 @@ function card(lang, b, extra) {
   return c.shadowRoot.innerHTML;
 }
 const en = card("en", bat), nl = card("nl", bat);
-for (const [h, words] of [[en, ["Home battery", "Safety target", "plan only", "Start control"]],
-                          [nl, ["Thuisbatterij", "Veiligheidsdoel", "alleen plan", "Sturing aan"]]])
+for (const [h, words] of [[en, ["Home battery", "Safety target", "plan only", "Start control", "Backup now", "Today", "Then"]],
+                          [nl, ["Thuisbatterij", "Veiligheidsdoel", "alleen plan", "Sturing aan", "Noodstroom nu", "Vandaag", "Daarna"]]])
   for (const w of words) if (!h.includes(w)) throw new Error(`missing '${w}': ` + h.slice(0, 600));
 if (!/<svg/.test(en)) throw new Error("no charge chart");
 if (/undefined|NaN|\[object Object\]|Infinity/.test(en + nl)) throw new Error("bad text: " + (en + nl).match(/.{60}(undefined|NaN|\[object Object\]|Infinity).{40}/));
 // power cut banner and no command
 const cut = card("en", Object.assign({}, bat, { backup: { active: true, hours_left: 9 }, cmd: null }));
 if (!/power cut/.test(cut) || !/9 h left/.test(cut)) throw new Error("backup banner missing: " + cut.slice(0, 600));
+// the rails: a follow warning
+const warn = (() => { const c = new defs["heatmind-battery-card"](); c._config = {};
+  c._hass = { language: "en", states: { "sensor.mpc_heating_status": { state: "active", attributes: { api: 2, battery: bat,
+    battery_rails: { battery_follow: { setpoint: 3000, actual: 0, misses: 2 } } } } } }; c._render(); return c.shadowRoot.innerHTML; })();
+if (!/Not following: 3,?000 W asked/.test(warn)) throw new Error("follow warning missing: " + warn.slice(0, 500));
 // no battery configured: a hint, no crash
 const none = card("en", null);
 if (!/No home battery configured/.test(none)) throw new Error("no-battery hint missing");

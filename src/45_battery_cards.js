@@ -70,10 +70,31 @@
       if (b.backup && b.backup.active)
         body += `<div class="row"><ha-icon icon="mdi:transmission-tower-off" style="color:var(--error-color,#db4437)"></ha-icon><div class="txt"><div class="ttl">${this.T("Running on the battery", "Op de batterij")}</div><div class="det">` +
           (b.backup.hours_left != null ? this.T(`about ${b.backup.hours_left} h left at the current use; rooms at the backup temperature`, `nog ongeveer ${b.backup.hours_left} u bij het huidige verbruik; kamers op de noodtemperatuur`) : "") + `</div></div></div>`;
-      body += `<div class="row"><ha-icon icon="mdi:home-battery" style="color:var(--primary-color)"></ha-icon><div class="txt">` +
-        `<div class="ttl">${b.soc_pct != null ? n(b.soc_pct, 0) + " %" : "–"} · ${n(b.soc_kwh, 1)} / ${n(b.cap_kwh, 0)} kWh</div>` +
-        `<div class="det">${p > 50 ? this.T("charging", "laden") : p < -50 ? this.T("discharging", "ontladen") : this.T("holding", "vasthouden")}` +
-        `${Math.abs(p) > 50 ? " " + n(Math.abs(p) / 1000, 1) + " kW" : ""} — ${HM.esc(batReasonT(h, (b.now || {}).reason))}</div></div></div>`;
+      // charge ring: the charge, the safety floor (red) and the reserves (amber) on the rim
+      const ring = (() => {
+        const R = 26, C = 2 * Math.PI * R, f = v => Math.max(0, Math.min(1, (v || 0) / 100));
+        const res = 100 * ((b.reserve_ev_kwh || 0) + (b.reserve_flex_kwh || 0)) / (b.cap_kwh || 1);
+        const cut = b.backup && b.backup.active, col = cut ? "var(--error-color,#db4437)" : "var(--primary-color)";
+        const seg = (a, z, c, w) => `<circle cx="32" cy="32" r="${R}" fill="none" stroke="${c}" stroke-width="${w}" stroke-dasharray="${(f(z) - f(a)) * C} ${C}" stroke-dashoffset="${-f(a) * C}" transform="rotate(-90 32 32)"/>`;
+        return `<svg viewBox="0 0 64 64" width="64" height="64"><circle cx="32" cy="32" r="${R}" fill="none" stroke="var(--divider-color,#444)" stroke-width="7"/>` +
+          seg(0, b.soc_pct, col, 7) + seg(0, b.safety_pct, "var(--error-color,#db4437)", 3) + (res > 0 ? seg(b.safety_pct, b.safety_pct + res, "var(--warning-color,#ffa600)", 3) : "") +
+          `<text x="32" y="37" text-anchor="middle" font-size="14" font-weight="700" fill="var(--primary-text-color)">${b.soc_pct != null ? n(b.soc_pct, 0) : "–"}%</text></svg>`;
+      })();
+      const DIR = { charge: this.T("charge", "laden"), discharge: this.T("discharge", "ontladen"), hold: this.T("hold", "vasthouden") };
+      const nxt = (b.next || []).slice(1, 4).map(x => `${HM.time ? HM.time(h, x.t) : new Date(x.t * 1000).toTimeString().slice(0, 5)} ${DIR[x.dir]}${Math.abs(x.power_w) > 50 ? " " + n(Math.abs(x.power_w) / 1000, 1) + " kW" : ""}`).join(" · ");
+      body += `<div class="row" style="align-items:center">${ring}<div class="txt">` +
+        `<div class="ttl">${p > 50 ? "▲ " + this.T("charging", "laden") : p < -50 ? "▼ " + this.T("discharging", "ontladen") : "■ " + this.T("holding", "vasthouden")}` +
+        `${Math.abs(p) > 50 ? " " + n(Math.abs(p) / 1000, 1) + " kW" : ""} · ${n(b.soc_kwh, 1)} / ${n(b.cap_kwh, 0)} kWh</div>` +
+        `<div class="det">${HM.esc(batReasonT(h, (b.now || {}).reason))}</div>` +
+        (nxt ? `<div class="det">${this.T("Then", "Daarna")}: ${nxt}</div>` : "") + `</div></div>`;
+      const td = b.today || {}, rails = HM.attr(h, HM.STATUS).battery_rails || {};
+      if (rails.battery_disabled || (rails.battery_follow && rails.battery_follow.misses))
+        body += `<div class="row"><ha-icon icon="mdi:alert" style="color:var(--error-color,#db4437)"></ha-icon><div class="txt"><div class="det">` +
+          (rails.battery_disabled ? this.T("Battery control was switched off: the battery did not follow the setpoint.", "Batterijsturing uitgezet: de batterij volgde het setpoint niet.")
+            : this.T(`Not following: ${n(rails.battery_follow.setpoint, 0)} W asked, ${n(rails.battery_follow.actual, 0)} W measured`, `Volgt niet: ${n(rails.battery_follow.setpoint, 0)} W gevraagd, ${n(rails.battery_follow.actual, 0)} W gemeten`)) + `</div></div></div>`;
+      body += `<table class="t">` +
+        row(this.T("Backup now", "Noodstroom nu"), b.backup_hours_now != null ? `${n(b.backup_hours_now, 0)} ${this.T("h", "u")}` : "–") +
+        row(this.T("Today", "Vandaag"), `${cur(h, (td.saved_eur || 0) + (td.sold_eur || 0), 2)}${td.sold_eur ? ` (${this.T("sold", "verkocht")} ${cur(h, td.sold_eur, 2)})` : ""}`) + `</table>`;
       body += `<table class="t">` +
         row(this.T("Safety target", "Veiligheidsdoel"), `${n(b.safety_pct, 0)} %${b.backup_hours ? ` · ${n(b.backup_hours, 0)} ${this.T("h backup", "u noodstroom")}` : ""}`) +
         (b.reserve_ev_kwh ? row(this.T("Reserve car", "Reserve auto"), `${n(b.reserve_ev_kwh, 1)} kWh`) : "") +
@@ -87,6 +108,7 @@
       if (soc.length) body += HM.chart({ height: 120, zero: true, fmt: x => n(x, 0), series: [
         { data: soc, color: "var(--primary-color)", width: 2, area: true },
         { data: fl, color: "var(--error-color,#db4437)", width: 1.2, dash: "4 3" }] }) +
+        ((P.buy_h || []).length ? HM.chart({ height: 42, fmt: x => cur(h, x, 2), series: [{ data: (P.buy_h || []).slice((b.now || {}).hour || 0, ((b.now || {}).hour || 0) + 24 * days), color: "var(--secondary-text-color)", width: 1.2, step: true }] }) : "") +
         `<div class="det" style="font-size:11px;opacity:.75">${this.T(`charge over the next ${days} days (kWh); dashed = safety + reserves`, `lading komende ${days} dagen (kWh); gestreept = veiligheid + reserves`)}</div>`;
       this._shell(title, chips, "", body, [{ id: "ctl", label: b.control ? this.T("Stop control", "Sturing uit") : this.T("Start control", "Sturing aan"),
         icon: "mdi:battery-sync", run: () => HM.service(this, h, "switch", b.control ? "turn_off" : "turn_on", { entity_id: "switch.mpc_heating_battery_control" }) }]);
