@@ -4,6 +4,11 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+## v1.12.0
+- Overview: a battery card first in the grid (charge ring with safety floor and reserves, decision and why, next changes, backup time, today's money, 24 h charge over price, a warning when the battery does not follow); it opens Electric goals
+- Electric goals: one energy timeline (solar, house + heat pump, hot water, car, battery, grid)
+- Battery card: ring, next changes, backup now, today, price under the chart, follow warning; also on the strategy's main view
+
 ## v1.11.5
 - **Electric goals** tab: battery control, trading slider, safety/backup hours/reserves, now and why, stored-energy value, 7-day charge/plan/prices, trade-off chart (click to apply), next 24 h, appliance windows, power-cut banner (#65)
 - Cards: `heatmind-battery-card`, `heatmind-electric-goals-card`; the strategy adds an Electricity section with a battery (#65)

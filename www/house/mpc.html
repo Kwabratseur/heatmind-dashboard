@@ -747,6 +747,52 @@ function cycleKpi(k, cy) {
     `compressor, gemiddeld 7 dagen (laatste 24 u ${cy ? cy.last24 : "–"}); ${cmp}`, avg != null && avg > 24 ? "warn" : better ? "good" : ""];
 }
 
+
+// ---------- overview: the battery at a glance (charge ring with the floor, decision and why, next
+// changes, backup time, today's money, 24 h charge over price, a warning when it does not follow)
+function batRing(soc, safety, reserve, edge) {
+  const R = 30, C = 2 * Math.PI * R, f = v => Math.max(0, Math.min(1, (v || 0) / 100));
+  const seg = (a, b, col, w) => `<circle cx="38" cy="38" r="${R}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${(f(b) - f(a)) * C} ${C}" stroke-dashoffset="${-f(a) * C}" transform="rotate(-90 38 38)"/>`;
+  return `<svg viewBox="0 0 76 76" width="76" height="76" role="img" aria-label="${num(soc, 0)} %">` +
+    `<circle cx="38" cy="38" r="${R}" fill="none" stroke="var(--grid)" stroke-width="8"/>` +
+    seg(0, soc, edge, 8) + seg(0, safety, "#E2675A", 3) + (reserve > 0 ? seg(safety, safety + reserve, "#E8B04A", 3) : "") +
+    `<text x="38" y="43" text-anchor="middle" font-size="16" font-weight="700" fill="var(--txt)">${soc == null ? "–" : num(soc, 0)}%</text></svg>`;
+}
+function batteryOverviewCard() {
+  const B = D.battery;
+  if (!B || B.cap_kwh == null) return;
+  const T = window.T || (v => v), R = D.battery_rails || {}, P = B.plan || {}, td = B.today || {};
+  const p = (B.now || {}).power_w || 0, cut = (B.backup || {}).active;
+  const edge = cut ? "#E2675A" : "var(--pv, #E8C468)";
+  const resPct = 100 * ((B.reserve_ev_kwh || 0) + (B.reserve_flex_kwh || 0)) / B.cap_kwh;
+  const dir = p > 50 ? `▲ ${T("laden")} ${num(p / 1000, 1)} kW` : p < -50 ? `▼ ${T("ontladen")} ${num(-p / 1000, 1)} kW` : `■ ${T("vasthouden")}`;
+  const nxt = (B.next || []).slice(1, 4).map(n => `${fmtT(n.t * 1000)} ${T({ charge: "laden", discharge: "ontladen", hold: "vasthouden" }[n.dir])}${Math.abs(n.power_w) > 50 ? " " + num(Math.abs(n.power_w) / 1000, 1) + " kW" : ""}`).join(" · ");
+  let warn = "";
+  if (R.battery_disabled) warn = T("Batterijsturing uitgezet: de batterij volgde het setpoint niet.");
+  else if (R.battery_follow && R.battery_follow.misses) warn = `${T("Batterij volgt niet")}: ${num(R.battery_follow.setpoint, 0)} W ${T("gevraagd")}, ${num(R.battery_follow.actual, 0)} W ${T("gemeten")}`;
+  // 24 h: charge line over the price bars
+  let mini = "";
+  const soc = (P.soc_kwh || []).slice((B.now || {}).hour || 0, ((B.now || {}).hour || 0) + 24), pr = (P.buy_h || []).slice((B.now || {}).hour || 0, ((B.now || {}).hour || 0) + 24);
+  if (soc.length > 2) {
+    const W = 260, H = 46, mx = Math.max(...pr, 0.01), X = i => i / (soc.length - 1) * W;
+    mini = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none">` +
+      pr.map((v, i) => `<rect x="${X(i) - W / soc.length / 2}" y="${H - v / mx * H * .9}" width="${W / soc.length * .8}" height="${v / mx * H * .9}" fill="var(--price, #8C7AE6)" opacity=".25"/>`).join("") +
+      `<polyline fill="none" stroke="${edge}" stroke-width="2" points="${soc.map((v, i) => X(i) + "," + (H - v / B.cap_kwh * (H - 4) - 2)).join(" ")}"/>` +
+      `<line x1="0" x2="${W}" y1="${H - (B.safety_pct / 100) * (H - 4) - 2}" y2="${H - (B.safety_pct / 100) * (H - 4) - 2}" stroke="#E2675A" stroke-dasharray="3 3"/></svg>`;
+  }
+  const c = document.createElement("div");
+  c.className = "card batcard";
+  c.setAttribute("role", "button"); c.tabIndex = 0;
+  c.onclick = () => { ui.view = "electric"; header(); render(); scrollTo(0, 0); };
+  c.innerHTML = `<div class="top"><h3>${T("Thuisbatterij")}</h3><span class="tag ${cut ? "bad" : B.control ? "mpc" : ""}">${cut ? T("stroomstoring") : B.control ? T("stuurt") : T("alleen plan")}</span></div>` +
+    `<div style="display:flex;gap:10px;align-items:center">${batRing(B.soc_pct, B.safety_pct, resPct, edge)}<div style="min-width:0">` +
+    `<div style="font-weight:600">${dir}</div><div class="sub" style="white-space:normal">${batReason((B.now || {}).reason)}</div>` +
+    (nxt ? `<div class="sub">${T("Daarna")}: ${nxt}</div>` : "") + `</div></div>` +
+    `<div class="sub">${T("Noodstroom nu")}: ${B.backup_hours_now != null ? num(B.backup_hours_now, 0) + " " + T("u") : "–"} · ${T("vandaag")}: ${CUR()} ${num((td.saved_eur || 0) + (td.sold_eur || 0), 2)}${td.sold_eur ? ` (${T("verkocht")} ${CUR()} ${num(td.sold_eur, 2)})` : ""}` +
+    `${P.week_saving_eur != null ? ` · ${T("week")}: ${CUR()} ${num(P.week_saving_eur, 2)}` : ""}</div>` +
+    mini + (warn ? `<div class="warnline" style="margin-top:4px">${warn}</div>` : "");
+  $("#overview").prepend(c);
+}
 function renderOverview() {
   const t = axis(), iNow = D.n_past;
   const back = innerWidth < 700 ? 12 : 24;
@@ -759,6 +805,7 @@ function renderOverview() {
     : D.mode === "active" ? (auth(id) < .95 ? [`MPC ${Math.round(auth(id) * 100)} %`, "mpc"] : ["MPC", "mpc"])
     : D.mode === "fallback" ? ["terugval", "bad"] : ["schaduw", ""];
   $("#overview").innerHTML = "";
+  try { batteryOverviewCard(); } catch (e) { console.warn("battery card", e); }
   const nv = D.now_values || {};
   const pick = (arr, i, fb) => (arr && arr[i] != null) ? arr[i] : fb;
   D.zones.forEach((z, zi) => {
@@ -2014,7 +2061,7 @@ function batReason(r) {
 }
 function renderElectric() {
   const T = window.T || (v => v);
-  const B = D.battery || {}, O = D.outlook || {}, P = B.plan && B.plan.plan_w ? B.plan : (O.battery || {});
+  const B = D.battery || {}, O = D.outlook || {}, P = Object.assign({}, O.battery || {}, B.plan || {});
   const G = D.goals || {}, E = G.battery_entities || {};
   const es = $("#elecset"); es.innerHTML = "";
   const row = (label) => { const r = document.createElement("div"); r.className = "goalrow"; r.innerHTML = `<span>${T(label)}</span>`;
@@ -2075,9 +2122,17 @@ function renderElectric() {
     chart({ ...common, into: ch, title: T("Batterijlading (kWh) en de grens eronder"), unit: " kWh", zero: true, fmt: x => num(x, 1), series: [
       { name: T("lading"), data: P.soc_kwh || [], color: C("pv"), width: 2.2, area: true, opacity: .18 },
       { name: T("veiligheid + reserves"), data: P.floor_kwh || [], color: "#E2675A", width: 1.4, dash: "dash" }] });
-    chart({ ...common, into: ch, title: T("Batterijplan (kW, + = laden) en netafname"), unit: " kW", fmt: x => num(x, 1), series: [
-      { name: T("batterij"), data: (P.plan_w || []).map(w => w / 1000), color: C("pv"), step: true, width: 1.8 },
-      { name: T("net (+ = afname)"), data: (P.grid_w || []).map(w => w / 1000), color: C("base"), step: true, width: 1.2 }] });
+    // one energy timeline: where the power comes from and goes to, hour by hour (#UI)
+    const kw = a => (a || []).map(w => w / 1000);
+    const ld = P.load_h || [], ev = P.ev_h || [], dhw = P.dhw_h || [];
+    const house = ld.map((w, i) => Math.max(0, w - (ev[i] || 0) - (dhw[i] || 0)) / 1000);
+    chart({ ...common, into: ch, title: T("Energie per uur: zon, verbruik, batterij en net (kW)"), unit: " kW", fmt: x => num(x, 1), series: [
+      ...(P.pv_h ? [{ name: T("zon"), data: kw(P.pv_h), color: C("pv"), area: true, opacity: .15, width: 1.4 }] : []),
+      ...(ld.length ? [{ name: T("huis + warmtepomp"), data: house, color: C("heat"), width: 1.6 }] : []),
+      ...(dhw.some(v => v > 0) ? [{ name: T("tapwater"), data: kw(dhw), color: C("water"), width: 1.2 }] : []),
+      ...(ev.some(v => v > 0) ? [{ name: T("auto"), data: kw(ev), color: C("ev") || "#5B8DEF", width: 1.2 }] : []),
+      { name: T("batterij (+ = laden)"), data: kw(P.plan_w), color: "#43A047", step: true, width: 2 },
+      { name: T("net (+ = afname)"), data: kw(P.grid_w), color: C("base"), step: true, width: 1.2, dash: "dash" }] });
     if (P.buy_h || P.sell_h) chart({ ...common, into: ch, title: T("Koop- en verkoopprijs"), unit: " " + CUR() + "/kWh", fmt: x => num(x, 3), series: [
       ...(P.buy_h ? [{ name: T("koop"), data: P.buy_h, color: C("price"), step: true, width: 1.8 }] : []),
       ...(P.sell_h ? [{ name: T("verkoop"), data: P.sell_h, color: C("water"), step: true, width: 1.4 }] : [])] });

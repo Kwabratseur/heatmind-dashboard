@@ -222,3 +222,28 @@ def test_electric_goals_controls_send_calls_home_assistant_accepts(browser):
         ctx.close()
         srv.shutdown()
         shutil.rmtree(root, ignore_errors=True)
+
+
+def test_overview_battery_card_and_energy_timeline(browser):
+    """L5: the overview starts with the battery card (ring, decision, next changes, backup time) that
+    opens Electric goals; the Electric tab has the one energy timeline."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", "en")
+    try:
+        frame.wait_for_selector("#overview .batcard", timeout=10000)
+        txt = frame.locator("#overview .batcard").inner_text()
+        for w in ("Home battery", "Then", "Backup now", "today"):
+            assert w in txt, (w, txt)
+        assert frame.locator("#overview .batcard svg").count() >= 2       # ring + 24 h line
+        assert frame.locator("#overview .card").first.get_attribute("class") == "card batcard"
+        frame.locator("#overview .batcard").click()
+        frame.wait_for_timeout(600)
+        assert frame.locator("#electric").is_visible()
+        assert "Energy per hour: solar, use, battery and grid" in frame.locator("#eleccharts").inner_text()
+        m = BAD_TEXT.search(txt)
+        assert not m and not problems, (txt, problems)
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
