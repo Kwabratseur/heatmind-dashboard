@@ -160,3 +160,65 @@ def test_goals_page_sends_calls_home_assistant_accepts(browser):
         ctx.close()
         srv.shutdown()
         shutil.rmtree(root, ignore_errors=True)
+
+
+def _electric(browser, lang):
+    ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
+    frame.wait_for_selector("#views button.tab")
+    tabs = frame.locator("#views button.tab")
+    names = [tabs.nth(i).inner_text() for i in range(tabs.count())]
+    i = next(k for k, n in enumerate(names) if n in ("Electric goals", "Doelen stroom"))
+    tabs.nth(i).click()
+    frame.wait_for_timeout(700)
+    return ctx, srv, root, frame, problems
+
+
+def test_electric_goals_tab_shows_plan_why_and_tradeoff(browser):
+    """The all-electric fixture (HeatMind harness L5): the Electric goals tab shows the battery now,
+    the reasons, the 7-day charts and the trade-off chart, in English and Dutch, without bad text."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    for lang, words in (("en", ["Battery control", "Battery use", "Decision this hour", "Trade-off"]),
+                        ("nl", ["Batterijsturing", "Gebruik van de batterij", "Besluit dit uur", "Afweging"])):
+        ctx, srv, root, frame, problems = _electric(browser, lang)
+        try:
+            txt = frame.locator("#electric").inner_text()
+            for w in words:
+                assert w in txt, (lang, w)
+            assert frame.locator("#eleccharts section").count() >= 3
+            assert frame.locator("#elecwhy li").count() >= 1
+            assert frame.locator(".topt").count() == 15
+            m = BAD_TEXT.search(txt)
+            assert not m, txt[max(0, m.start() - 80):m.end() + 40]
+            assert not problems, problems
+        finally:
+            ctx.close()
+            srv.shutdown()
+            shutil.rmtree(root, ignore_errors=True)
+
+
+def test_electric_goals_controls_send_calls_home_assistant_accepts(browser):
+    """The trading presets and a click on a trade-off point set the HeatMind numbers with
+    number.set_value {entity_id, value}; the control switch uses switch.turn_on."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    ctx, srv, root, frame, problems = _electric(browser, "en")
+    try:
+        frame.locator("#elecset button.chip", has_text="Arbitrage").click()
+        frame.wait_for_timeout(200)
+        frame.locator(".topt").nth(0).click()
+        frame.wait_for_timeout(200)
+        calls = frame.page.evaluate("() => window.calls")
+        nums = [c for c in calls if c[0] == "number" and c[1] == "set_value"]
+        assert ["number", "set_value", {"entity_id": "number.mpc_heating_battery_trading", "value": 1}] in nums, calls
+        ents = {c[2]["entity_id"] for c in nums}
+        assert {"number.mpc_heating_battery_trading", "number.mpc_heating_battery_safety"} <= ents
+        assert all(set(c[2]) == {"entity_id", "value"} for c in nums)
+        frame.locator("#elecset .goalrow", has_text="Battery control").locator("button, input, .sw").first.click()
+        frame.wait_for_timeout(200)
+        calls = frame.page.evaluate("() => window.calls")
+        assert any(c[0] == "switch" and c[2].get("entity_id") == "switch.mpc_heating_battery_control" for c in calls), calls
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
