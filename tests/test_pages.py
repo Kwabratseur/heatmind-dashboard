@@ -103,7 +103,10 @@ def test_every_tab_of_the_mpc_page(browser, profile, lang):
     try:
         frame.wait_for_selector("#views button.tab", timeout=10000)
         n = frame.locator("#views button.tab").count()
-        assert n == TABS, f"{n} tabs"
+        with open(os.path.join(FIX, profile, "mpc.json")) as fh:
+            m = json.load(fh)
+        want = TABS + (1 if (m.get("battery") or (m.get("outlook") or {}).get("battery")) else 0)   # + Electric goals
+        assert n == want, f"{n} tabs"
         for i in range(n):
             tab = frame.locator("#views button.tab").nth(i)
             name = tab.inner_text()

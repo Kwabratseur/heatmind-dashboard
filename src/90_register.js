@@ -30,6 +30,7 @@
           .concat(hide.has("history") ? [] : [{ type: "custom:heatmind-history-card" }])),
         sec(T("Status", "Status"), [{ type: "custom:heatmind-health-card" }]
           .concat(a.outlook && !hide.has("outlook") ? [{ type: "custom:heatmind-outlook-card" }] : [])),
+        ...(a.battery ? [sec(T("Electricity", "Stroom"), [{ type: "custom:heatmind-battery-card" }, { type: "custom:heatmind-electric-goals-card" }])] : []),
       ];
       const pageViews = config.pages === false ? [] : [
         { title: T("Control (MPC)", "Regeling (MPC)"), path: "mpc", icon: "mdi:chart-timeline-variant", panel: true,
@@ -77,6 +78,8 @@
   define("heatmind-card", HeatmindCardLegacy);
   define("heatmind-history-card", HeatmindHistoryCard);
   define("heatmind-outlook-card", HeatmindOutlookCard);
+  define("heatmind-electric-goals-card", HeatmindElectricGoalsCard);
+  define("heatmind-battery-card", HeatmindBatteryCard);
   define("heatmind-health-card", HeatmindHealthCard);
   define("heatmind-house-card", HeatmindHouseViewCard);
   define("heatmind-sankey-card", HeatmindSankeyCard);
@@ -94,6 +97,8 @@
     ["heatmind-goals-card", "HeatMind — comfort goals", "Profile, comfort class, air quality and the preference per room"],
     ["heatmind-plan-card", "HeatMind — plan", "What HeatMind does now: per room, cost and the next 36 h"],
     ["heatmind-history-card", "HeatMind — room history", "Measured vs predicted vs setpoint per room"],
+    ["heatmind-battery-card", "HeatMind — home battery", "Charge, decision and why, value of the stored energy, 7-day charge with safety floor, power cut"],
+    ["heatmind-electric-goals-card", "HeatMind — electric goals", "Battery control, mode, safety target, backup hours, reserves, solar policy"],
     ["heatmind-outlook-card", "HeatMind — next 7 days", "Cold snaps, comfort risks, charging times, power-cut outlook"],
     ["heatmind-health-card", "HeatMind — health", "Level 0–4 and what to do about each check"],
     ["heatmind-house-card", "HeatMind — house view", "The house picture with rooms, radiators and heat flows"],
