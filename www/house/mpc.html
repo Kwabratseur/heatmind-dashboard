@@ -2187,7 +2187,7 @@ function renderElectric() {
     svg += `</svg>`;
     const sec = document.createElement("section");
     sec.innerHTML = `<h2>${T("Afweging: besparen of achter de hand houden")} <span class="legend">` +
-      `<span><i style="border-top-color:hsl(200,70%,60%)"></i>${T("eigen verbruik")}</span><span><i style="border-top-color:hsl(115,70%,60%)"></i>${T("lagere rekening")}</span><span><i style="border-top-color:hsl(30,70%,60%)"></i>${T("handel")}</span></span></h2>` + svg +
+      `<span><i style="border-top-color:hsl(200,70%,60%)"></i>${T(BAT_MODE.own_use)}</span><span><i style="border-top-color:hsl(115,70%,60%)"></i>${T(BAT_MODE.bill)}</span><span><i style="border-top-color:hsl(30,70%,60%)"></i>${T("handel")}</span></span></h2>` + svg +
       `<p class="note">${T("Elk punt is een volledig plan voor de komende 3 dagen met een andere mix van handel en veiligheidsdoel; omcirkeld = je huidige instelling. Klik een punt om die instelling over te nemen.")}</p>`;
     ch.append(sec);
     sec.querySelectorAll(".topt").forEach(g => g.addEventListener("click", () => {
