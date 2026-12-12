@@ -4,6 +4,11 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+## v1.11.5
+- **Electric goals** tab: battery control, trading slider, safety/backup hours/reserves, now and why, stored-energy value, 7-day charge/plan/prices, trade-off chart (click to apply), next 24 h, appliance windows, power-cut banner (#65)
+- Cards: `heatmind-battery-card`, `heatmind-electric-goals-card`; the strategy adds an Electricity section with a battery (#65)
+- Goals renamed *Thermal goals*; Learning: the learned table and the timeline in one section (#65)
+
 ## v1.11.3 – v1.11.4
 - Goals page: *Anticipation* switches (pre-heat, pre-cool, cold snap, heatwave) and *Solar surplus* policy chips (#63)
 - Solar surplus per day on the MPC page (both outlook layouts) and in the 7-day outlook card (#62)
