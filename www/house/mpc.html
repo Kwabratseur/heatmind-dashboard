@@ -925,7 +925,7 @@ function renderOverview() {
   if (caps.ev !== false) card({ title: "EV laden", tag: ["HAEO", ""], value: num(D.now_values?.ev_soc ?? last(D.past.ev_soc), 0), unit: "% accu", common, zero: true,
     fmt: v => num(v / 1000, 0) + "k", sub: `HAEO-plan komende 36 u: ${num(evE, 1)} kWh`,
     series: [{ name: "geladen", data: pastOnly(D.past.ev), color: C("water"), area: true, opacity: .35 }, { name: "plan", data: futOnly(D.future.ev_plan), color: C("water"), step: true, width: 1.6 }] });
-  if (D.battery_kwh > 0) card({ title: "Thuisbatterij", tag: ["HAEO", ""], value: num(nv.bat_soc ?? last(D.past.bat_soc), 0), unit: `% van ${D.battery_kwh} kWh`, common,
+  if (D.battery_kwh > 0 && !(D.battery && D.battery.cap_kwh)) card({ title: "Thuisbatterij", tag: ["HAEO", ""], value: num(nv.bat_soc ?? last(D.past.bat_soc), 0), unit: `% van ${D.battery_kwh} kWh`, common,
     sub: "laadtoestand", series: [{ name: "SOC", data: pastOnly(D.past.bat_soc), color: C("price"), width: 1.8 }] });
   else if (((D.level || {}).entities || []).some(e => e.role === "Thuisbatterij" && e.entity)) card({ title: "Thuisbatterij", tag: ["niet actief", ""], sub: "Vul de capaciteit in onder Opties → Energie zodra de batterij is aangesloten; dan telt hij mee in de autonomie en de stroomdoelen." });
   // island operation
