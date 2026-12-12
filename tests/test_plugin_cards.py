@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 CARDS = ["heatmind-page", "heatmind-control-card", "heatmind-goals-card", "heatmind-plan-card",
          "heatmind-history-card", "heatmind-outlook-card", "heatmind-health-card", "heatmind-house-card",
-         "heatmind-sankey-card", "heatmind-network-card"]
+         "heatmind-sankey-card", "heatmind-network-card", "heatmind-battery-card", "heatmind-electric-goals-card"]
 LEGACY = ["heatmind-card"]
 
 
@@ -187,4 +187,60 @@ def test_plan_card_renders_split_state():
     if not node:
         return
     r = subprocess.run([node, "-e", NODE_SPLIT, JS], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "ok" in r.stdout, (r.stdout[-2000:], r.stderr[-2000:])
+
+
+NODE_BATTERY = r"""
+global.window = global; global.localStorage = { getItem: () => null };
+global.HTMLElement = class { attachShadow() { this.shadowRoot = { innerHTML: "", querySelectorAll: () => [], getElementById: () => null }; } };
+const defs = {}; global.customElements = { define: (n, c) => { defs[n] = c; }, get: n => defs[n] };
+global.requestAnimationFrame = f => f(); global.fetch = async () => ({ ok: false });
+global.document = { querySelector: () => null, createElement: () => ({}) };
+require(process.argv[1]);
+const fs = require("fs");
+const st = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const bat = st["sensor.mpc_heating_status"].attributes.battery;
+if (!bat || !bat.plan) throw new Error("fixture has no battery block");
+function card(lang, b, extra) {
+  const c = new defs["heatmind-battery-card"]();
+  c._config = Object.assign({}, extra || {});
+  c._hass = { language: lang, states: { "sensor.mpc_heating_status": { state: "active", attributes: { api: 2, battery: b } } } };
+  c._render();
+  return c.shadowRoot.innerHTML;
+}
+const en = card("en", bat), nl = card("nl", bat);
+for (const [h, words] of [[en, ["Home battery", "Safety target", "plan only", "Start control"]],
+                          [nl, ["Thuisbatterij", "Veiligheidsdoel", "alleen plan", "Sturing aan"]]])
+  for (const w of words) if (!h.includes(w)) throw new Error(`missing '${w}': ` + h.slice(0, 600));
+if (!/<svg/.test(en)) throw new Error("no charge chart");
+if (/undefined|NaN|\[object Object\]|Infinity/.test(en + nl)) throw new Error("bad text: " + (en + nl).match(/.{60}(undefined|NaN|\[object Object\]|Infinity).{40}/));
+// power cut banner and no command
+const cut = card("en", Object.assign({}, bat, { backup: { active: true, hours_left: 9 }, cmd: null }));
+if (!/power cut/.test(cut) || !/9 h left/.test(cut)) throw new Error("backup banner missing: " + cut.slice(0, 600));
+// no battery configured: a hint, no crash
+const none = card("en", null);
+if (!/No home battery configured/.test(none)) throw new Error("no-battery hint missing");
+// days option clamps the chart to 1..7 days
+card("en", bat, { days: 99 });
+// the dashboard strategy adds the Electricity section only with a battery
+(async () => {
+  const S = defs["ll-strategy-dashboard-heatmind"];
+  const h = b => ({ language: "en", states: { "sensor.mpc_heating_status": { state: "active", attributes: { api: 2, battery: b, outlook: {} } } } });
+  const withB = JSON.stringify(await S.generate({}, h(bat))), without = JSON.stringify(await S.generate({}, h(null)));
+  if (!withB.includes("heatmind-battery-card") || !withB.includes("heatmind-electric-goals-card")) throw new Error("strategy misses the battery cards");
+  if (without.includes("heatmind-battery-card")) throw new Error("battery card without a battery");
+  console.log("ok");
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+
+
+def test_battery_card_and_strategy():
+    """The battery card renders the L5 fixture's battery block in English and Dutch without bad
+    text, shows the power-cut banner, a hint without a battery, and the strategy only adds the
+    Electricity section when a battery exists."""
+    node = shutil.which("node")
+    if not node:
+        return
+    fx = os.path.join(HERE, "fixtures", "pages", "L5_battery", "states.json")
+    r = subprocess.run([node, "-e", NODE_BATTERY, JS, fx], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "ok" in r.stdout, (r.stdout[-2000:], r.stderr[-2000:])
