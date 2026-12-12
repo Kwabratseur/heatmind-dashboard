@@ -317,6 +317,16 @@ table.learned td.mute{color:var(--mute)}
       <div><h2>Comfortband en lucht</h2><ul class="list" id="bandinfo"></ul></div>
     </div>
   </div>
+  <div id="electric" hidden>
+    <p class="note">Stroomdoelen: wat de thuisbatterij doet en waarom, en wat er bewaard wordt voor stroomuitval, de auto en flexibele apparaten. HeatMind plant 7 dagen vooruit op de koop- en verkoopprijs, het verwachte verbruik (warmtepomp en tapwater inbegrepen) en de zon. Zolang Batterijsturing uit staat, wordt er alleen gepland en niets geschreven.</p>
+    <div id="elecset"></div>
+    <div id="elecnow"></div>
+    <div id="eleccharts"></div>
+    <div class="cols">
+      <div><h2>Komende 24 uur: wat en waarom</h2><ul class="list" id="elecwhy"></ul></div>
+      <div><h2>Flexibele apparaten <span class="legend">goedkoopste start, zon telt als teruglevering</span></h2><ul class="list" id="elecflex"></ul></div>
+    </div>
+  </div>
   <div id="outlook" hidden>
     <p class="note">De eerste uren volgen het MPC-plan, daarna het normale schema van vorige week. De band (p10–p90) komt uit 40 varianten met onzekere buitentemperatuur, zon, interne warmte en modelfout. Elke dag wordt de voorspelling naast het gemeten verbruik gelegd; staan de echte fouten vaker buiten de band, dan wordt hij voor die vooruitkijktijd breder.</p>
     <p class="note" id="snapnote" hidden></p>
@@ -359,20 +369,18 @@ table.learned td.mute{color:var(--mute)}
         <div><h2>Leermodus &amp; autoleermodus</h2><ul class="list" id="learnlist"></ul></div>
       </div>
     </section>
-    <section class="ctl"><h2>Wat HeatMind geleerd heeft</h2>
-      <p class="note">Per onderdeel: wat het leert, de waarde nu, uit welke gegevens, wanneer en hoeveel data. Grijs = nog niets geleerd.</p>
+    <section class="ctl"><h2>Wat HeatMind leert, en wanneer</h2>
+      <p class="note">Boven: per onderdeel wat het leert, de waarde nu, uit welke gegevens, wanneer en hoeveel data (grijs = nog niets geleerd). Eronder de tijdlijn die die kennis oplevert: elk vakje is een kwartier, blauw = lager, oranje = hoger dan het plan, hoe feller hoe groter; rechts van de nu-lijn gearceerd wat de leermodus van plan is; onderste rij: of de comfortcontrole de variatie doorliet.</p>
       <div style="overflow-x:auto"><table class="learned" id="learnedTbl"></table></div>
+      <h3 style="margin:14px 0 4px">Tijdlijn</h3>
+      <div id="learnTL" style="overflow-x:auto"></div>
+      <div class="cols">
+        <div><h2>Toegepaste variatie</h2><ul class="list" id="learnReal"></ul></div>
+        <div hidden><ul class="list" id="learnStatus"></ul></div>
+      </div>
     </section>
     <section class="ctl" id="showerSec"><h2>Douche: wat er geleerd wordt</h2>
       <div id="showerBox"></div>
-    </section>
-    <section class="ctl"><h2>Leertijdlijn</h2>
-      <p class="note">Elk vakje is een kwartier: blauw = lager, oranje = hoger dan het plan, hoe feller hoe groter. Rechts van de nu-lijn gearceerd: wat de leermodus van plan is. Onderste rij: of de comfortcontrole de variatie doorliet.</p>
-      <div id="learnTL" style="overflow-x:auto"></div>
-      <div class="cols">
-        <div><h2>Wat het model al weet</h2><ul class="list" id="learnStatus"></ul></div>
-        <div><h2>Toegepaste variatie</h2><ul class="list" id="learnReal"></ul></div>
-      </div>
     </section>
     <section class="ctl"><h2>Apparaten-leermodus &amp; ventilator-banden</h2>
       <ul class="list" id="appliances"></ul>
@@ -1984,6 +1992,152 @@ function renderGoals() {
 }
 
 // ---------- zomer & koelen: seizoensstatus, dauwpunt, handstanden en sub-dauwpunt (fase 1)
+
+// ---------- Electric goals: battery settings, what it does now and why, 7-day plan, reserves, backup
+const BAT_MODE = { own_use: "Eigen verbruik", bill: "Lagere rekening", arbitrage: "Handel" };
+const BAT_MODE_TXT = { own_use: "Alleen zonne-overschot opslaan en het eigen verbruik dekken.",
+  bill: "Ook goedkoop uit het net laden voor later; niets terugleveren uit de batterij.",
+  arbitrage: "Ook terugverkopen als het prijsverschil verlies en slijtage overtreft." };
+function batReason(r) {
+  const T = window.T || (v => v);
+  if (!r) return "–";
+  if (T("laden") !== "laden") return r;            // English page: the engine's own words
+  // engine reasons are English with values; translate the fixed head
+  const m = String(r).match(/^(\w+): (.*)$/);
+  if (!m) return r;
+  const head = { charge: "laden", discharge: "ontladen", sell: "verkopen", hold: "vasthouden", backup: "noodstroom" }[m[1]] || m[1];
+  const rest = m[2].replace("solar surplus", "zonne-overschot").replace(/now, up to ([\d.]+) later/, "nu, later tot $1")
+    .replace("covers the house at", "dekt het huis bij").replace("at the safety/reserve floor", "op de veiligheids-/reservegrens")
+    .replace("no price gain after losses", "geen winst na verlies").replace("no surplus to store", "geen overschot om op te slaan")
+    .replace("peak shaving", "piekbegrenzing").replace("the inverter runs the house, HeatMind writes nothing", "de omvormer draait het huis, HeatMind schrijft niets");
+  return `${head}: ${rest}`;
+}
+function renderElectric() {
+  const T = window.T || (v => v);
+  const B = D.battery || {}, O = D.outlook || {}, P = B.plan && B.plan.plan_w ? B.plan : (O.battery || {});
+  const G = D.goals || {}, E = G.battery_entities || {};
+  const es = $("#elecset"); es.innerHTML = "";
+  const row = (label) => { const r = document.createElement("div"); r.className = "goalrow"; r.innerHTML = `<span>${T(label)}</span>`;
+    const c = document.createElement("div"); r.append(c); es.append(r); return c; };
+  const note = t => { const p = document.createElement("p"); p.className = "note"; p.style.margin = "-4px 0 6px"; p.textContent = T(t); es.append(p); };
+  const cur = e => liveState(e);
+  const pick = (e, o, label) => { const ok = callHA("select", "select_option", { entity_id: e, option: o }, label); if (ok) pendingUI.set(e, { v: o, t: Date.now() }); return ok; };
+  const ctlE = E.control || "switch.mpc_heating_battery_control";
+  const ctlOn = cur(ctlE) != null ? cur(ctlE) === "on" : !!B.control;
+  sw(row("Batterijsturing"), ctlOn ? T("aan: HeatMind schrijft het plan naar de batterij") : T("uit: alleen plannen (schaduw)"), ctlE, ctlOn, "Batterijsturing");
+  // trading: a slider from own use (0) over lower bill (0.5) to arbitrage (1); the chips are presets
+  const trE = E.trading || "number.mpc_heating_battery_trading";
+  const trLive = Number(cur(trE));
+  const tr = Number.isFinite(trLive) ? trLive : (B.trading != null ? B.trading : 0.5);
+  const mode = tr < 0.17 ? "own_use" : tr < 0.84 ? "bill" : "arbitrage";
+  const setNum = (e, v, label) => { const ok = callHA("number", "set_value", { entity_id: e, value: v }, label); if (ok) pendingUI.set(e, { v: String(v), t: Date.now() }); return ok; };
+  chips(row("Gebruik van de batterij"), Object.keys(BAT_MODE), mode,
+    o => setNum(trE, { own_use: 0, bill: 0.5, arbitrage: 1 }[o], "Batterij: " + BAT_MODE[o]), o => T(BAT_MODE[o]));
+  if (helperState(trE).state != null) {
+    const tb = document.createElement("div"); tb.className = "hbox"; es.append(tb);
+    helperControl(tb, trE, T("Handel"), T("0 = alleen eigen zon opslaan · 0,5 = ook goedkoop uit het net laden · 1 = ook terugverkopen. Tussenwaarden: de drempel om uit het net te laden of terug te leveren zakt geleidelijk."));
+  }
+  note(BAT_MODE_TXT[mode] || "");
+  const box = document.createElement("div"); box.className = "hbox"; es.append(box);
+  const h3 = document.createElement("h3"); h3.textContent = T("Veiligheid en reserves"); box.append(h3);
+  helperControl(box, E.safety || "number.mpc_heating_battery_safety", T("Veiligheidsdoel (stroomuitval)"), T("Nooit onder dit percentage gepland; bij een koufront hoger."));
+  helperControl(box, "number.mpc_heating_battery_backup_hours", T("Uren noodstroom"), T("Groter dan 0: het veiligheidsdoel is zoveel uur verbruik van het huis (warmte, tapwater, basis) bij koud weer, in plaats van een vast percentage."));
+  helperControl(box, E.reserve_ev || "number.mpc_heating_battery_reserve_ev", T("Reserve voor de auto"), T("kWh die bewaard blijft tot de auto laadt (dure momenten)."));
+  helperControl(box, E.reserve_flex || "number.mpc_heating_battery_reserve_flex", T("Reserve voor flexibele lasten"), T("kWh voor tapwater/buffer en apparaten tot die draaien."));
+  if (box.children.length === 1) { const p = document.createElement("p"); p.className = "note";
+    p.textContent = T("De instellingen verschijnen hier met HeatMind 1.31 of nieuwer (entiteiten voor veiligheidsdoel en reserves)."); box.append(p); }
+  // ---- now
+  const nw = $("#elecnow");
+  const v = B.value || {}, nowp = (B.now || {}).power_w, bk = B.backup || {};
+  const kv = (k, val) => `<li><span>${T(k)}</span><b>${val}</b></li>`;
+  nw.innerHTML = (bk.active ? `<p class="warnline">${T("Stroomstoring: het huis draait op de batterij.")} ${bk.hours_left != null ? T("Nog ongeveer") + " " + bk.hours_left + " " + T("uur bij het huidige verbruik.") : ""}</p>` : "") +
+    `<div class="cols"><div><h2>${T("Nu")}</h2><ul class="list">` +
+    kv("Lading", B.soc_pct != null ? `${num(B.soc_pct, 0)} % · ${num(B.soc_kwh, 1)} / ${num(B.cap_kwh, 0)} kWh` : "–") +
+    kv("Besluit dit uur", nowp == null ? "–" : `${nowp > 50 ? T("laden") : nowp < -50 ? T("ontladen") : T("vasthouden")} ${Math.abs(nowp) > 50 ? num(Math.abs(nowp) / 1000, 1) + " kW" : ""}`) +
+    kv("Waarom", batReason((B.now || {}).reason)) +
+    kv("Koop / verkoop nu", `${B.price_now != null ? CUR() + " " + num(B.price_now, 3) : "–"} / ${B.sell_now != null ? CUR() + " " + num(B.sell_now, 3) : "–"}`) +
+    kv("Veiligheidsdoel", `${num(B.safety_pct, 0)} %${B.backup_hours ? " · " + num(B.backup_hours, 0) + " " + T("uur noodstroom") : ""}`) +
+    `</ul></div><div><h2>${T("Waarde van de opgeslagen energie")}</h2><ul class="list">` +
+    kv("Kostprijs gemiddeld", v.avg_cost_eur_kwh != null ? `${CUR()} ${num(v.avg_cost_eur_kwh, 3)} /kWh` : "–") +
+    kv("Uit zon", v.solar_share != null ? `${num(100 * v.solar_share, 0)} %` : "–") +
+    kv("Waard bij verkoop nu", v.value_sell_eur != null ? `${CUR()} ${num(v.value_sell_eur, 2)}` : "–") +
+    kv("Waarde op het duurste uur", v.value_peak_eur != null ? `${CUR()} ${num(v.value_peak_eur, 2)}` : "–") +
+    kv("Plan deze week", P.week_saving_eur != null ? `${CUR()} ${num(P.week_saving_eur, 2)} ${T("besparing")} (${CUR()} ${num(P.cost_with_eur, 2)} ${T("i.p.v.")} ${CUR()} ${num(P.cost_without_eur, 2)})` : "–") +
+    `</ul></div></div>`;
+  // ---- 7-day chart: state of charge with its floor, power plan, buy and sell price
+  const ch = $("#eleccharts"); ch.innerHTML = "";
+  const n = (P.plan_w || []).length;
+  if (n) {
+    const t0 = Number(B.plan_t0 || O.t0 || D.t_past0 + D.n_past * D.step_s) * 1000;
+    const t = Array.from({ length: n }, (_, i) => t0 + i * 3600e3);
+    const iNow = Math.max(0, Math.min(n - 1, Math.floor((Date.now() - t0) / 3600e3)));
+    const common = { t, i0: 0, i1: n - 1, iNow, tickHours: 24 };
+    chart({ ...common, into: ch, title: T("Batterijlading (kWh) en de grens eronder"), unit: " kWh", zero: true, fmt: x => num(x, 1), series: [
+      { name: T("lading"), data: P.soc_kwh || [], color: C("pv"), width: 2.2, area: true, opacity: .18 },
+      { name: T("veiligheid + reserves"), data: P.floor_kwh || [], color: "#E2675A", width: 1.4, dash: "dash" }] });
+    chart({ ...common, into: ch, title: T("Batterijplan (kW, + = laden) en netafname"), unit: " kW", fmt: x => num(x, 1), series: [
+      { name: T("batterij"), data: (P.plan_w || []).map(w => w / 1000), color: C("pv"), step: true, width: 1.8 },
+      { name: T("net (+ = afname)"), data: (P.grid_w || []).map(w => w / 1000), color: C("base"), step: true, width: 1.2 }] });
+    if (P.buy_h || P.sell_h) chart({ ...common, into: ch, title: T("Koop- en verkoopprijs"), unit: " " + CUR() + "/kWh", fmt: x => num(x, 3), series: [
+      ...(P.buy_h ? [{ name: T("koop"), data: P.buy_h, color: C("price"), step: true, width: 1.8 }] : []),
+      ...(P.sell_h ? [{ name: T("verkoop"), data: P.sell_h, color: C("water"), step: true, width: 1.4 }] : [])] });
+  } else ch.innerHTML = `<p class="note">${T("Nog geen batterijplan: dat volgt bij de volgende vooruitblik (elk uur).")}</p>`;
+  // ---- trade-off: what each mix of trading and safety would save, against what it keeps for a power cut
+  const TO = B.tradeoff || (P && P.tradeoff);
+  if (TO && (TO.points || []).length) {
+    const pts = TO.points, W = 640, Hh = 300, L = 54, R = 16, Tp = 14, Bm = 40;
+    const xs = pts.map(q => q.backup_h), ys = pts.map(q => q.saving_eur);
+    const x0 = 0, x1 = Math.max(1, ...xs) * 1.05, y0 = Math.min(0, ...ys), y1 = Math.max(0.01, ...ys) * 1.1;
+    const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => Hh - Bm - (v - y0) / (y1 - y0) * (Hh - Bm - Tp);
+    const colT = t => `hsl(${Math.round(200 - 170 * t)},70%,60%)`;
+    const curP = TO.current || {};
+    let svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="max-width:${W}px">`;
+    for (let k = 0; k <= 4; k++) { const v = y0 + (y1 - y0) * k / 4;
+      svg += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L - 6}" y="${Y(v) + 4}" font-size="10" fill="var(--mute)" text-anchor="end">${CUR()} ${num(v, 1)}</text>`; }
+    for (let k = 0; k <= 4; k++) { const v = x0 + (x1 - x0) * k / 4;
+      svg += `<text x="${X(v)}" y="${Hh - Bm + 16}" font-size="10" fill="var(--mute)" text-anchor="middle">${num(v, 0)} ${T("u")}</text>`; }
+    svg += `<text x="${(L + W - R) / 2}" y="${Hh - 6}" font-size="11" fill="var(--mute)" text-anchor="middle">${T("altijd achtergehouden voor stroomuitval (uren bij gemiddeld verbruik)")}</text>`;
+    svg += `<text x="12" y="${(Tp + Hh - Bm) / 2}" font-size="11" fill="var(--mute)" text-anchor="middle" transform="rotate(-90 12 ${(Tp + Hh - Bm) / 2})">${T("besparing 3 dagen")}</text>`;
+    // lines per safety level (same safety, more trading)
+    const bySafety = {};
+    pts.forEach(q => (bySafety[q.safety_pct] = bySafety[q.safety_pct] || []).push(q));
+    Object.values(bySafety).forEach(arr => { arr.sort((a, b) => a.trading - b.trading);
+      svg += `<polyline fill="none" stroke="var(--mute)" stroke-opacity=".35" points="${arr.map(q => X(q.backup_h) + "," + Y(q.saving_eur)).join(" ")}"/>`; });
+    let near = -1, nd = 1e9;           // the one point closest to the current setting
+    pts.forEach((q, i) => { const d = Math.abs(q.trading - (curP.trading ?? 9)) * 100 + Math.abs(q.safety_pct - (curP.safety_pct ?? 999)); if (d < nd) { nd = d; near = i; } });
+    pts.forEach((q, i) => {
+      const on = i === near;
+      svg += `<g class="topt" data-i="${i}" style="cursor:pointer"><circle cx="${X(q.backup_h)}" cy="${Y(q.saving_eur)}" r="${on ? 9 : 6}" fill="${colT(q.trading)}" stroke="${on ? "var(--txt)" : "none"}" stroke-width="2"/>` +
+        `<title>${T("handel")} ${num(q.trading, 2)} · ${T("veiligheid")} ${num(q.safety_pct, 0)} % → ${CUR()} ${num(q.saving_eur, 2)}, ${num(q.kept_kwh, 1)} kWh ${T("achter de hand")} (${num(q.backup_h, 0)} ${T("u")}), ${num(q.cycles, 1)} ${T("cycli")}</title></g>`;
+    });
+    svg += `</svg>`;
+    const sec = document.createElement("section");
+    sec.innerHTML = `<h2>${T("Afweging: besparen of achter de hand houden")} <span class="legend">` +
+      `<span><i style="border-top-color:hsl(200,70%,60%)"></i>${T("eigen verbruik")}</span><span><i style="border-top-color:hsl(115,70%,60%)"></i>${T("lagere rekening")}</span><span><i style="border-top-color:hsl(30,70%,60%)"></i>${T("handel")}</span></span></h2>` + svg +
+      `<p class="note">${T("Elk punt is een volledig plan voor de komende 3 dagen met een andere mix van handel en veiligheidsdoel; omcirkeld = je huidige instelling. Klik een punt om die instelling over te nemen.")}</p>`;
+    ch.append(sec);
+    sec.querySelectorAll(".topt").forEach(g => g.addEventListener("click", () => {
+      const q = pts[+g.dataset.i];
+      setNum(trE, q.trading, `${T("Handel")} ${num(q.trading, 2)}`);
+      setNum(E.safety || "number.mpc_heating_battery_safety", q.safety_pct, `${T("Veiligheidsdoel")} ${num(q.safety_pct, 0)} %`);
+    }));
+  }
+  // ---- why, next 24 h (only the hours where something changes)
+  const why = $("#elecwhy"), rs = P.reasons || [];
+  if (rs.length) {
+    const t0 = Number(B.plan_t0 || O.t0 || 0) * 1000, h0 = (B.now || {}).hour || 0, out = [];
+    let last = null;
+    for (let h = h0; h < Math.min(rs.length, h0 + 24); h++) {
+      if (rs[h] === last) continue; last = rs[h];
+      out.push(`<li><time>${fmtT(t0 + h * 3600e3)}</time><span>${batReason(rs[h])}</span></li>`);
+    }
+    why.innerHTML = out.join("");
+  } else why.innerHTML = `<li>${T("Nog geen plan.")}</li>`;
+  // ---- flexible appliances
+  const fl = $("#elecflex"), FW = O.flex_windows || [];
+  fl.innerHTML = FW.length ? FW.map(f => `<li><span>${T(f.name)}</span><b>${fmtD(f.start * 1000)} ${fmtT(f.start * 1000)} · ${CUR()} ${num(f.avg_price, 3)}/kWh${f.saving_eur > 0.005 ? ` · ${T("bespaart")} ${CUR()} ${num(f.saving_eur, 2)}` : ""}</b></li>`).join("")
+    : `<li>${T("Volgt met de vooruitblik.")}</li>`;
+}
 function renderCooling() {
   const gs = $("#goalset");
   const CV = "input_select.mpc_cv_modus", SD = "input_boolean.mpc_koelen_onder_dauwpunt",
@@ -2747,7 +2901,8 @@ function renderNow() {
   $("#health").hidden = ui.view !== "health";
   $("#goals").hidden = ui.view !== "goals";
   $("#outlook").hidden = ui.view !== "outlook";
-  const views = { outlook: renderOutlook, overview: renderOverview, goals: renderGoals, health: renderHealth,
+  $("#electric").hidden = ui.view !== "electric";
+  const views = { electric: renderElectric, outlook: renderOutlook, overview: renderOverview, goals: renderGoals, health: renderHealth,
                   learn: renderLearn, network: renderNetwork, params: renderParams, detail: renderDetail };
   try { const r = (views[ui.view] || renderOverview)(); if (ui.view === "overview") $("#overview").append(renderPresencePred()); return r; }
   catch (err) {
@@ -2887,7 +3042,7 @@ function header() {
   $("#status").title = [D.source ? `bron: ${D.source}` : "", D.presence && D.presence.entity ? `presence: ${D.presence.entity}` : "",
                         `gegenereerd ${new Date(D.generated).toLocaleString(LOC())}`].filter(Boolean).join("\n");
   const vb = $("#views"); vb.innerHTML = "";
-  [["overview", "Overzicht"], ["detail", "Per zone"], ["outlook", "7 dagen"], ["goals", "Doelen"], ["network", "RC-netwerk"], ["params", "Parameters"], ["learn", "Leren"], ["health", "Gezondheid"]].forEach(([v, l]) => {
+  [["overview", "Overzicht"], ["detail", "Per zone"], ["outlook", "7 dagen"], ["goals", "Doelen warmte"], ...((D.battery || (D.outlook || {}).battery) ? [["electric", "Doelen stroom"]] : []), ["network", "RC-netwerk"], ["params", "Parameters"], ["learn", "Leren"], ["health", "Gezondheid"]].forEach(([v, l]) => {
     const b = document.createElement("button");
     b.className = "tab"; b.textContent = l; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", ui.view === v);
     b.onclick = () => { ui.view = v; header(); render(); };
