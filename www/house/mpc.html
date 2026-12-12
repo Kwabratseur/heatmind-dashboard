@@ -2007,7 +2007,7 @@ function batReason(r) {
   if (!m) return r;
   const head = { charge: "laden", discharge: "ontladen", sell: "verkopen", hold: "vasthouden", backup: "noodstroom" }[m[1]] || m[1];
   const rest = m[2].replace("solar surplus", "zonne-overschot").replace(/now, up to ([\d.]+) later/, "nu, later tot $1")
-    .replace("covers the house at", "dekt het huis bij").replace("at the safety/reserve floor", "op de veiligheids-/reservegrens")
+    .replace("covers the house at", "dekt het huis bij").replace("back up to the safety/reserve floor", "terug tot de veiligheids-/reservegrens").replace("at the safety/reserve floor", "op de veiligheids-/reservegrens")
     .replace("no price gain after losses", "geen winst na verlies").replace("no surplus to store", "geen overschot om op te slaan")
     .replace("peak shaving", "piekbegrenzing").replace("the inverter runs the house, HeatMind writes nothing", "de omvormer draait het huis, HeatMind schrijft niets");
   return `${head}: ${rest}`;
