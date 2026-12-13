@@ -2187,6 +2187,14 @@ function renderElectric() {
     helperControl(tb, trE, T("Mate van handel"), T("0 = alleen eigen zon opslaan · 0,5 = ook goedkoop uit het net laden · 1 = ook terugverkopen. Tussenwaarden: de drempel om uit het net te laden of terug te leveren zakt geleidelijk."));
   }
   note(BAT_MODE_TXT[mode] || "");
+  // export cap at negative sell prices (HeatMind 1.35)
+  const XC = D.export_cap;
+  if (XC && XC.entity) {
+    const xe = "switch.mpc_heating_export_cap";
+    const xOn = cur(xe) != null ? cur(xe) === "on" : !!XC.control;
+    sw(row("Teruglevering begrenzen bij negatieve prijs"), xOn ? T("aan: HeatMind zet de terugleverlimiet") : T("uit: alleen tonen (schaduw)"), xe, xOn, "Teruglevering begrenzen");
+    note(XC.active ? T("Nu begrensd: terugleveren kost geld.") : T("Nu niet begrensd: de verkoopprijs is positief."));
+  }
   const box = document.createElement("div"); box.className = "hbox"; es.append(box);
   const h3 = document.createElement("h3"); h3.textContent = T("Veiligheid en reserves"); box.append(h3);
   helperControl(box, E.safety || "number.mpc_heating_battery_safety", T("Veiligheidsdoel (stroomuitval)"), T("Nooit onder dit percentage gepland; bij een koufront hoger."));
@@ -2206,6 +2214,8 @@ function renderElectric() {
     kv("Waarom", batReason((B.now || {}).reason)) +
     kv("Koop / verkoop nu", `${B.price_now != null ? CUR() + " " + num(B.price_now, 3) : "–"} / ${B.sell_now != null ? CUR() + " " + num(B.sell_now, 3) : "–"}`) +
     kv("Veiligheidsdoel", `${num(B.safety_pct, 0)} %${B.backup_hours ? " · " + num(B.backup_hours, 0) + " " + T("uur noodstroom") : ""}`) +
+    (B.fuse ? kv("Hoofdzekering", `${num(B.fuse.fuse_w / 1000, 1)} kW · ${T("afname nu")} ${B.fuse.import_w != null ? num(B.fuse.import_w / 1000, 1) + " kW" : "–"} · ${T("ruimte")} ${B.fuse.headroom_w != null ? num(B.fuse.headroom_w / 1000, 1) + " kW" : "–"}`) : "") +
+    (B.learned ? kv("Geleerd van de batterij", `${T("rendement")} ${num(100 * B.learned.eta, 1)} % ${T("per richting")} · ${num(B.learned.cap_kwh, 1)} kWh ${T("bruikbaar")} (${B.learned.n} ${T("rondes")})`) : "") +
     `</ul></div><div><h2>${T("Waarde van de opgeslagen energie")}</h2><ul class="list">` +
     kv("Kostprijs gemiddeld", v.avg_cost_eur_kwh != null ? `${CUR()} ${num(v.avg_cost_eur_kwh, 3)} /kWh` : "–") +
     kv("Uit zon", v.solar_share != null ? `${num(100 * v.solar_share, 0)} %` : "–") +
