@@ -2,6 +2,12 @@
 // (heatmind-dashboard.js). P: fixed phrases and words; TPL: texts with values, {} = the value.
 (function () {
   const P = {
+    // battery stage 3
+    "Teruglevering begrenzen bij negatieve prijs": "Cap the export at negative prices", "aan: HeatMind zet de terugleverlimiet": "on: HeatMind sets the export limit",
+    "uit: alleen tonen (schaduw)": "off: show only (shadow)", "Nu begrensd: terugleveren kost geld.": "Capped now: exporting costs money.",
+    "Nu niet begrensd: de verkoopprijs is positief.": "Not capped now: the sell price is positive.", "Hoofdzekering": "Main fuse",
+    "afname nu": "import now", "ruimte": "headroom", "Geleerd van de batterij": "Learned from the battery", "per richting": "per way",
+    "bruikbaar": "usable", "rondes": "runs",
     // EV smart charging
     "Auto laden": "EV charging", "Laadsturing": "Charging control", "aan: HeatMind zet de laadstroom": "on: HeatMind sets the charging current",
     "uit: alleen plannen (schaduw)": "off: plan only (shadow)", "Manier van laden": "Charging mode", "Goedkoopst": "Cheapest",

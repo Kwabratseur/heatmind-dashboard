@@ -382,3 +382,21 @@ def test_ev_charging_section(browser):
             ctx.close()
             srv.shutdown()
             shutil.rmtree(root, ignore_errors=True)
+
+
+def test_battery_stage3_rows(browser):
+    """L5: main fuse and the export cap at negative prices on the Electric goals tab, both languages."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    for lang, words in (("en", ["Main fuse", "15.8 kW", "Cap the export at negative prices", "Not capped now"]),
+                        ("nl", ["Hoofdzekering", "15,8 kW", "Teruglevering begrenzen bij negatieve prijs", "Nu niet begrensd"])):
+        ctx, srv, root, frame, problems = _electric(browser, lang)
+        try:
+            txt = frame.locator("#electric").inner_text()
+            for w in words:
+                assert w in txt, (lang, w)
+            assert not problems, problems
+        finally:
+            ctx.close()
+            srv.shutdown()
+            shutil.rmtree(root, ignore_errors=True)
