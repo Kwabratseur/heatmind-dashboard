@@ -4,6 +4,11 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+## v1.14.0
+- Incident timeline (HeatMind 1.34): a banner above the tabs for every open incident (power cut, doubtful power cut, comfort safety net, no plan) with how long it has lasted, and a 14-day list on the Health tab
+- English pages: the last Dutch notes translated (cost explanation, reference bands, heat-flow note, heat sources); multi-line notes are matched regardless of line breaks
+- Tests: every tab of both pages in English is checked for untranslated Dutch; incident banner in both languages (fixture L5_island)
+
 ## v1.13.0
 - Battery texts consistent in English and Dutch (exact sentences no longer half-translated; decimal commas in Dutch reasons)
 - HAEO / HAFO next to HeatMind: planned charge and load as purple dotted lines and a comparison box; rows on the battery card

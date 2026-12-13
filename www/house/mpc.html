@@ -199,6 +199,10 @@
   .hbox { padding: 8px 14px 10px; margin: 8px 0 var(--gap); }
   .hbox h3 { font-size: var(--fs-md); margin: 4px 0 2px; font-weight: 600; }
   .warnline { color: var(--sp); font-size: var(--fs-sm); margin: 2px 0 4px; }
+  #incidents .incident { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--sp);
+    background: color-mix(in srgb, var(--sp) 10%, transparent); font-size: var(--fs-sm); }
+  #incidents .incident b { color: var(--sp); }
+  .list.incidents li span.open { color: var(--sp); font-weight: 600; }
   @media (max-width: 700px) { .hctl { grid-template-columns: 1fr auto; } .hctl input[type=range] { grid-column: 1 / -1; grid-row: 2; } .hctl small { grid-row: 3; } }
   .act-sw .switch { margin-left: 0; }
   @media (max-width: 700px) { .goalrow { grid-template-columns: 1fr; gap: 4px; } }
@@ -302,6 +306,7 @@ table.learned td.mute{color:var(--mute)}
   </header>
   <div id="ctl" aria-label="Bediening"></div>
   <nav class="tabs" id="views" role="tablist" aria-label="Weergave"></nav>
+  <div id="incidents" aria-live="polite"></div>
   <div class="kpis" id="kpis"></div>
   <div id="overview" class="grid"></div>
   <div id="goals" hidden>
@@ -343,7 +348,9 @@ table.learned td.mute{color:var(--mute)}
     <div id="ladder" class="ladder"></div>
     <p class="note" id="healthSource" style="margin:4px 0"></p>
     <div class="cols">
-      <div><h2>Controles</h2><ul class="list checks" id="checks"></ul></div>
+      <div><h2>Controles</h2><ul class="list checks" id="checks"></ul>
+        <h2>Incidenten</h2><ul class="list incidents" id="incidentList"></ul>
+        <p class="note">Bijzondere toestanden met begin, einde en oorzaak (14 dagen). Duurt er een langer dan een uur, dan maakt HeatMind een melding in Home Assistant.</p></div>
       <div><h2>Entiteiten &amp; databronnen</h2><div id="ents"></div>
         <p class="note" id="srcNote"></p>
         <p class="note">Wil je hulp bij de configuratie? Kopieer het rapport en plak het in een AI-assistent of op een forum:
@@ -2714,6 +2721,41 @@ function reportText(rep) {
   return lines.join("\n");
 }
 
+
+// ------------------------------------------------------------------ incident timeline (moprecont 1.7)
+const INC_TITLE = { backup: "Stroomstoring (noodstand)", grid_doubt: "Stroomstoring twijfelachtig",
+  safety_net: "Comfort-vangnet", fallback: "Geen geoptimaliseerd plan", battery_disabled: "Batterijsturing uitgezet",
+  fit_rejected: "Modelfit niet overgenomen", write_failed: "Schrijven mislukt" };
+function incText(i) {
+  const v = i.v || {};
+  switch (i.cause) {
+    case "grid_status": return `${T("netstatus-entiteit")} ${v.entity || ""} ${T("meldt geen net")}`;
+    case "grid_meter_import": return `${T("netstatus meldt een storing, maar de netmeter meet")} ${v.w} W ${T("afname")}`;
+    case "too_cold": return `${v.zones}: ${T("te koud terwijl MPC minder warmte gaf")}`;
+    case "no_plan": return `${T("geen geoptimaliseerd plan")}: ${v.why || ""}`;
+    case "not_following": return T("de batterij volgde het setpoint niet");
+    case "worse_validation": return `${T("nieuw model")} ${num(v.new, 2)} K, ${T("huidig")} ${num(v.old, 2)} K`;
+    case "write_error": return `${v.step || ""}: ${v.error || ""}`;
+    default: return i.cause || "";
+  }
+}
+function incDur(s) {
+  s = Math.max(0, Math.round(s / 60));
+  return s < 60 ? `${s} min` : `${Math.floor(s / 60)} u ${String(s % 60).padStart(2, "0")}`;
+}
+function renderIncidents() {
+  const I = D.incidents || {}, now = Date.now() / 1000;
+  const when = t => new Date(t * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const box = document.getElementById("incidents");
+  if (box) box.innerHTML = (I.open || []).map(i => `<p class="incident"><b>${T(INC_TITLE[i.kind] || i.kind)}</b> · ` +
+    `${T("sinds")} ${when(i.start)} (${incDur(now - i.start)}) — ${incText(i)}</p>`).join("");
+  const ul = document.getElementById("incidentList");
+  if (ul) ul.innerHTML = (I.recent || []).map(i => {
+    const span = i.end == null ? `<span class="open">${T("loopt nog")} · ${incDur(now - i.start)}</span>`
+      : i.end === i.start ? "" : `<span>${incDur(i.end - i.start)}</span>`;
+    return `<li><time>${when(i.start)}</time><span><b>${T(INC_TITLE[i.kind] || i.kind)}</b> — ${incText(i)} ${span}</span></li>`;
+  }).join("") || `<li>${T("Geen incidenten in de laatste 14 dagen.")}</li>`;
+}
 function renderHealth() {
   const rep = D.report || {};
   const lv = Object.assign({ level: -1, level_text: {}, level_gains: {}, next: [], entities: [] }, rep, D.level || {});
@@ -2968,6 +3010,7 @@ function render() {
 }
 function renderNow() {
   if (!D) return;
+  try { renderIncidents(); } catch (e) { console.warn("incidents", e); }
   $("#overview").hidden = ui.view !== "overview";
   $("#detail").hidden = ui.view !== "detail";
   $("#network").hidden = ui.view !== "network";

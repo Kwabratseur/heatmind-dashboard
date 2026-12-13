@@ -2,6 +2,29 @@
 // (heatmind-dashboard.js). P: fixed phrases and words; TPL: texts with values, {} = the value.
 (function () {
   const P = {
+    // long notes (exact, whitespace-insensitive)
+    "MPC zoekt elk kwartier het plan met de laagste totale kosten. Alles telt in euro's: energie volgens de prijs, en comfort, luchtkwaliteit en rustig draaien met het gewicht dat bij je profiel hoort. Je setpoints blijven je voorkeur; het profiel bepaalt hoeveel ruimte MPC eromheen krijgt.":
+      "Every quarter hour MPC looks for the plan with the lowest total cost. Everything counts in euros: energy at its price, plus comfort, air quality and calm running, weighted by your profile. Your setpoints stay your preference; the profile decides how much room MPC gets around them.",
+    "Gekleurde banden zijn referenties (bouwperiode, glassoort, indicatieve klassen). Ruit = huidig model, streepjes = eerdere fits, open rondje = opgegeven waarde (label/blad). Een energielabel zegt weinig over de schil omdat de installatie meetelt; de schilbanden volgen daarom de Rc-eisen per bouwperiode.":
+      "Coloured bands are references (construction period, glazing, indicative classes). Diamond = current model, dashes = earlier fits, open circle = entered value (label/sheet). An energy label says little about the envelope because the installation counts too; the envelope bands therefore follow the Rc requirements per construction period.",
+    "R = 1/G in K/W; \"nu\" = warmtestroom op dit moment (+ = de eerste knoop warmt de tweede op). De spark toont G over alle fits.":
+      "R = 1/G in K/W; \"now\" = heat flow at this moment (+ = the first node heats the second). The spark shows G over all fits.",
+    "warmtepomp": "heat pump", "cv-ketel (gas)": "gas boiler", "stadsverwarming": "district heating",
+    "elektrisch element": "electric element", "rendement": "efficiency",
+    "tapwater gepland op de prijs en het rendement van zijn eigen bron": "hot water planned on the price and efficiency of its own source",
+    "In te stellen per gebruik (ruimte / tapwater) in de opties onder Installatie.": "Set per use (space / hot water) in the options under Installation.",
+    // incident timeline
+    "Stroomstoring (noodstand)": "Power cut (backup mode)", "Stroomstoring twijfelachtig": "Grid status doubtful",
+    "Comfort-vangnet": "Comfort safety net", "Geen geoptimaliseerd plan": "No optimised plan",
+    "Batterijsturing uitgezet": "Battery control switched off", "Modelfit niet overgenomen": "Model fit not taken over",
+    "Schrijven mislukt": "Control write failed", "netstatus-entiteit": "grid-status entity", "meldt geen net": "reports the grid down",
+    "netstatus meldt een storing, maar de netmeter meet": "grid status reports a power cut, but the grid meter measures",
+    "afname": "import", "te koud terwijl MPC minder warmte gaf": "too cold while MPC gave less heat",
+    "geen geoptimaliseerd plan": "no optimised plan", "de batterij volgde het setpoint niet": "the battery did not follow the setpoint",
+    "nieuw model": "new model", "huidig": "current", "sinds": "since", "loopt nog": "still open",
+    "Geen incidenten in de laatste 14 dagen.": "No incidents in the last 14 days.", "Incidenten": "Incidents",
+    "Bijzondere toestanden met begin, einde en oorzaak (14 dagen). Duurt er een langer dan een uur, dan maakt HeatMind een melding in Home Assistant.":
+      "Special states with start, end and cause (14 days). When one lasts longer than an hour, HeatMind creates a notification in Home Assistant.",
     // tabs, headers, page chrome
     "Overzicht": "Overview", "Per zone": "Per zone", "7 dagen": "7 days", "Doelen": "Goals", "RC-netwerk": "RC network",
     "Parameters": "Parameters", "Leren": "Learning", "Gezondheid": "Health", "Regelstrategie": "Control strategy",
@@ -706,6 +729,8 @@
     "Kolommen die voor alle profielen 0 zijn, zijn weggelaten.": "Columns that are 0 for every profile are left out."
   });
   Object.assign(TPL, {
+    "Warmtebronnen: ruimte {}, tapwater {}": "Heat sources: space {}, hot water {}",
+    "tapwater tot {} °C met de warmtepomp, daarboven het elektrisch element (COP 1)": "hot water up to {} °C with the heat pump, above that the electric element (COP 1)",
     "Voor niveau {} ontbreekt: {}.": "For level {} missing: {}.",
     "Berekend {} (elk uur, {} s). Balk = waarde ten opzichte van het hoogste profiel in die kolom; groen = beste.": "Computed {} (every hour, {} s). Bar = value relative to the highest profile in that column; green = best."
   });
@@ -729,7 +754,14 @@
     };
     // an exact sentence wins over templates and words (a template matching inside a long sentence
     // otherwise breaks it into half-translated words)
-    return s => (s && /\p{L}/u.test(s)) ? (P[String(s).trim()] ?? trTpl(String(s)).replace(re, m => P[m] ?? m)) : s;
+    // multi-line HTML text nodes: compare with single spaces, keep the node's outer whitespace
+    const norm = s => String(s).trim().replace(/\s+/g, " ");
+    return s => {
+      if (!(s && /\p{L}/u.test(s))) return s;
+      const n = norm(s), hit = P[n];
+      if (hit !== undefined) { const m = String(s).match(/^(\s*)[\s\S]*?(\s*)$/); return m[1] + hit + m[2]; }
+      return trTpl(String(s)).replace(re, m => P[m] ?? m);
+    };
   };
 })();
 (function () {

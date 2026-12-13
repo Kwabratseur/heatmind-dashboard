@@ -274,3 +274,79 @@ def test_haeo_hafo_comparison_and_level_five_ladder(browser):
             ctx.close()
             srv.shutdown()
             shutil.rmtree(root, ignore_errors=True)
+
+
+def test_incident_banner_and_timeline(browser):
+    """HeatMind harness L5_island: the grid-status entity says 'no grid' while the meter imports 600 W
+    (Cende 2026-12-12). The banner above the tabs names it, the health tab lists it, in both languages."""
+    if "L5_island" not in PROFILES:
+        pytest.skip("no L5_island fixture")
+    for lang, words in (("en", ["Grid status doubtful", "600 W", "since"]),
+                        ("nl", ["Stroomstoring twijfelachtig", "600 W", "sinds"])):
+        ctx, srv, root, frame, problems = _open(browser, "L5_island", "mpc.html", lang)
+        try:
+            frame.wait_for_selector("#incidents .incident")
+            txt = frame.locator("#incidents").inner_text()
+            for w in words:
+                assert w in txt, (lang, w, txt)
+            assert "binary_sensor" not in txt
+            lst = frame.locator("#incidentList").inner_text()
+            assert words[0] in lst and ("still open" in lst if lang == "en" else "loopt nog" in lst)
+            assert not problems, problems
+        finally:
+            ctx.close()
+            srv.shutdown()
+            shutil.rmtree(root, ignore_errors=True)
+    ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", "en")
+    try:
+        frame.wait_for_selector("#views button.tab")
+        assert frame.locator("#incidents .incident").count() == 0
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
+
+
+DUTCH_WORDS = re.compile(r"\b(de|het|een|niet|geen|voor|wordt|worden|naar|bij|zonder|alleen|ruimte|kamer|kamers|"
+                         r"verwarming|warmtepomp|stroom|leeg|tussen|boven|onder|uur|dagen|zolder|verdieping|buren|"
+                         r"sensoren|thermostaat|gemeten|verwacht|vandaag|morgen|nog|wel|ook|als|maar|dan|nu|zijn|"
+                         r"heeft|kan|moet|graden|batterij|zon|kosten|meer|minder)\b", re.I)
+
+
+def _room_names(profile):
+    import json
+    d = json.load(open(os.path.join(FIX, profile, "mpc.json")))
+    names = {z.get("name") for z in d.get("zones") or []} | {r.get("name") for r in d.get("layout") or []}
+    for z in (d.get("network") or {}).get("nodes") or []:
+        names.add(z.get("name") if isinstance(z, dict) else None)
+    return {n for n in names if n}
+
+
+@pytest.mark.parametrize("profile", [p for p in ("L5_battery", "L2", "L4plus_showers") if p in PROFILES])
+def test_no_untranslated_dutch_in_the_english_pages(browser, profile):
+    """Every tab of both pages in English: no line with Dutch words left (room names are user data;
+    the test house uses Dutch ones)."""
+    rooms = _room_names(profile) | {"Badkamer", "Slaapkamer", "Zolder", "Woonkamer", "Keuken", "zolder"}
+    bad = {}
+    for page in ("mpc.html", "house_overview.html"):
+        ctx, srv, root, frame, problems = _open(browser, profile, page, "en")
+        try:
+            frame.wait_for_timeout(1200)
+            tabs = frame.locator("#views button.tab")
+            n = tabs.count() if page == "mpc.html" else 1
+            for i in range(n):
+                if page == "mpc.html":
+                    tabs.nth(i).click()
+                    frame.wait_for_timeout(500)
+                for line in frame.locator("body").inner_text().split("\n"):
+                    line = line.strip()
+                    rest = line
+                    for r in sorted(rooms, key=len, reverse=True):
+                        rest = rest.replace(r, "")
+                    if rest and DUTCH_WORDS.search(rest):
+                        bad.setdefault(line[:140], f"{page}#{i}")
+        finally:
+            ctx.close()
+            srv.shutdown()
+            shutil.rmtree(root, ignore_errors=True)
+    assert not bad, bad
