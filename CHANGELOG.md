@@ -4,6 +4,12 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+## v1.16.0
+- Car charging card (`heatmind-ev-card`) and phone card (`heatmind-phone-card`); the dashboard strategy adds a Car section
+- Overview: quick settings (comfort ↔ cost, trading, safety target, car target) and the savings per week and month
+- Thermal goals: lowest supply with its leading room, felt-comfort slider and table, what comfort costs per week
+- Health: the next level's needs link to the integration's settings with the step to open
+
 ## v1.15.0
 - Electric goals: main fuse with the headroom now, the learned battery efficiency and capacity, and the export cap at negative prices with its switch
 

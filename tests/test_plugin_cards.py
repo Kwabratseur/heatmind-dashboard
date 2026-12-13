@@ -18,7 +18,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 CARDS = ["heatmind-page", "heatmind-control-card", "heatmind-goals-card", "heatmind-plan-card",
          "heatmind-history-card", "heatmind-outlook-card", "heatmind-health-card", "heatmind-house-card",
-         "heatmind-sankey-card", "heatmind-network-card", "heatmind-battery-card", "heatmind-electric-goals-card"]
+         "heatmind-sankey-card", "heatmind-network-card", "heatmind-battery-card", "heatmind-electric-goals-card",
+         "heatmind-ev-card", "heatmind-phone-card"]
 LEGACY = ["heatmind-card"]
 
 
@@ -253,4 +254,61 @@ def test_battery_card_and_strategy():
         return
     fx = os.path.join(HERE, "fixtures", "pages", "L5_battery", "states.json")
     r = subprocess.run([node, "-e", NODE_BATTERY, JS, fx], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and "ok" in r.stdout, (r.stdout[-2000:], r.stderr[-2000:])
+
+
+NODE_EV_PHONE = r"""
+global.window = global; global.localStorage = { getItem: () => null };
+global.HTMLElement = class { attachShadow() { this.shadowRoot = { innerHTML: "", querySelectorAll: () => [], getElementById: () => null }; } };
+const defs = {}; global.customElements = { define: (n, c) => { defs[n] = c; }, get: n => defs[n] };
+global.requestAnimationFrame = f => f(); global.fetch = async () => ({ ok: false });
+global.document = { querySelector: () => null, createElement: () => ({}) };
+require(process.argv[1]);
+const fs = require("fs");
+const st = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const states = {};
+for (const [e, v] of Object.entries(st)) states[e] = { state: v.state, attributes: v.attributes, last_updated: "x" };
+function card(name, lang, mut) {
+  const c = new defs[name]();
+  c._config = {};
+  const s = JSON.parse(JSON.stringify(states));
+  if (mut) mut(s);
+  c._hass = { language: lang, states: s };
+  c._render();
+  return c.shadowRoot.innerHTML;
+}
+const bad = /undefined|NaN|\[object Object\]|Infinity/;
+const en = card("heatmind-ev-card", "en"), nl = card("heatmind-ev-card", "nl");
+for (const [h, words] of [[en, ["Car charging", "62 % → 90 %", "Ready by", "Latest start", "Cheapest", "Solar first", "Mon", "plan only", "Let HeatMind charge", "<svg"]],
+                          [nl, ["Auto laden", "62 % → 90 %", "Klaar om", "Uiterlijk beginnen", "Goedkoopst", "Zon eerst", "ma", "alleen plan", "HeatMind laat laden"]]])
+  for (const w of words) if (!h.includes(w)) throw new Error(`ev card missing '${w}': ` + h.slice(0, 800));
+if (bad.test(en + nl)) throw new Error("bad text in the ev card: " + (en + nl).match(/.{60}(undefined|NaN|Infinity).{40}/));
+const on = card("heatmind-ev-card", "en", s => { s["switch.mpc_heating_ev_control"].state = "on"; });
+if (!on.includes("HeatMind controls") || !on.includes("Stop controlling")) throw new Error("control state not shown");
+const none = card("heatmind-ev-card", "en", s => { delete s["sensor.mpc_heating_status"].attributes.plan.extras.ev; });
+if (!/does not charge a car yet/.test(none)) throw new Error("no-ev hint missing");
+const ph = card("heatmind-phone-card", "en"), phn = card("heatmind-phone-card", "nl");
+for (const w of ["inside", "outside", "battery"]) if (!ph.includes(w)) throw new Error(`phone card missing '${w}': ` + ph.slice(0, 600));
+for (const w of ["binnen", "buiten"]) if (!phn.includes(w)) throw new Error(`phone card nl missing '${w}'`);
+if (bad.test(ph + phn)) throw new Error("bad text in the phone card");
+const warn = card("heatmind-phone-card", "en", s => { s["sensor.mpc_heating_status"].attributes.plan.incidents =
+  { open: [{ kind: "safety_net", v: { zones: "kitchen" } }] }; });
+if (!/Comfort safety net: kitchen/.test(warn)) throw new Error("warning line missing: " + warn.slice(0, 600));
+(async () => {
+  const S = defs["ll-strategy-dashboard-heatmind"];
+  const d = JSON.stringify(await S.generate({}, { language: "en", states }));
+  if (!d.includes("heatmind-ev-card")) throw new Error("strategy misses the car card");
+  console.log("ok");
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+
+
+def test_ev_and_phone_cards():
+    """The car charging card and the phone card render the L5 fixture (a car HeatMind charges) in
+    English and Dutch without bad text; the strategy adds a Car section."""
+    node = shutil.which("node")
+    if not node:
+        return
+    fx = os.path.join(HERE, "fixtures", "pages", "L5_battery", "states.json")
+    r = subprocess.run([node, "-e", NODE_EV_PHONE, JS, fx], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and "ok" in r.stdout, (r.stdout[-2000:], r.stderr[-2000:])

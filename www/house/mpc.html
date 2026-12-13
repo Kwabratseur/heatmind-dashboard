@@ -307,6 +307,7 @@ table.learned td.mute{color:var(--mute)}
   <div id="ctl" aria-label="Bediening"></div>
   <nav class="tabs" id="views" role="tablist" aria-label="Weergave"></nav>
   <div id="incidents" aria-live="polite"></div>
+  <div id="quick"></div>
   <div class="kpis" id="kpis"></div>
   <div id="overview" class="grid"></div>
   <div id="goals" hidden>
@@ -314,6 +315,7 @@ table.learned td.mute{color:var(--mute)}
       en comfort, luchtkwaliteit en rustig draaien met het gewicht dat bij je profiel hoort. Je setpoints blijven je voorkeur;
       het profiel bepaalt hoeveel ruimte MPC eromheen krijgt.</p>
     <div id="goalset"></div>
+    <div id="heatextra"></div>
     <section id="paretoSec"><h2>Wat elk profiel nu zou doen <span class="legend">komende 36 u · klik op een rij om dat profiel te kiezen</span></h2>
       <div class="tblwrap"><table class="tbl" id="pareto"></table></div><p class="note" id="paretonote"></p></section>
     <div class="cols">
@@ -1795,6 +1797,7 @@ function helperControl(target, e, label, note, fmt) {
 }
 
 function renderGoals() {
+  try { renderHeatExtra(); } catch (e) { console.warn("heat extra", e); }
   const G = D.goals;
   const gs = $("#goalset");
   { const sec = $("#paretoSec"); if (sec && sec.parentElement === gs) gs.after(sec); }   // keep it across re-renders
@@ -2861,6 +2864,84 @@ function renderIncidents() {
     return `<li><time>${when(i.start)}</time><span><b>${T(INC_TITLE[i.kind] || i.kind)}</b> — ${incText(i)} ${span}</span></li>`;
   }).join("") || `<li>${T("Geen incidenten in de laatste 14 dagen.")}</li>`;
 }
+
+// ------------------------------------------------------------------ stage 4/5 (HeatMind 1.36)
+function renderHeatExtra() {
+  const T = window.T || (v => v);
+  const box = document.getElementById("heatextra");
+  if (!box) return;
+  box.innerHTML = "";
+  const SU = D.supply, FE = D.felt, CC = D.comfort_cost;
+  const h2 = document.createElement("h2"); h2.textContent = T("Aanvoer, gevoel en kosten"); box.append(h2);
+  const hb = document.createElement("div"); hb.className = "hbox"; box.append(hb);
+  helperControl(hb, "switch.mpc_heating_lowest_supply", T("Laagste aanvoertemperatuur"),
+    T("De aanvoer volgt de kamer die het meeste nodig heeft (geleerd uit je eigen huis), nooit boven de stooklijn."));
+  const p = document.createElement("p"); p.className = "note";
+  p.textContent = SU ? `${T("Leidende kamer")}: ${(D.zones || []).find(z => z.id === SU.lead)?.name || SU.lead} · ${T("nodig nu")} ${num(SU.need_now, 1)} °C · ${T("stooklijn")} ${SU.curve_now != null ? num(SU.curve_now, 1) + " °C" : "–"} · ${T("basis")} ${num(SU.base_now, 1)} °C`
+    : T("Laagste aanvoer: nog aan het leren (per kamer minstens 4 uur met open klep op setpoint), of uitgeschakeld.");
+  hb.append(p);
+  helperControl(hb, "number.mpc_heating_felt_weight", T("Gevoelstemperatuur"),
+    T("0 = alleen de luchttemperatuur · 1 = koude muren en ramen en de luchtvochtigheid tellen volledig mee."), v => num(v, 1));
+  if (FE && FE.zones) {
+    const rows = Object.entries(FE.zones).map(([zid, z]) => `<tr><td>${(D.zones || []).find(q => q.id === zid)?.name || zid}</td>` +
+      `<td>${num(z.felt_minus_air, 2)} K</td><td>${z.rh != null ? num(z.rh, 0) + " %" : "–"}</td><td>${num(z.felt_sp, 1)} → ${num(z.air_sp, 1)} °C</td></tr>`).join("");
+    const t = document.createElement("div"); t.className = "tblwrap";
+    t.innerHTML = `<table class="tbl"><thead><tr><th>${T("Ruimte")}</th><th>${T("voelt t.o.v. lucht")}</th><th>RV</th><th>${T("setpoint → lucht")}</th></tr></thead><tbody>${rows}</tbody></table>`;
+    hb.append(t);
+  }
+  if (CC && CC.points) {
+    const sec = document.createElement("section");
+    const mx = Math.max(...CC.points.map(q => Math.abs(q.week_eur)), 0.01);
+    sec.innerHTML = `<h3>${T("Wat comfort kost")} <span class="legend">${T("schatting per week uit het model")}</span></h3>` +
+      `<div class="tblwrap"><table class="tbl"><thead><tr><th>${T("instelling")}</th><th>${T("hele dag")}</th><th>${T("alleen 's avonds (17–23)")}</th><th></th></tr></thead><tbody>` +
+      CC.points.map(q => `<tr><td>${q.dk > 0 ? "+" : ""}${num(q.dk, 1)} K</td><td>${q.week_eur > 0 ? "+" : ""}${CUR()} ${num(q.week_eur, 2)}</td>` +
+        `<td>${q.evening_eur > 0 ? "+" : ""}${CUR()} ${num(q.evening_eur, 2)}</td>` +
+        `<td style="width:40%"><i style="display:inline-block;height:8px;width:${(100 * Math.abs(q.week_eur) / mx).toFixed(0)}%;background:${q.week_eur < 0 ? "var(--ok,#43a047)" : C("sp")}"></i></td></tr>`).join("") +
+      `</tbody></table></div><p class="note">${T("Warmteverlies")} ${num(CC.h_w_k, 0)} W/K · COP ${num(CC.cop, 1)} · ${T("prijs")} ${CUR()} ${num(CC.price, 3)}/kWh · ${num(100 * CC.heating_share, 0)} % ${T("van de uren verwarmen")}</p>`;
+    hb.append(sec);
+  }
+}
+function renderQuick() {
+  const T = window.T || (v => v);
+  const box = document.getElementById("quick");
+  if (!box) return;
+  box.innerHTML = "";
+  box.hidden = ui.view !== "overview";
+  if (box.hidden) return;
+  const hb = document.createElement("div"); hb.className = "hbox quick";
+  const add = (e, l, n, f) => helperControl(hb, e, T(l), T(n), f);
+  add("number.mpc_heating_w_price", "Comfort ↔ kosten", "Hoe zwaar de prijs telt tegen comfort (0 = comfort, 1 = kosten).", v => num(v, 2));
+  add("number.mpc_heating_battery_trading", "Mate van handel", "0 = eigen zon · 0,5 = lagere rekening · 1 = handel.", v => num(v, 2));
+  add("number.mpc_heating_battery_safety", "Veiligheidsdoel (stroomuitval)", "");
+  add("number.mpc_heating_ev_target", "Laaddoel auto", "");
+  if (hb.children.length) { const h3 = document.createElement("h3"); h3.textContent = T("Snel instellen"); hb.prepend(h3); box.append(hb); }
+  const SV = D.savings;
+  if (SV && ((SV.weeks || []).length || (SV.months || []).length)) {
+    const sec = document.createElement("section"); sec.className = "hbox";
+    const tbl = (rows, lbl) => `<div class="tblwrap"><table class="tbl"><thead><tr><th>${T(lbl)}</th><th>${T("verwarming")}</th><th>${T("batterij")}</th><th>${T("auto")}</th><th>${T("totaal")}</th></tr></thead><tbody>` +
+      rows.slice().reverse().map(r => `<tr><td>${r.period}</td><td>${CUR()} ${num(r.heat_eur, 2)}</td><td>${CUR()} ${num(r.battery_eur, 2)}</td><td>${CUR()} ${num(r.ev_eur, 2)}</td><td><b>${CUR()} ${num(r.heat_eur + r.battery_eur + r.ev_eur, 2)}</b></td></tr>`).join("") +
+      `</tbody></table></div>`;
+    sec.innerHTML = `<h3>${T("Besparing")} <span class="legend">${T("verwarming: plan t.o.v. normaal · batterij: gemeten · auto: t.o.v. meteen laden")}</span></h3>` +
+      tbl((SV.weeks || []).slice(-6), "week") + tbl((SV.months || []).slice(-6), "maand");
+    box.append(sec);
+  }
+}
+// "Nodig: …" items on the health ladder -> where to set them (the integration page opens; HA cannot open a step)
+const HEALTH_WHERE = [
+  [/aanvoertemp|supply temp|outlet/i, "Configureren → Extra entiteiten → Warmtepomp"],
+  [/compressor/i, "Configureren → Extra entiteiten → Warmtepomp"],
+  [/vermogen|power/i, "Configureren → Sensoren"],
+  [/prijs|price/i, "Configureren → Sensoren"],
+  [/buren|neighbour|klep|valve/i, "Configureren → Kamers"],
+  [/weer|weather|zon|pv|solcast/i, "Configureren → Extra entiteiten → Weer & zon"],
+  [/ventilat/i, "Configureren → Extra entiteiten → Weer & zon"],
+  [/batterij|battery|soc/i, "Configureren → Extra entiteiten → Energie"],
+  [/net|grid|meter/i, "Configureren → Extra entiteiten → Energie"],
+];
+function healthWhere(item) {
+  const hit = HEALTH_WHERE.find(([rx]) => rx.test(String(item)));
+  return hit ? hit[1] : "Configureren";
+}
 function renderHealth() {
   const rep = D.report || {};
   const lv = Object.assign({ level: -1, level_text: {}, level_gains: {}, next: [], entities: [] }, rep, D.level || {});
@@ -2873,7 +2954,8 @@ function renderHealth() {
   const top = Math.max(5, lv.level || 0, ...Object.keys(lv.level_text || {}).map(Number).filter(Number.isFinite));
   $("#ladder").innerHTML = Array.from({ length: top + 1 }, (_, i) => i).map(i => `<div class="step ${i <= lv.level ? "on" : i === lv.level + 1 ? "next" : ""}">
       <b>Niveau ${i}</b>${lv.level_text[i] || ""}<br><span>${lv.level_gains[i] || ""}</span>
-      ${i === lv.level + 1 && lv.next.length ? `<br><span style="color:${C("sp")}">Nodig: ${lv.next.join(", ")}</span>` : ""}</div>`).join("");
+      ${i === lv.level + 1 && lv.next.length ? `<br><span style="color:${C("sp")}">Nodig: ${lv.next.join(", ")}</span><br>` +
+        [...new Set(lv.next.map(healthWhere))].map(w => `<a class="setlink" href="/config/integrations/integration/mpc_heating" target="_top">${(window.T || (v => v))(w)} →</a>`).join(" · ") : ""}</div>`).join("");
   $("#checks").innerHTML = (D.health || []).map(h => `<li><span class="st ${h.status}"></span><div><b>${h.title}</b>
       ${h.detail ? `<small>${h.detail}</small>` : ""}${h.advice ? `<em>${h.advice}</em>` : ""}</div></li>`).join("") || "<li>Nog geen controles.</li>";
   renderEntSrc(lv);
@@ -3116,6 +3198,7 @@ function render() {
 function renderNow() {
   if (!D) return;
   try { renderIncidents(); } catch (e) { console.warn("incidents", e); }
+  try { renderQuick(); } catch (e) { console.warn("quick", e); }
   $("#overview").hidden = ui.view !== "overview";
   $("#detail").hidden = ui.view !== "detail";
   $("#network").hidden = ui.view !== "network";
