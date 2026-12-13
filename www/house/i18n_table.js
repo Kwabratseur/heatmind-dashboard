@@ -2,6 +2,26 @@
 // (heatmind-dashboard.js). P: fixed phrases and words; TPL: texts with values, {} = the value.
 (function () {
   const P = {
+    // heating stage 4 / dashboard stage 5
+    "Aanvoer, gevoel en kosten": "Supply, felt comfort and cost", "Laagste aanvoertemperatuur": "Lowest supply temperature",
+    "De aanvoer volgt de kamer die het meeste nodig heeft (geleerd uit je eigen huis), nooit boven de stooklijn.":
+      "The supply follows the room that needs the most (learned from your own house), never above the heating curve.",
+    "Leidende kamer": "Leading room", "nodig nu": "needed now", "stooklijn": "heating curve", "basis": "baseline",
+    "Laagste aanvoer: nog aan het leren (per kamer minstens 4 uur met open klep op setpoint), of uitgeschakeld.":
+      "Lowest supply: still learning (at least 4 hours per room with an open valve at setpoint), or switched off.",
+    "Gevoelstemperatuur": "Felt temperature", "0 = alleen de luchttemperatuur · 1 = koude muren en ramen en de luchtvochtigheid tellen volledig mee.":
+      "0 = air temperature only · 1 = cold walls, windows and humidity count fully.",
+    "voelt t.o.v. lucht": "feels vs. air", "setpoint → lucht": "setpoint → air", "Wat comfort kost": "What comfort costs",
+    "schatting per week uit het model": "estimate per week from the model", "instelling": "setting", "hele dag": "whole day",
+    "alleen 's avonds (17–23)": "evenings only (17–23)", "Warmteverlies": "Heat loss", "prijs": "price", "van de uren verwarmen": "of the hours heating",
+    "Comfort ↔ kosten": "Comfort ↔ cost", "Hoe zwaar de prijs telt tegen comfort (0 = comfort, 1 = kosten).": "How much the price counts against comfort (0 = comfort, 1 = cost).",
+    "0 = eigen zon · 0,5 = lagere rekening · 1 = handel.": "0 = own solar · 0.5 = lower bill · 1 = trading.", "Laaddoel auto": "Car charge target",
+    "Snel instellen": "Quick settings", "Besparing": "Savings", "verwarming": "heating", "batterij": "battery", "auto": "car", "totaal": "total",
+    "verwarming: plan t.o.v. normaal · batterij: gemeten · auto: t.o.v. meteen laden": "heating: plan vs. normal · battery: measured · car: vs. charging at once",
+    "week": "week", "maand": "month",
+    "Configureren → Extra entiteiten → Warmtepomp": "Configure → Extra entities → Heat pump", "Configureren → Sensoren": "Configure → Sensors",
+    "Configureren → Kamers": "Configure → Rooms", "Configureren → Extra entiteiten → Weer & zon": "Configure → Extra entities → Weather & sun",
+    "Configureren → Extra entiteiten → Energie": "Configure → Extra entities → Energy", "Configureren": "Configure",
     // battery stage 3
     "Teruglevering begrenzen bij negatieve prijs": "Cap the export at negative prices", "aan: HeatMind zet de terugleverlimiet": "on: HeatMind sets the export limit",
     "uit: alleen tonen (schaduw)": "off: show only (shadow)", "Nu begrensd: terugleveren kost geld.": "Capped now: exporting costs money.",

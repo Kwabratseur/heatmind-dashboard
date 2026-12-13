@@ -31,6 +31,7 @@
         sec(T("Status", "Status"), [{ type: "custom:heatmind-health-card" }]
           .concat(a.outlook && !hide.has("outlook") ? [{ type: "custom:heatmind-outlook-card" }] : [])),
         ...(a.battery ? [sec(T("Electricity", "Stroom"), [{ type: "custom:heatmind-battery-card" }, { type: "custom:heatmind-electric-goals-card" }])] : []),
+        ...(((a.plan || {}).extras || {}).ev && a.plan.extras.ev.charge ? [sec(T("Car", "Auto"), [{ type: "custom:heatmind-ev-card" }])] : []),
       ];
       const pageViews = config.pages === false ? [] : [
         { title: T("Control (MPC)", "Regeling (MPC)"), path: "mpc", icon: "mdi:chart-timeline-variant", panel: true,
@@ -84,6 +85,8 @@
   define("heatmind-house-card", HeatmindHouseViewCard);
   define("heatmind-sankey-card", HeatmindSankeyCard);
   define("heatmind-network-card", HeatmindNetworkCard);
+  define("heatmind-ev-card", HeatmindEVCard);
+  define("heatmind-phone-card", HeatmindPhoneCard);
   define("ll-strategy-dashboard-heatmind", HeatmindDashboardStrategy);
   window.customCards = window.customCards || [];
   // offered in "Add dashboard" by Home Assistant versions that list custom strategies
@@ -104,6 +107,8 @@
     ["heatmind-house-card", "HeatMind — house view", "The house picture with rooms, radiators and heat flows"],
     ["heatmind-sankey-card", "HeatMind — heat balance", "Where the heat comes from and where it goes (Sankey)"],
     ["heatmind-network-card", "HeatMind — RC network", "The thermal model of the house as a network"],
+    ["heatmind-ev-card", "HeatMind — car charging", "Charge level to target, ready by, the reason now, mode and days, the 36 h plan"],
+    ["heatmind-phone-card", "HeatMind — phone", "One glance: inside, outside, battery or car, the next hours and one warning"],
   ];
   for (const [type, name, description] of cards)
     if (!window.customCards.some(c => c.type === type)) window.customCards.push({ type, name, description, preview: false,

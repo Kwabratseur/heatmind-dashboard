@@ -400,3 +400,71 @@ def test_battery_stage3_rows(browser):
             ctx.close()
             srv.shutdown()
             shutil.rmtree(root, ignore_errors=True)
+
+
+def _tab(browser, profile, lang, names):
+    ctx, srv, root, frame, problems = _open(browser, profile, "mpc.html", lang)
+    frame.wait_for_selector("#views button.tab")
+    tabs = frame.locator("#views button.tab")
+    labels = [tabs.nth(i).inner_text() for i in range(tabs.count())]
+    i = next(k for k, n in enumerate(labels) if n in names)
+    tabs.nth(i).click()
+    frame.wait_for_timeout(700)
+    return ctx, srv, root, frame, problems
+
+
+def test_heating_goals_supply_felt_and_comfort_cost(browser):
+    """L5 (felt weight 0.5, a learned room need): the heating goals tab shows the lowest supply with
+    its leading room, the felt-comfort slider and table, and the comfort-versus-cost table."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    for lang, names, words in (("en", ("Thermal goals",), ["Lowest supply temperature", "Leading room", "Felt temperature",
+                                                        "feels vs. air", "What comfort costs", "evenings only"]),
+                               ("nl", ("Doelen warmte",), ["Laagste aanvoertemperatuur", "Leidende kamer", "Gevoelstemperatuur",
+                                                          "voelt t.o.v. lucht", "Wat comfort kost", "alleen 's avonds"])):
+        ctx, srv, root, frame, problems = _tab(browser, "L5_battery", lang, names)
+        try:
+            txt = frame.locator("#heatextra").inner_text()
+            for w in words:
+                assert w in txt, (lang, w, txt[:500])
+            m = BAD_TEXT.search(txt)
+            assert not m, txt[max(0, m.start() - 80):m.end() + 40]
+            assert not problems, problems
+        finally:
+            ctx.close()
+            srv.shutdown()
+            shutil.rmtree(root, ignore_errors=True)
+
+
+def test_overview_quick_settings_and_savings(browser):
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    for lang, words in (("en", ["Quick settings", "Comfort ↔ cost", "Trading level", "Car charge target", "Savings", "heating", "month"]),
+                        ("nl", ["Snel instellen", "Comfort ↔ kosten", "Mate van handel", "Laaddoel auto", "Besparing", "verwarming", "maand"])):
+        ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
+        try:
+            frame.wait_for_selector("#quick .hbox")
+            txt = frame.locator("#quick").inner_text()
+            for w in words:
+                assert w in txt, (lang, w, txt[:500])
+            assert not BAD_TEXT.search(txt)
+            assert not problems, problems
+        finally:
+            ctx.close()
+            srv.shutdown()
+            shutil.rmtree(root, ignore_errors=True)
+
+
+def test_health_next_level_links_to_the_settings(browser):
+    if "L2" not in PROFILES:
+        pytest.skip("no L2 fixture")
+    ctx, srv, root, frame, problems = _tab(browser, "L2", "en", ("Health",))
+    try:
+        links = frame.locator("#ladder a.setlink")
+        assert links.count() >= 1
+        assert links.first.get_attribute("href") == "/config/integrations/integration/mpc_heating"
+        assert "Configure" in links.first.inner_text()
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
