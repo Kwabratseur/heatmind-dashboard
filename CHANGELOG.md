@@ -5,6 +5,7 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 ## v1.14.0
+- EV charging (HeatMind 1.34): a section on the Electric goals tab with charging control, mode (cheapest / solar first / now / off), ready-by days and time, target, minimum and cheap top-up, the car's status, the reason this quarter, the learned charging speed and the 36 h plan; the tab also shows without a home battery
 - Incident timeline (HeatMind 1.34): a banner above the tabs for every open incident (power cut, doubtful power cut, comfort safety net, no plan) with how long it has lasted, and a 14-day list on the Health tab
 - English pages: the last Dutch notes translated (cost explanation, reference bands, heat-flow note, heat sources); multi-line notes are matched regardless of line breaks
 - Tests: every tab of both pages in English is checked for untranslated Dutch; incident banner in both languages (fixture L5_island)

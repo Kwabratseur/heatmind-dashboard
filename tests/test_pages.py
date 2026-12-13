@@ -350,3 +350,35 @@ def test_no_untranslated_dutch_in_the_english_pages(browser, profile):
             srv.shutdown()
             shutil.rmtree(root, ignore_errors=True)
     assert not bad, bad
+
+
+def test_ev_charging_section(browser):
+    """HeatMind harness L5: a wallbox and a car HeatMind charges itself. The Electric goals tab shows
+    the EV section with control, mode, ready-by days, the status and the 36 h plan, in both languages;
+    the controls send calls Home Assistant accepts."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    for lang, words in (("en", ["EV charging", "Charging control", "Cheapest", "Ready on", "Mon", "Charging plan next 36 hours",
+                                "Charging speed", "62 % → 90 %"]),
+                        ("nl", ["Auto laden", "Laadsturing", "Goedkoopst", "Klaar op", "ma", "Laadplan komende 36 uur",
+                                "Laadsnelheid", "62 % → 90 %"])):
+        ctx, srv, root, frame, problems = _electric(browser, lang)
+        try:
+            txt = frame.locator("#evcharge").inner_text()
+            for w in words:
+                assert w in txt, (lang, w, txt[:400])
+            assert frame.locator("#evcharge svg.evplan").count() == 1
+            m = BAD_TEXT.search(txt)
+            assert not m, txt[max(0, m.start() - 80):m.end() + 40]
+            if lang == "en":
+                frame.locator("#evcharge button.chip", has_text="Solar first").click()
+                frame.locator("#evcharge button.chip", has_text="Sat").click()
+                frame.wait_for_timeout(300)
+                calls = frame.page.evaluate("() => window.calls")
+                assert ["select", "select_option", {"entity_id": "select.mpc_heating_ev_mode", "option": "solar"}] in calls, calls
+                assert ["switch", "turn_on", {"entity_id": "switch.mpc_heating_ev_day_sat"}] in calls, calls
+            assert not problems, problems
+        finally:
+            ctx.close()
+            srv.shutdown()
+            shutil.rmtree(root, ignore_errors=True)

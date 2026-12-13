@@ -2,6 +2,26 @@
 // (heatmind-dashboard.js). P: fixed phrases and words; TPL: texts with values, {} = the value.
 (function () {
   const P = {
+    // EV smart charging
+    "Auto laden": "EV charging", "Laadsturing": "Charging control", "aan: HeatMind zet de laadstroom": "on: HeatMind sets the charging current",
+    "uit: alleen plannen (schaduw)": "off: plan only (shadow)", "Manier van laden": "Charging mode", "Goedkoopst": "Cheapest",
+    "Zon eerst": "Solar first", "Nu laden": "Charge now", "Uit": "Off", "Klaar op": "Ready on", "Klaar om": "Ready by",
+    "ma": "Mon", "di": "Tue", "wo": "Wed", "do": "Thu", "vr": "Fri", "za": "Sat", "zo": "Sun",
+    "Op de gekozen dagen is de auto dan geladen tot het doel; HeatMind begint zo laat en goedkoop als de geleerde laadsnelheid toelaat.":
+      "On the chosen days the car is charged to the target by then; HeatMind starts as late and cheap as the learned charging speed allows.",
+    "Laaddoel": "Charge target", "Lading op de klaar-om-tijd (nooit boven de eigen laadlimiet van de auto).": "Charge at the ready-by time (never above the car's own charge limit).",
+    "Minimum": "Minimum", "Daaronder laadt de auto meteen op volle stroom, ongeacht de prijs.": "Below this the car charges at full current at once, whatever the price.",
+    "Goedkoop bijladen tot": "Top up when cheap to", "Tot dit niveau laadt de auto ook in elk kwartier onder de goedkope prijs.": "Up to this level the car also charges in every quarter below the cheap price.",
+    "Goedkope prijs": "Cheap price", "Auto": "Car", "ingeplugd": "plugged in", "niet ingeplugd": "not plugged in",
+    "niet laden": "not charging", "Nog nodig": "Still needed", "Uiterlijk beginnen": "Latest start", "Laadsnelheid": "Charging speed",
+    "(geleerd)": "(learned)", "(nog niet geleerd)": "(not learned yet)", "Laadplan komende 36 uur": "Charging plan next 36 hours",
+    "stroom per kwartier": "current per quarter", "klaar om": "ready by", "goedkoop": "cheap", "onder het minimum van": "below the minimum of",
+    "Laadsturing staat uit: HeatMind plant, maar laat de laadpaal met rust. Zet je hem aan, zet dan je oude laadautomatisering uit.":
+      "Charging control is off: HeatMind plans but leaves the charger alone. When you switch it on, switch your old charging automation off.",
+    "goedkoopste kwartieren": "cheapest quarters", "zonne-overschot": "solar surplus", "niet aangesloten": "not connected",
+    "laadniveau onbekend": "charge level unknown", "laden staat uit": "EV charging off", "stand nu laden": "mode now",
+    "op het doel": "at target", "wachten": "waiting", "zon niet genoeg": "solar not enough",
+    "laat: laden om op tijd klaar te zijn": "late: charging to be ready in time", "klaar-om-tijd is nu: laden": "ready-by time is now: charging",
     // long notes (exact, whitespace-insensitive)
     "MPC zoekt elk kwartier het plan met de laagste totale kosten. Alles telt in euro's: energie volgens de prijs, en comfort, luchtkwaliteit en rustig draaien met het gewicht dat bij je profiel hoort. Je setpoints blijven je voorkeur; het profiel bepaalt hoeveel ruimte MPC eromheen krijgt.":
       "Every quarter hour MPC looks for the plan with the lowest total cost. Everything counts in euros: energy at its price, plus comfort, air quality and calm running, weighted by your profile. Your setpoints stay your preference; the profile decides how much room MPC gets around them.",

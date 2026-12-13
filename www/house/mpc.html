@@ -324,6 +324,7 @@ table.learned td.mute{color:var(--mute)}
   </div>
   <div id="electric" hidden>
     <p class="note">Stroomdoelen: wat de thuisbatterij doet en waarom, en wat er bewaard wordt voor stroomuitval, de auto en flexibele apparaten. HeatMind plant 7 dagen vooruit op de koop- en verkoopprijs, het verwachte verbruik (warmtepomp en tapwater inbegrepen) en de zon. Zolang Batterijsturing uit staat, wordt er alleen gepland en niets geschreven.</p>
+    <div id="evcharge"></div>
     <div id="elecset"></div>
     <div id="elecnow"></div>
     <div id="eleccharts"></div>
@@ -2066,8 +2067,102 @@ function batReason(r) {
     .replace("peak shaving", "piekbegrenzing").replace("the inverter runs the house, HeatMind writes nothing", "de omvormer draait het huis, HeatMind schrijft niets");
   return `${head}: ${rest.replace(/(\d)\.(\d)/g, "$1,$2")}`;
 }
+
+// ------------------------------------------------------------------ EV smart charging (HeatMind 1.35)
+const EV_MODE = { cheapest: "Goedkoopst", solar: "Zon eerst", now: "Nu laden", off: "Uit" };
+const EV_DAYS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
+const EV_WHY = { "solar surplus": "zonne-overschot", "cheapest quarters": "goedkoopste kwartieren",
+  "solar not enough": "zon niet genoeg", "not connected": "niet aangesloten", "charge level unknown": "laadniveau onbekend",
+  "EV charging off": "laden staat uit", "mode now": "stand nu laden", "charge now (mode now)": "stand nu laden",
+  "at target": "op het doel", "hold": "wachten", "late: charging to make the ready-by time": "laat: laden om op tijd klaar te zijn",
+  "ready-by time is now: charging": "klaar-om-tijd is nu: laden" };
+function evReason(r) {
+  if (!r) return "–";
+  const T = window.T || (v => v);
+  if (EV_WHY[r]) return T(EV_WHY[r]);
+  const m = String(r).match(/^ready by (\d\d:\d\d): (.+)$/);
+  if (m) return `${T("klaar om")} ${m[1]}: ${T(EV_WHY[m[2]] || m[2])}`;
+  const c = String(r).match(/^cheap \(([-\d.]+) \u20ac\/kWh\)$/);   // the engine's text
+  if (c) return `${T("goedkoop")} (${CUR()} ${num(+c[1], 2)}/kWh)`;
+  const b = String(r).match(/^below the minimum (\d+) %$/);
+  if (b) return `${T("onder het minimum van")} ${b[1]} %`;
+  return T(r);
+}
+function renderEV() {
+  const T = window.T || (v => v);
+  const box = document.getElementById("evcharge");
+  if (!box) return;
+  const V = D.ev_charge;
+  box.innerHTML = "";
+  if (!V) return;
+  const E = V.entities || {};
+  const h2 = document.createElement("h2"); h2.textContent = T("Auto laden"); box.append(h2);
+  const row = label => { const r = document.createElement("div"); r.className = "goalrow"; r.innerHTML = `<span>${T(label)}</span>`;
+    const c = document.createElement("div"); r.append(c); box.append(r); return c; };
+  const live = e => liveState(e);
+  const ctlOn = live(E.control) != null ? live(E.control) === "on" : !!V.control;
+  sw(row("Laadsturing"), ctlOn ? T("aan: HeatMind zet de laadstroom") : T("uit: alleen plannen (schaduw)"), E.control, ctlOn, "Laadsturing");
+  const mode = effLive(E.mode, live(E.mode), V.mode || "cheapest");
+  chips(row("Manier van laden"), Object.keys(EV_MODE), mode, o => {
+    const ok = callHA("select", "select_option", { entity_id: E.mode, option: o }, T("Auto laden") + ": " + T(EV_MODE[o]));
+    if (ok) pendingUI.set(E.mode, { v: o, t: Date.now() }); return ok; }, o => T(EV_MODE[o]));
+  // ready-by days
+  const days = row("Klaar op");
+  const bar = document.createElement("div"); bar.className = "bar";
+  (E.days || []).forEach((e, i) => {
+    const b = document.createElement("button"); b.className = "chip"; b.textContent = T(EV_DAYS[i]);
+    const on = effLive(e, live(e) === "on" ? true : live(e) === "off" ? false : null, i < 5);
+    b.setAttribute("aria-pressed", !!on);
+    b.onclick = () => { const nxt = b.getAttribute("aria-pressed") !== "true";
+      if (callHA("switch", nxt ? "turn_on" : "turn_off", { entity_id: e }, T("Klaar op") + " " + T(EV_DAYS[i]) + " " + (nxt ? T("aan") : T("uit")))) {
+        pendingUI.set(e, { v: nxt, t: Date.now() }); b.setAttribute("aria-pressed", nxt); } };
+    bar.append(b);
+  });
+  days.append(bar);
+  const hb = document.createElement("div"); hb.className = "hbox"; box.append(hb);
+  helperControl(hb, E.ready, T("Klaar om"), T("Op de gekozen dagen is de auto dan geladen tot het doel; HeatMind begint zo laat en goedkoop als de geleerde laadsnelheid toelaat."));
+  helperControl(hb, E.target, T("Laaddoel"), T("Lading op de klaar-om-tijd (nooit boven de eigen laadlimiet van de auto)."));
+  helperControl(hb, E.min, T("Minimum"), T("Daaronder laadt de auto meteen op volle stroom, ongeacht de prijs."));
+  helperControl(hb, E.opp, T("Goedkoop bijladen tot"), T("Tot dit niveau laadt de auto ook in elk kwartier onder de goedkope prijs."));
+  helperControl(hb, E.opp_price, T("Goedkope prijs"), "", v => CUR() + " " + num(v, 2));
+  const kv = (k, val) => `<li><span>${T(k)}</span><b>${val}</b></li>`;
+  const tm = t => t ? new Date(t * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "–";
+  const sp = V.speed || {};
+  const ul = document.createElement("div"); ul.className = "cols";
+  ul.innerHTML = `<div><ul class="list">` +
+    kv("Auto", V.connected ? (V.soc != null ? `${num(V.soc, 0)} % → ${num(V.target_pct, 0)} %` : T("ingeplugd")) : T("niet ingeplugd")) +
+    kv("Nu", V.amps_now > 0 ? `${num(V.amps_now, 0)} A · ${num(V.w_now / 1000, 1)} kW` : T("niet laden")) +
+    kv("Waarom", evReason(V.reason)) +
+    kv("Klaar om", tm(V.ready_t)) +
+    `</ul></div><div><ul class="list">` +
+    kv("Nog nodig", V.need_kwh ? `${num(V.need_kwh, 1)} kWh` : "–") +
+    kv("Uiterlijk beginnen", tm(V.start_t)) +
+    kv("Laadsnelheid", `${num((sp.full_w || 0) / 1000, 1)} kW · ${num(sp.kwh_per_pct, 2)} kWh/% ${sp.learned ? T("(geleerd)") : T("(nog niet geleerd)")}`) +
+    `</ul></div>`;
+  box.append(ul);
+  // the plan: current per quarter for 36 h
+  const st = V.steps || [];
+  if (st.length) {
+    const W = 720, H = 70, mx = Math.max(16, ...st.map(x => x.a || 0));
+    const bw = W / st.length;
+    const bars = st.map((x, i) => x.a > 0 ? `<rect x="${(i * bw).toFixed(1)}" y="${(H - 4 - (H - 14) * x.a / mx).toFixed(1)}" width="${Math.max(bw - 0.5, 0.5).toFixed(1)}" height="${((H - 14) * x.a / mx).toFixed(1)}" fill="${C("sp")}"><title>${tm(x.t)}: ${num(x.a, 0)} A · ${evReason(x.why)}</title></rect>` : "").join("");
+    const ticks = st.map((x, i) => new Date(x.t * 1000).getMinutes() === 0 && new Date(x.t * 1000).getHours() % 6 === 0 ?
+      `<text x="${(i * bw).toFixed(1)}" y="${H + 10}" font-size="9" fill="currentColor" opacity=".6">${new Date(x.t * 1000).toLocaleTimeString(LOC(), { hour: "2-digit", minute: "2-digit" })}</text>` : "").join("");
+    const sec = document.createElement("section");
+    sec.innerHTML = `<h3>${T("Laadplan komende 36 uur")} <span class="legend">${T("stroom per kwartier")}</span></h3>` +
+      `<svg class="evplan" viewBox="0 -2 ${W} ${H + 14}" width="100%" role="img" aria-label="${T("Laadplan komende 36 uur")}">` +
+      `<line x1="0" x2="${W}" y1="${H - 4}" y2="${H - 4}" stroke="currentColor" opacity=".25"/>${bars}${ticks}</svg>`;
+    box.append(sec);
+  }
+  if (!ctlOn) { const p = document.createElement("p"); p.className = "note";
+    p.textContent = T("Laadsturing staat uit: HeatMind plant, maar laat de laadpaal met rust. Zet je hem aan, zet dan je oude laadautomatisering uit."); box.append(p); }
+}
 function renderElectric() {
   const T = window.T || (v => v);
+  try { renderEV(); } catch (e) { console.warn("ev", e); }
+  const hasBat = !!(D.battery || (D.outlook || {}).battery);
+  for (const id of ["elecset", "elecnow", "eleccharts"]) { const el = document.getElementById(id); if (el) el.hidden = !hasBat; }
+  if (!hasBat) return;
   const B = D.battery || {}, O = D.outlook || {}, P = Object.assign({}, O.battery || {}, B.plan || {});
   const G = D.goals || {}, E = G.battery_entities || {};
   const es = $("#elecset"); es.innerHTML = "";
@@ -3160,7 +3255,7 @@ function header() {
   $("#status").title = [D.source ? `bron: ${D.source}` : "", D.presence && D.presence.entity ? `presence: ${D.presence.entity}` : "",
                         `gegenereerd ${new Date(D.generated).toLocaleString(LOC())}`].filter(Boolean).join("\n");
   const vb = $("#views"); vb.innerHTML = "";
-  [["overview", "Overzicht"], ["detail", "Per zone"], ["outlook", "7 dagen"], ["goals", "Doelen warmte"], ...((D.battery || (D.outlook || {}).battery) ? [["electric", "Doelen stroom"]] : []), ["network", "RC-netwerk"], ["params", "Parameters"], ["learn", "Leren"], ["health", "Gezondheid"]].forEach(([v, l]) => {
+  [["overview", "Overzicht"], ["detail", "Per zone"], ["outlook", "7 dagen"], ["goals", "Doelen warmte"], ...((D.battery || (D.outlook || {}).battery || D.ev_charge) ? [["electric", "Doelen stroom"]] : []), ["network", "RC-netwerk"], ["params", "Parameters"], ["learn", "Leren"], ["health", "Gezondheid"]].forEach(([v, l]) => {
     const b = document.createElement("button");
     b.className = "tab"; b.textContent = l; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", ui.view === v);
     b.onclick = () => { ui.view = v; header(); render(); };
