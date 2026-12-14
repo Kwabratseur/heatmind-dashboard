@@ -43,7 +43,9 @@ Every card appears in **Add card** (search "HeatMind") with a preview and a visu
 | `custom:heatmind-outlook-card` | next 7 days: cold snaps, comfort risks, best charging times, battery, solar surplus per day (own use, battery, export), hours warm enough in a power cut | "Recalculate" |
 | `custom:heatmind-battery-card` | home battery: charge, what it does now and why, safety/reserves, value of the stored energy, 7-day charge with its floor, power-cut banner | "Start/Stop control" |
 | `custom:heatmind-electric-goals-card` | battery control, trading, safety target, backup hours, reserves, solar policy, the decision now | native rows |
-| `custom:heatmind-health-card` | level 0–4 and every check with what to do; checks that are fine are folded away | "Fit the model now", "Check again" |
+| `custom:heatmind-health-card` | level 0–5 and every check with what to do; checks that are fine are folded away | "Fit the model now", "Check again" |
+| `custom:heatmind-ev-card` | car charging (v1.16): charge level to target, ready-by, mode and days, the 36 h charge plan | native rows |
+| `custom:heatmind-phone-card` | one-glance card (v1.16): inside/outside temperature, battery or car, the next hours, one warning | — |
 | `custom:heatmind-house-card` | the house picture with rooms, radiators and heat flows | click a room or value for its details |
 | `custom:heatmind-sankey-card` | the heat balance: where the heat comes from and where it goes | |
 | `custom:heatmind-network-card` | the thermal model as an RC network | click a node |
@@ -68,6 +70,15 @@ yourself / Grid price). They are the HeatMind entities `switch.mpc_heating_prehe
 `switch.mpc_heating_precool`, `switch.mpc_heating_anticipate_cold_snap`,
 `switch.mpc_heating_anticipate_heatwave` and `select.mpc_heating_pv_policy` (HeatMind ≥ 1.29),
 so they also work in your own cards and automations.
+
+Other recent page features: the **overview** has quick settings (comfort ↔ cost, trading, safety target,
+car target) and the **savings per week and month** (v1.16); **Thermal goals** shows the lowest supply
+with its leading room, the felt-comfort slider and what ±comfort costs per week (v1.16); **Electric
+goals** additionally has the **EV charging section** with the 36 h plan (v1.14), the **main fuse
+headroom**, learned battery efficiency/capacity and the **export cap** at negative prices with its
+switch (v1.15), and an **incident banner** above the tabs for every open incident with the 14-day list
+on the Health tab (v1.14). The Health tab's "next level needs" links straight to the integration
+settings with the step to open (v1.16).
 
 ### A ready-made dashboard
 
