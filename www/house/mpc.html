@@ -329,6 +329,7 @@ table.learned td.mute{color:var(--mute)}
     <div id="evcharge"></div>
     <div id="elecset"></div>
     <div id="elecnow"></div>
+    <div id="elecflow" hidden></div>
     <div id="eleccharts"></div>
     <div class="cols">
       <div><h2>Komende 24 uur: wat en waarom</h2><ul class="list" id="elecwhy"></ul></div>
@@ -803,6 +804,113 @@ function batteryOverviewCard() {
     mini + (warn ? `<div class="warnline" style="margin-top:4px">${warn}</div>` : "");
   $("#overview").prepend(c);
 }
+// ---------- energy flows (HeatMind 1.40 / moprecont 1.12): a Sankey from the sources (grid, solar,
+// battery) to the uses (rest of the house, heat pump, car, battery, export), now in kW or today in
+// kWh; the meter only sees net power, so every source feeds every use in proportion
+const FLOW_SRC = { grid: "net", solar: "zon", battery: "batterij" };
+const FLOW_USE = { rest: "huis (overig)", heat_pump: "warmtepomp", car: "auto", battery: "batterij laden", export: "teruglevering" };
+const flowCol = k => ({ grid: C("base") || "#8A8F98", solar: C("pv") || "#E8C468", battery: "#43A047", rest: "#C98BDB",
+  heat_pump: C("heat") || "#E2675A", car: C("ev") || "#5B8DEF", export: C("water") || "#4FB3D9" }[k] || "#999");
+let flowMode = "now";
+function sankeySvg(links, unit, digits, small) {
+  const T = window.T || (v => v);
+  const src = Object.keys(FLOW_SRC), use = Object.keys(FLOW_USE);
+  const L = Object.entries(links || {}).map(([k, v]) => { const [a, b] = k.split(">"); return { a, b, v: +v || 0 }; })
+    .filter(l => l.v > 0 && FLOW_SRC[l.a] && FLOW_USE[l.b]);
+  const tot = L.reduce((s, l) => s + l.v, 0);
+  if (!(tot > 0)) return "";
+  const W = small ? 300 : 620, H = small ? 150 : 250, nw = small ? 8 : 12, lab = small ? 78 : 150, gap = small ? 6 : 10;
+  const sv = {}, uv = {};
+  L.forEach(l => { sv[l.a] = (sv[l.a] || 0) + l.v; uv[l.b] = (uv[l.b] || 0) + l.v; });
+  const S = src.filter(k => sv[k] > 0), U = use.filter(k => uv[k] > 0);
+  const k = (H - 4 - gap * (Math.max(S.length, U.length) - 1)) / tot;
+  const place = (keys, vals) => { const pos = {}; let y = 2; keys.forEach(key => { pos[key] = { y, h: vals[key] * k, off: 0 }; y += vals[key] * k + gap; }); return pos; };
+  const ps = place(S, sv), pu = place(U, uv);
+  const x0 = lab, x1 = W - lab, xm = (x0 + nw + x1) / 2;
+  const fmt = v => num(v, digits) + " " + unit;
+  let g = "";
+  // the links, ordered so the bands do not cross more than needed
+  S.forEach(a => U.forEach(b => {
+    const l = L.find(q => q.a === a && q.b === b); if (!l) return;
+    const t = l.v * k, ya = ps[a].y + ps[a].off, yb = pu[b].y + pu[b].off;
+    ps[a].off += t; pu[b].off += t;
+    g += `<path d="M${x0 + nw},${ya} C${xm},${ya} ${xm},${yb} ${x1},${yb} L${x1},${yb + t} C${xm},${yb + t} ${xm},${ya + t} ${x0 + nw},${ya + t} Z" fill="${flowCol(a)}" opacity=".38"><title>${T(FLOW_SRC[a])} → ${T(FLOW_USE[b])}: ${fmt(l.v)}</title></path>`;
+  }));
+  const fs = small ? 10 : 12;
+  S.forEach(a => { const p = ps[a];
+    g += `<rect x="${x0}" y="${p.y}" width="${nw}" height="${Math.max(1, p.h)}" fill="${flowCol(a)}"/>` +
+      `<text x="${x0 - 6}" y="${p.y + p.h / 2 + 4}" font-size="${fs}" text-anchor="end" fill="var(--txt)">${T(FLOW_SRC[a])} <tspan fill="var(--mute)">${fmt(sv[a])}</tspan></text>`; });
+  U.forEach(b => { const p = pu[b];
+    g += `<rect x="${x1}" y="${p.y}" width="${nw}" height="${Math.max(1, p.h)}" fill="${flowCol(b)}"/>` +
+      `<text x="${x1 + nw + 6}" y="${p.y + p.h / 2 + 4}" font-size="${fs}" fill="var(--txt)">${T(FLOW_USE[b])} <tspan fill="var(--mute)">${fmt(uv[b])}</tspan></text>`; });
+  return `<svg class="sankey" viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="${T("Waar de stroom heen gaat")}">${g}</svg>`;
+}
+function energyLinks(E, mode) {
+  return mode === "today" ? ((E.today || {}).kwh || {}) : Object.fromEntries(Object.entries(E.now || {}).map(([k, v]) => [k, v / 1000]));
+}
+function energyOverviewCard() {
+  const E = D.energy;
+  if (!E || E.error || !Object.keys(E.now || {}).length) return;
+  const T = window.T || (v => v), f = E.flows || {};
+  const kwhToday = Object.values((E.today || {}).kwh || {}).reduce((s, v) => s + v, 0);
+  const c = document.createElement("div");
+  c.className = "card flowcard";
+  c.setAttribute("role", "button"); c.tabIndex = 0;
+  c.onclick = () => { ui.view = "electric"; header(); render(); scrollTo(0, 0); };
+  c.innerHTML = `<div class="top"><h3>${T("Stroom nu")}</h3><span class="tag">${T("vandaag")} ${num(kwhToday, 1)} kWh</span></div>` +
+    `<div class="val">${num((f.house || 0) / 1000, 1)}<small>kW ${T("huis")}</small></div>` +
+    `<div class="sub">${T("net")} ${num((f.grid || 0) / 1000, 1)} kW · ${T("batterij")} ${num((f.battery || 0) / 1000, 1)} kW${f.car ? ` · ${T("auto")} ${num(f.car / 1000, 1)} kW` : ""}</div>` +
+    sankeySvg(energyLinks(E, "now"), "kW", 1, true);
+  const bc = $("#overview .batcard");
+  if (bc) bc.after(c); else $("#overview").prepend(c);
+}
+function renderEnergyFlows() {
+  const T = window.T || (v => v), box = $("#elecflow");
+  if (!box) return;
+  const E = D.energy;
+  box.hidden = !E;
+  box.innerHTML = "";
+  if (!E) return;
+  if (E.error || !Object.keys(E.now || {}).length) {
+    box.innerHTML = `<p class="note">${T("Nog geen meting: HeatMind heeft een netmeter nodig (grid_power).")}</p>`; return;
+  }
+  const sec = document.createElement("section");
+  const h = document.createElement("h2"); h.textContent = T("Waar de stroom heen gaat");
+  sec.append(h);
+  const draw = document.createElement("div");
+  chips(sec, ["now", "today"], flowMode, o => { flowMode = o; paint(); return true; }, o => T(o === "now" ? "nu" : "vandaag"));
+  sec.append(draw);
+  const note = document.createElement("p"); note.className = "note";
+  note.textContent = T("Elke bron levert naar rato aan elk verbruik: de meter ziet alleen het saldo. Huis (overig) = net − batterij + zon − warmtepomp − auto.");
+  sec.append(note);
+  const paint = () => { draw.innerHTML = sankeySvg(energyLinks(E, flowMode), flowMode === "today" ? "kWh" : "kW", 1) ||
+    `<p class="note">${T("Nog niets gemeten vandaag.")}</p>`; };
+  paint();
+  box.append(sec);
+  // the last 48 h per quarter: what the battery plan asked against what the battery did
+  const H = E.hist || {}, n = (H.t || []).length;
+  if (n < 2) return;
+  const t = H.t.map(v => v * 1000), kw = a => (a || []).map(v => v == null ? null : v / 1000);
+  const common = { t, i0: 0, i1: n - 1, iNow: n - 1, tickHours: 6, into: box };
+  if ((H.plan_w || []).some(v => v != null)) {
+    chart({ ...common, title: T("Batterij: gepland en gedaan (kW, + = laden)"), unit: " kW", fmt: x => num(x, 1), series: [
+      { name: T("gepland"), data: kw(H.plan_w), color: C("plan") || "#8C7AE6", step: true, width: 1.6, dash: "dash" },
+      { name: T("gemeten"), data: kw(H.battery), color: "#43A047", step: true, width: 2 }] });
+  }
+  if ((H.soc || []).some(v => v != null)) {
+    chart({ ...common, title: T("Lading: gepland en gemeten (%)"), unit: " %", zero: true, fmt: x => num(x, 0), series: [
+      { name: T("gemeten"), data: H.soc, color: C("pv") || "#E8C468", width: 2.2, area: true, opacity: .15 },
+      { name: T("uurplan"), data: H.soc_plan || [], color: C("plan") || "#8C7AE6", width: 1.6, dash: "dash" },
+      { name: T("ondergrens"), data: H.floor || [], color: "#E2675A", width: 1.2, dash: "dot" }] });
+  }
+  chart({ ...common, title: T("Stroom per kwartier, laatste 48 uur (kW)"), unit: " kW", fmt: x => num(x, 1), series: [
+    { name: T("net (+ = afname)"), data: kw(H.grid), color: flowCol("grid"), step: true, width: 1.4 },
+    ...((H.solar || []).some(v => v) ? [{ name: T("zon"), data: kw(H.solar), color: flowCol("solar"), area: true, opacity: .15, width: 1.2 }] : []),
+    { name: T("batterij (+ = laden)"), data: kw(H.battery), color: flowCol("battery"), step: true, width: 1.6 },
+    ...((H.car || []).some(v => v) ? [{ name: T("auto"), data: kw(H.car), color: flowCol("car"), step: true, width: 1.2 }] : []),
+    { name: T("warmtepomp"), data: kw(H.heat_pump), color: flowCol("heat_pump"), width: 1.2 },
+    { name: T("huis (overig)"), data: kw(H.rest), color: flowCol("rest"), width: 1.2 }] });
+}
 function renderOverview() {
   const t = axis(), iNow = D.n_past;
   const back = innerWidth < 700 ? 12 : 24;
@@ -816,6 +924,7 @@ function renderOverview() {
     : D.mode === "fallback" ? ["terugval", "bad"] : ["schaduw", ""];
   $("#overview").innerHTML = "";
   try { batteryOverviewCard(); } catch (e) { console.warn("battery card", e); }
+  try { energyOverviewCard(); } catch (e) { console.warn("energy card", e); }
   const nv = D.now_values || {};
   const pick = (arr, i, fb) => (arr && arr[i] != null) ? arr[i] : fb;
   D.zones.forEach((z, zi) => {
@@ -2163,6 +2272,7 @@ function renderEV() {
 function renderElectric() {
   const T = window.T || (v => v);
   try { renderEV(); } catch (e) { console.warn("ev", e); }
+  try { renderEnergyFlows(); } catch (e) { console.warn("energy", e); }
   const hasBat = !!(D.battery || (D.outlook || {}).battery);
   for (const id of ["elecset", "elecnow", "eleccharts"]) { const el = document.getElementById(id); if (el) el.hidden = !hasBat; }
   if (!hasBat) return;
