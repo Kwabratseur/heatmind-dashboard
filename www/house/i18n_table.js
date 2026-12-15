@@ -289,6 +289,17 @@
     "Plan deze week": "Plan this week",
     "besparing": "saving",
     "i.p.v.": "instead of",
+    // energy flows (HeatMind 1.40)
+    "Waar de stroom heen gaat": "Where the power goes", "Stroom nu": "Power now", "net": "grid", "huis": "house",
+    "huis (overig)": "house (rest)", "batterij laden": "battery charging", "teruglevering": "export",
+    "uurplan": "hourly plan", "ondergrens": "floor",
+    "Nog geen meting: HeatMind heeft een netmeter nodig (grid_power).": "No measurement yet: HeatMind needs a grid meter (grid_power).",
+    "Elke bron levert naar rato aan elk verbruik: de meter ziet alleen het saldo. Huis (overig) = net − batterij + zon − warmtepomp − auto.":
+      "Each source feeds every use in proportion: the meter only sees the net balance. House (rest) = grid − battery + solar − heat pump − car.",
+    "Nog niets gemeten vandaag.": "Nothing measured yet today.",
+    "Batterij: gepland en gedaan (kW, + = laden)": "Battery: planned and done (kW, + = charge)",
+    "Lading: gepland en gemeten (%)": "Charge: planned and measured (%)",
+    "Stroom per kwartier, laatste 48 uur (kW)": "Power per quarter-hour, last 48 hours (kW)",
     "Batterijlading (kWh) en de grens eronder": "Battery charge (kWh) and the floor under it",
     "lading": "charge",
     "veiligheid + reserves": "safety + reserves",

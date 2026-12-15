@@ -249,6 +249,36 @@ def test_overview_battery_card_and_energy_timeline(browser):
         shutil.rmtree(root, ignore_errors=True)
 
 
+def test_energy_flows_sankey_and_battery_plan_vs_done(browser):
+    """L5 (HeatMind 1.40): the overview has a 'Power now' card with a Sankey right after the battery
+    card; the Electric tab has the Sankey with now / today and the 48 h battery plan against what it
+    did."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", "en")
+    try:
+        frame.wait_for_selector("#overview .flowcard svg.sankey", timeout=10000)
+        assert frame.locator("#overview .card").nth(1).get_attribute("class") == "card flowcard"
+        assert "Power now" in frame.locator("#overview .flowcard").inner_text()
+        frame.locator("#overview .flowcard").click()
+        frame.wait_for_timeout(600)
+        fl = frame.locator("#elecflow")
+        assert fl.is_visible() and fl.locator("svg.sankey").count() == 1
+        txt = fl.inner_text()
+        for w in ("Where the power goes", "grid", "heat pump", "Battery: planned and done", "Charge: planned and measured",
+                  "Power per quarter-hour, last 48 hours"):
+            assert w in txt, (w, txt)
+        fl.locator("button.chip").nth(1).click()          # today, in kWh
+        frame.wait_for_timeout(200)
+        assert "kWh" in fl.locator("svg.sankey").inner_html()
+        m = BAD_TEXT.search(txt)
+        assert not m and not problems, (txt, problems)
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def test_haeo_hafo_comparison_and_level_five_ladder(browser):
     """L5 has HAEO and HAFO next to HeatMind: the Electric tab shows the comparison (en/nl) with
     the purple overlay series; the health ladder goes to level 5 and marks it."""
