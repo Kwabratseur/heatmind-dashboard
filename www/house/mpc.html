@@ -111,6 +111,26 @@
   .card .val { font-size: var(--fs-xl); font-weight: 600; margin-top: 2px; }
   .card .val small { font-size: var(--fs-sm); font-weight: 400; color: var(--mute); margin-left: 6px; }
   .card .sub { font-size: var(--fs-sm); color: var(--mute); min-height: 1.5em; }
+  .ovgrp { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 10px 0 -2px; font-size: var(--fs-sm);
+    color: var(--mute); text-transform: uppercase; letter-spacing: .6px; font-weight: 600; }
+  .ovgrp:first-child { margin-top: 0; }
+  .ovgrp::after { content: ""; flex: 1; height: 1px; background: var(--grid); }
+  .stats { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-sm); color: var(--mute); margin: 2px 0; }
+  .stats b { color: var(--txt); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stats [title] { cursor: help; }
+  .kvt { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; font-size: var(--fs-sm); margin: 4px 0; }
+  .kvt > span:nth-child(odd) { color: var(--mute); white-space: nowrap; }
+  .kvt > span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; }
+  .kvt .dot, .lg .dot, .stats .dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+  .steps span { font-size: 11px; border: 1px solid var(--grid); border-radius: 10px; padding: 1px 7px; color: var(--mute); white-space: nowrap; cursor: help; }
+  .steps span b { color: var(--txt); font-weight: 600; }
+  .combo { position: relative; }
+  .combo svg { display: block; width: 100%; height: auto; }
+  .combo .ctip { position: absolute; pointer-events: none; background: var(--card, #1B222A); border: 1px solid var(--grid); border-radius: 8px;
+    padding: 6px 9px; font-size: 12px; line-height: 1.45; display: none; z-index: 5; min-width: 170px; }
+  .combo .ctip .kvt { margin: 0; }
+  .lg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--mute); margin: 4px 0 8px; }
   .card .chart { margin: 4px -4px 0; }
   .card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 6px 0 4px; font-size: var(--fs-sm); }
   .card dt { color: var(--mute); } .card dd { margin: 0; text-align: right; font-weight: 600; white-space: nowrap; }
@@ -469,6 +489,7 @@ function toast(msg, kind, key) {
 
 // live HA-state: helpers lezen we direct uit het dashboard, niet uit mpc.json (dat is pas per cyclus actueel)
 function liveState(e) { const h = hass(); return h && h.states[e] ? h.states[e].state : null; }
+function liveAttrs(e) { const h = hass(); return h && h.states[e] ? h.states[e].attributes : null; }
 
 // bij een statechange van een helper meteen hertekenen (debounced), zodat een druk binnen ~1 s zichtbaar wordt
 let liveT = null;
@@ -730,6 +751,10 @@ function compactChart(spec) {
 }
 
 // ---------- overview: every control loop on one page
+function ovGroup(label) {
+  const h = document.createElement("div"); h.className = "ovgrp"; h.textContent = (window.T || (v => v))(label);
+  $("#overview").append(h);
+}
 function card(o) {
   const c = document.createElement("div");
   c.className = "card";
@@ -737,9 +762,13 @@ function card(o) {
     c.setAttribute("role", "button"); c.tabIndex = 0;
     c.onclick = o.open; c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); o.open(); } };
   }
-  c.innerHTML = `<div class="top"><h3>${o.title}</h3>${o.tag ? `<span class="tag ${o.tag[1] || ""}">${o.tag[0]}</span>` : ""}</div>` +
+  const T = window.T || (v => v);
+  const stats = (o.stats || []).filter(Boolean).map(([k, v, tip, col]) => `<span${tip ? ` title="${esc(tip)}"` : ""}>${col ? `<i class="dot" style="background:${col}"></i>` : ""}${T(k)}${v !== "" && v != null ? ` <b>${v}</b>` : ""}</span>`).join("");
+  const kv = (o.kv || []).filter(Boolean).map(([k, v, tip, col]) => `<span${tip ? ` title="${esc(tip)}"` : ""}>${col ? `<i class="dot" style="background:${col}"></i>` : ""}${T(k)}</span><span>${v}</span>`).join("");
+  c.innerHTML = `<div class="top"><h3>${o.title}</h3>${o.tag && o.tag[0] ? `<span class="tag ${o.tag[1] || ""}"${o.tag[2] ? ` title="${esc(o.tag[2])}"` : ""}>${o.tag[0]}</span>` : ""}</div>` +
     (o.value != null ? `<div class="val">${o.value}${o.unit ? `<small>${o.unit}</small>` : ""}</div>` : "") +
-    `<div class="sub">${o.sub || ""}</div>` + (o.html || "");
+    (o.sub ? `<div class="sub">${o.sub}</div>` : "") + (stats ? `<div class="stats">${stats}</div>` : "") +
+    (kv ? `<div class="kvt">${kv}</div>` : "") + (o.html || "");
   $("#overview").append(c);
   if (o.series) chart({ ...o.common, compact: true, target: c, series: o.series, zero: o.zero, fmt: o.fmt, height: o.height });
   return c;
@@ -761,6 +790,7 @@ function cycleKpi(k, cy) {
 
 // ---------- overview: the battery at a glance (charge ring with the floor, decision and why, next
 // changes, backup time, today's money, 24 h charge over price, a warning when it does not follow)
+const esc = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 function batRing(soc, safety, reserve, edge) {
   const R = 30, C = 2 * Math.PI * R, f = v => Math.max(0, Math.min(1, (v || 0) / 100));
   const seg = (a, b, col, w) => `<circle cx="38" cy="38" r="${R}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${(f(b) - f(a)) * C} ${C}" stroke-dashoffset="${-f(a) * C}" transform="rotate(-90 38 38)"/>`;
@@ -795,14 +825,19 @@ function batteryOverviewCard() {
   c.className = "card batcard";
   c.setAttribute("role", "button"); c.tabIndex = 0;
   c.onclick = () => { ui.view = "electric"; header(); render(); scrollTo(0, 0); };
+  const ARW = { charge: "▲", discharge: "▼", hold: "■" };
+  const steps = (B.next || []).slice(1, 5).map(n => `<span title="${esc(batReason(n.reason))}">${fmtT(n.t * 1000)} <b>${ARW[n.dir] || ""}${Math.abs(n.power_w) > 50 ? " " + num(Math.abs(n.power_w) / 1000, 1) : ""}</b></span>`).join("");
+  const money = (td.saved_eur || 0) + (td.sold_eur || 0);
+  const kv = [[T("Noodstroom nu"), B.backup_hours_now != null ? num(B.backup_hours_now, 0) + " " + T("u") : "–"],
+    [T("Vandaag"), `${CUR()} ${num(money, 2)}${td.sold_eur ? ` <small title="${T("verkocht")}">(${num(td.sold_eur, 2)})</small>` : ""}`],
+    ...(P.week_saving_eur != null ? [[T("Week"), `${CUR()} ${num(P.week_saving_eur, 2)}`]] : [])];
   c.innerHTML = `<div class="top"><h3>${T("Thuisbatterij")}</h3><span class="tag ${cut ? "bad" : B.control ? "mpc" : ""}">${cut ? T("stroomstoring") : B.control ? T("stuurt") : T("alleen plan")}</span></div>` +
-    `<div style="display:flex;gap:10px;align-items:center">${batRing(B.soc_pct, B.safety_pct, resPct, edge)}<div style="min-width:0">` +
-    `<div style="font-weight:600">${dir}</div><div class="sub" style="white-space:normal">${batReason((B.now || {}).reason)}</div>` +
-    (nxt ? `<div class="sub">${T("Daarna")}: ${nxt}</div>` : "") + `</div></div>` +
-    `<div class="sub">${T("Noodstroom nu")}: ${B.backup_hours_now != null ? num(B.backup_hours_now, 0) + " " + T("u") : "–"} · ${T("vandaag")}: ${CUR()} ${num((td.saved_eur || 0) + (td.sold_eur || 0), 2)}${td.sold_eur ? ` (${T("verkocht")} ${CUR()} ${num(td.sold_eur, 2)})` : ""}` +
-    `${P.week_saving_eur != null ? ` · ${T("week")}: ${CUR()} ${num(P.week_saving_eur, 2)}` : ""}</div>` +
+    `<div style="display:flex;gap:10px;align-items:center">${batRing(B.soc_pct, B.safety_pct, resPct, edge)}<div style="min-width:0;flex:1">` +
+    `<div style="font-weight:600" title="${esc(batReason((B.now || {}).reason))}">${dir} <span style="color:var(--mute);font-weight:400;cursor:help">ⓘ</span></div>` +
+    (steps ? `<div class="steps">${steps}</div>` : "") +
+    `<div class="kvt">${kv.map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("")}</div></div></div>` +
     mini + (warn ? `<div class="warnline" style="margin-top:4px">${warn}</div>` : "");
-  $("#overview").prepend(c);
+  $("#overview").append(c);
 }
 // ---------- energy flows (HeatMind 1.40 / moprecont 1.12): a Sankey from the sources (grid, solar,
 // battery) to the uses (rest of the house, heat pump, car, battery, export), now in kW or today in
@@ -812,21 +847,28 @@ const FLOW_USE = { rest: "huis (overig)", heat_pump: "warmtepomp", car: "auto", 
 const flowCol = k => ({ grid: C("base") || "#8A8F98", solar: C("pv") || "#E8C468", battery: "#43A047", rest: "#C98BDB",
   heat_pump: C("heat") || "#E2675A", car: C("ev") || "#5B8DEF", export: C("water") || "#4FB3D9" }[k] || "#999");
 let flowMode = "now";
-function sankeySvg(links, unit, digits, small) {
+function sankeySvg(links, unit, digits, small, bare) {
   const T = window.T || (v => v);
   const src = Object.keys(FLOW_SRC), use = Object.keys(FLOW_USE);
   const L = Object.entries(links || {}).map(([k, v]) => { const [a, b] = k.split(">"); return { a, b, v: +v || 0 }; })
     .filter(l => l.v > 0 && FLOW_SRC[l.a] && FLOW_USE[l.b]);
-  const tot = L.reduce((s, l) => s + l.v, 0);
+  let tot = L.reduce((s, l) => s + l.v, 0);
   if (!(tot > 0)) return "";
-  const W = small ? 300 : 620, H = small ? 150 : 250, nw = small ? 8 : 12, lab = small ? 78 : 150, gap = small ? 6 : 10;
+  { // nodes under 2 % of the total (a battery idling at 20 W) make hairline bands: leave them out
+    const sa = {}, ua = {};
+    L.forEach(l => { sa[l.a] = (sa[l.a] || 0) + l.v; ua[l.b] = (ua[l.b] || 0) + l.v; });
+    for (let i = L.length - 1; i >= 0; i--) if (sa[L[i].a] < tot * .02 || ua[L[i].b] < tot * .02) L.splice(i, 1);
+    tot = L.reduce((s, l) => s + l.v, 0);
+    if (!(tot > 0)) return "";
+  }
+  const W = bare ? 200 : small ? 300 : 620, H = small ? 150 : 250, nw = small ? 8 : 12, lab = bare ? 6 : small ? 78 : 150, gap = small ? 6 : 10;
   const sv = {}, uv = {};
   L.forEach(l => { sv[l.a] = (sv[l.a] || 0) + l.v; uv[l.b] = (uv[l.b] || 0) + l.v; });
   const S = src.filter(k => sv[k] > 0), U = use.filter(k => uv[k] > 0);
   const k = (H - 4 - gap * (Math.max(S.length, U.length) - 1)) / tot;
   const place = (keys, vals) => { const pos = {}; let y = 2; keys.forEach(key => { pos[key] = { y, h: vals[key] * k, off: 0 }; y += vals[key] * k + gap; }); return pos; };
   const ps = place(S, sv), pu = place(U, uv);
-  const x0 = lab, x1 = W - lab, xm = (x0 + nw + x1) / 2;
+  const x0 = lab, x1 = bare ? W - nw - 2 : W - lab, xm = (x0 + nw + x1) / 2;
   const fmt = v => num(v, digits) + " " + unit;
   let g = "";
   // the links, ordered so the bands do not cross more than needed
@@ -837,6 +879,11 @@ function sankeySvg(links, unit, digits, small) {
     g += `<path d="M${x0 + nw},${ya} C${xm},${ya} ${xm},${yb} ${x1},${yb} L${x1},${yb + t} C${xm},${yb + t} ${xm},${ya + t} ${x0 + nw},${ya + t} Z" fill="${flowCol(a)}" opacity=".38"><title>${T(FLOW_SRC[a])} → ${T(FLOW_USE[b])}: ${fmt(l.v)}</title></path>`;
   }));
   const fs = small ? 10 : 12;
+  if (bare) {
+    S.forEach(a => { const p = ps[a]; g += `<rect x="${x0}" y="${p.y}" width="${nw}" height="${Math.max(1, p.h)}" fill="${flowCol(a)}"><title>${T(FLOW_SRC[a])}: ${fmt(sv[a])}</title></rect>`; });
+    U.forEach(b => { const p = pu[b]; g += `<rect x="${x1}" y="${p.y}" width="${nw}" height="${Math.max(1, p.h)}" fill="${flowCol(b)}"><title>${T(FLOW_USE[b])}: ${fmt(uv[b])}</title></rect>`; });
+    return `<svg class="sankey" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${T("Waar de stroom heen gaat")}">${g}</svg>`;
+  }
   S.forEach(a => { const p = ps[a];
     g += `<rect x="${x0}" y="${p.y}" width="${nw}" height="${Math.max(1, p.h)}" fill="${flowCol(a)}"/>` +
       `<text x="${x0 - 6}" y="${p.y + p.h / 2 + 4}" font-size="${fs}" text-anchor="end" fill="var(--txt)">${T(FLOW_SRC[a])} <tspan fill="var(--mute)">${fmt(sv[a])}</tspan></text>`; });
@@ -857,12 +904,14 @@ function energyOverviewCard() {
   c.className = "card flowcard";
   c.setAttribute("role", "button"); c.tabIndex = 0;
   c.onclick = () => { ui.view = "electric"; header(); render(); scrollTo(0, 0); };
+  const rows = [["grid", T("net"), f.grid], ["solar", T("zon"), f.solar], ["battery", T("batterij"), f.battery],
+    ["heat_pump", T("warmtepomp"), f.heat_pump], ["car", T("auto"), f.car], ["rest", T("huis (overig)"), f.rest]]
+    .filter(r => r[0] === "grid" || Math.abs(r[2] || 0) >= 50);
   c.innerHTML = `<div class="top"><h3>${T("Stroom nu")}</h3><span class="tag">${T("vandaag")} ${num(kwhToday, 1)} kWh</span></div>` +
-    `<div class="val">${num((f.house || 0) / 1000, 1)}<small>kW ${T("huis")}</small></div>` +
-    `<div class="sub">${T("net")} ${num((f.grid || 0) / 1000, 1)} kW · ${T("batterij")} ${num((f.battery || 0) / 1000, 1)} kW${f.car ? ` · ${T("auto")} ${num(f.car / 1000, 1)} kW` : ""}</div>` +
-    sankeySvg(energyLinks(E, "now"), "kW", 1, true);
-  const bc = $("#overview .batcard");
-  if (bc) bc.after(c); else $("#overview").prepend(c);
+    `<div style="display:flex;gap:10px;align-items:center"><div style="flex:0 0 auto"><div class="val">${num((f.house || 0) / 1000, 1)}<small>kW ${T("huis")}</small></div>` +
+    `<div class="kvt">${rows.map(r => `<span><i class="dot" style="background:${flowCol(r[0])}"></i>${r[1]}</span><span>${num((r[2] || 0) / 1000, 1)} kW</span>`).join("")}</div></div>` +
+    `<div style="flex:1;min-width:0">${sankeySvg(energyLinks(E, "now"), "kW", 1, true, true)}</div></div>`;
+  $("#overview").append(c);
 }
 function renderEnergyFlows() {
   const T = window.T || (v => v), box = $("#elecflow");
@@ -887,29 +936,99 @@ function renderEnergyFlows() {
     `<p class="note">${T("Nog niets gemeten vandaag.")}</p>`; };
   paint();
   box.append(sec);
-  // the last 48 h per quarter: what the battery plan asked against what the battery did
+  // the last 48 h per quarter in one chart: power on the left axis (uses stacked, battery as bars,
+  // its plan dashed, the grid as a line), charge on the right axis (measured, planned, floor)
   const H = E.hist || {}, n = (H.t || []).length;
   if (n < 2) return;
-  const t = H.t.map(v => v * 1000), kw = a => (a || []).map(v => v == null ? null : v / 1000);
-  const common = { t, i0: 0, i1: n - 1, iNow: n - 1, tickHours: 6, into: box };
-  if ((H.plan_w || []).some(v => v != null)) {
-    chart({ ...common, title: T("Batterij: gepland en gedaan (kW, + = laden)"), unit: " kW", fmt: x => num(x, 1), series: [
-      { name: T("gepland"), data: kw(H.plan_w), color: C("plan") || "#8C7AE6", step: true, width: 1.6, dash: "dash" },
-      { name: T("gemeten"), data: kw(H.battery), color: "#43A047", step: true, width: 2 }] });
+  const sec2 = document.createElement("section");
+  const h3 = document.createElement("h2"); h3.textContent = T("Laatste 48 uur: stroom en batterij"); sec2.append(h3);
+  energyCombo(sec2, H);
+  box.append(sec2);
+}
+const SOC_COL = "#26C6DA";      // the battery's charge: its own colour, apart from the sun
+function energyCombo(into, H) {
+  const T = window.T || (v => v), n = H.t.length;
+  const kw = k => (H[k] || []).map(v => v == null ? null : v / 1000);
+  const rest = kw("rest"), hp = kw("heat_pump"), car = kw("car"), sol = kw("solar"), bat = kw("battery"), plan = kw("plan_w"), grid = kw("grid");
+  const soc = H.soc || [], socp = H.soc_plan || [], flo = H.floor || [];
+  const hasSoc = soc.some(v => v != null);
+  const W = 760, Ht = 300, ml = 40, mr = hasSoc ? 40 : 10, mt = 10, mb = 26, pw = W - ml - mr, ph = Ht - mt - mb;
+  const stack = rest.map((v, i) => [(v || 0), (v || 0) + (hp[i] || 0), (v || 0) + (hp[i] || 0) + (car[i] || 0)]);
+  const vals = [...stack.map(s => s[2]), ...bat, ...plan, ...grid, ...sol].filter(v => v != null && isFinite(v));
+  let lo = Math.min(0, ...vals), hi = Math.max(0.5, ...vals);
+  const span = hi - lo, stepK = [0.5, 1, 2, 2.5, 5, 10, 20][[0.5, 1, 2, 2.5, 5, 10, 20].findIndex(s => span / s <= 6)] || 20;
+  lo = Math.floor(lo / stepK) * stepK; hi = Math.ceil(hi / stepK) * stepK;
+  const X = i => ml + (n === 1 ? 0 : i / (n - 1) * pw), bw = pw / n;
+  const Y = v => mt + ph - (v - lo) / (hi - lo) * ph, Y2 = v => mt + ph - v / 100 * ph;
+  let g = "";
+  for (let v = lo; v <= hi + 1e-9; v += stepK)
+    g += `<line x1="${ml}" x2="${W - mr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="${Math.abs(v) < 1e-9 ? 1.2 : .6}"/>` +
+      `<text x="${ml - 5}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="var(--mute)">${num(v, stepK % 1 ? 1 : 0)}</text>`;
+  if (hasSoc) for (const v of [0, 25, 50, 75, 100]) g += `<text x="${W - mr + 5}" y="${Y2(v) + 4}" font-size="10" fill="var(--mute)">${v}%</text>`;
+  // time axis: every 6 h, the date at midnight
+  for (let i = 0; i < n; i++) {
+    const d = new Date(H.t[i] * 1000);
+    if (d.getMinutes() === 0 && d.getHours() % 6 === 0)
+      g += `<line x1="${X(i)}" x2="${X(i)}" y1="${mt}" y2="${mt + ph}" stroke="var(--grid)" stroke-width="${d.getHours() ? .4 : 1}" stroke-dasharray="${d.getHours() ? "2 3" : ""}"/>` +
+        `<text x="${X(i)}" y="${Ht - 8}" font-size="10" text-anchor="middle" fill="var(--mute)">${d.getHours() ? fmtT(d) : d.toLocaleDateString(LOC(), { weekday: "short", day: "numeric" })}</text>`;
   }
-  if ((H.soc || []).some(v => v != null)) {
-    chart({ ...common, title: T("Lading: gepland en gemeten (%)"), unit: " %", zero: true, fmt: x => num(x, 0), series: [
-      { name: T("gemeten"), data: H.soc, color: C("pv") || "#E8C468", width: 2.2, area: true, opacity: .15 },
-      { name: T("uurplan"), data: H.soc_plan || [], color: C("plan") || "#8C7AE6", width: 1.6, dash: "dash" },
-      { name: T("ondergrens"), data: H.floor || [], color: "#E2675A", width: 1.2, dash: "dot" }] });
+  const area = (top, bot, col) => {
+    let up = "", dn = "";
+    for (let i = 0; i < n; i++) { up += `${i ? "L" : "M"}${X(i)},${Y(top[i])}`; dn = `L${X(i)},${Y(bot[i])}` + dn; }
+    return `<path d="${up}${dn}Z" fill="${col}" opacity=".32"/>`;
+  };
+  g += area(stack.map(s => s[0]), stack.map(() => 0), flowCol("rest"));
+  g += area(stack.map(s => s[1]), stack.map(s => s[0]), flowCol("heat_pump"));
+  if (car.some(v => v)) g += area(stack.map(s => s[2]), stack.map(s => s[1]), flowCol("car"));
+  // battery: bars (+ charge up, - discharge down)
+  bat.forEach((v, i) => { if (v == null || Math.abs(v) < .02) return;
+    const y = Math.min(Y(v), Y(0)), h = Math.abs(Y(v) - Y(0));
+    g += `<rect x="${X(i) - bw * .4}" y="${y}" width="${bw * .8}" height="${h}" fill="${flowCol("battery")}" opacity=".85"/>`; });
+  const line = (a, Yf, col, w, dash, step) => {
+    let d = "", pen = false;
+    a.forEach((v, i) => { if (v == null) { pen = false; return; }
+      if (!pen) { d += `M${X(i)},${Yf(v)}`; pen = true; }
+      else d += step ? `H${X(i)}V${Yf(v)}` : `L${X(i)},${Yf(v)}`; });
+    return d ? `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ""}/>` : "";
+  };
+  if (sol.some(v => v)) g += line(sol, Y, flowCol("solar"), 1.4);
+  g += line(grid, Y, "var(--txt)", 1.3, "", true);
+  if (plan.some(v => v != null)) g += line(plan, Y, C("plan") || "#8C7AE6", 1.8, "5 3", true);
+  if (hasSoc) {
+    g += line(flo, Y2, "#E2675A", 1.2, "2 3");
+    g += line(socp, Y2, SOC_COL, 1.4, "5 3");
+    g += line(soc, Y2, SOC_COL, 2.4);
   }
-  chart({ ...common, title: T("Stroom per kwartier, laatste 48 uur (kW)"), unit: " kW", fmt: x => num(x, 1), series: [
-    { name: T("net (+ = afname)"), data: kw(H.grid), color: flowCol("grid"), step: true, width: 1.4 },
-    ...((H.solar || []).some(v => v) ? [{ name: T("zon"), data: kw(H.solar), color: flowCol("solar"), area: true, opacity: .15, width: 1.2 }] : []),
-    { name: T("batterij (+ = laden)"), data: kw(H.battery), color: flowCol("battery"), step: true, width: 1.6 },
-    ...((H.car || []).some(v => v) ? [{ name: T("auto"), data: kw(H.car), color: flowCol("car"), step: true, width: 1.2 }] : []),
-    { name: T("warmtepomp"), data: kw(H.heat_pump), color: flowCol("heat_pump"), width: 1.2 },
-    { name: T("huis (overig)"), data: kw(H.rest), color: flowCol("rest"), width: 1.2 }] });
+  const wrap = document.createElement("div"); wrap.className = "combo";
+  const L = [["rest", T("huis (overig)"), "area"], ["heat_pump", T("warmtepomp"), "area"], ...(car.some(v => v) ? [["car", T("auto"), "area"]] : []),
+    ["battery", T("batterij (+ = laden)"), "bar"], ["plan", T("batterij gepland"), "dash"], ["grid", T("net (+ = afname)"), "line"],
+    ...(sol.some(v => v) ? [["solar", T("zon"), "line"]] : []),
+    ...(hasSoc ? [["soc", T("lading (rechts)"), "line"], ["soc_plan", T("lading gepland"), "dash"], ["floor", T("ondergrens"), "dot"]] : [])];
+  const colOf = k => ({ plan: C("plan") || "#8C7AE6", grid: "var(--txt)", soc: SOC_COL, soc_plan: SOC_COL, floor: "#E2675A" }[k] || flowCol(k));
+  wrap.innerHTML = `<div class="lg">${L.map(([k, lab, st]) => `<span><i class="dot" style="background:${colOf(k)};${st === "dash" || st === "dot" ? "height:2px;width:12px;vertical-align:3px" : st === "line" ? "height:3px;width:12px;vertical-align:3px" : ""}"></i>${lab}</span>`).join("")}</div>` +
+    `<svg viewBox="0 0 ${W} ${Ht}" role="img" aria-label="${T("Laatste 48 uur: stroom en batterij")}">${g}<line class="cur" x1="0" x2="0" y1="${mt}" y2="${mt + ph}" stroke="var(--txt)" stroke-width="1" opacity="0"/>` +
+    `<rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="transparent" class="hov"/></svg><div class="ctip"></div>`;
+  into.append(wrap);
+  const svg = wrap.querySelector("svg"), tip = wrap.querySelector(".ctip"), cur = wrap.querySelector(".cur");
+  const fk = v => v == null ? "–" : num(v, 1) + " kW", fp = v => v == null ? "–" : num(v, 0) + " %";
+  const show = ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(n - 1, Math.round((x - ml) / pw * (n - 1))));
+    cur.setAttribute("x1", X(i)); cur.setAttribute("x2", X(i)); cur.setAttribute("opacity", ".5");
+    const rows = [[T("net"), fk(grid[i]), "grid"], ...(sol[i] ? [[T("zon"), fk(sol[i]), "solar"]] : []),
+      [T("batterij"), fk(bat[i]), "battery"], [T("gepland"), fk(plan[i]), "plan"], [T("warmtepomp"), fk(hp[i]), "heat_pump"],
+      ...(car[i] ? [[T("auto"), fk(car[i]), "car"]] : []), [T("huis (overig)"), fk(rest[i]), "rest"],
+      ...(hasSoc ? [[T("lading"), fp(soc[i]), "soc"], [T("lading gepland"), fp(socp[i]), "soc_plan"], [T("ondergrens"), fp(flo[i]), "floor"]] : [])];
+    const d = new Date(H.t[i] * 1000);
+    tip.innerHTML = `<b>${d.toLocaleDateString(LOC(), { weekday: "short" })} ${fmtT(d)}</b><div class="kvt">` +
+      rows.map(([k, v, c]) => `<span><i class="dot" style="background:${colOf(c)}"></i>${k}</span><span>${v}</span>`).join("") + `</div>`;
+    tip.style.display = "block";
+    const px = (X(i) / W) * r.width, tw = tip.offsetWidth;
+    tip.style.left = (px + 12 + tw > r.width ? px - tw - 12 : px + 12) + "px"; tip.style.top = "30px";
+  };
+  svg.addEventListener("mousemove", show);
+  svg.addEventListener("touchstart", e => show(e.touches[0]), { passive: true });
+  svg.addEventListener("mouseleave", () => { tip.style.display = "none"; cur.setAttribute("opacity", "0"); });
 }
 function renderOverview() {
   const t = axis(), iNow = D.n_past;
@@ -923,17 +1042,17 @@ function renderOverview() {
     : D.mode === "active" ? (auth(id) < .95 ? [`MPC ${Math.round(auth(id) * 100)} %`, "mpc"] : ["MPC", "mpc"])
     : D.mode === "fallback" ? ["terugval", "bad"] : ["schaduw", ""];
   $("#overview").innerHTML = "";
-  try { batteryOverviewCard(); } catch (e) { console.warn("battery card", e); }
-  try { energyOverviewCard(); } catch (e) { console.warn("energy card", e); }
+  ovGroup("Thermisch");
   const nv = D.now_values || {};
   const pick = (arr, i, fb) => (arr && arr[i] != null) ? arr[i] : fb;
   D.zones.forEach((z, zi) => {
     const now = pick(nv.T, zi, last(z.T)), set = pick(nv.sp, zi, last(z.sp)), plan = z.sp_plan[0];
     const ov = ovs[z.id];
     card({ title: z.name, tag: loopTag(z.id), value: num(now), unit: "°C", common,
-      sub: ov ? `handmatig ${num(ov.value)} °C tot ${fmtT(ov.until * 1000)}` :
-        trz[z.id]?.hold_until ? `normaal tot ${fmtT(trz[z.id].hold_until * 1000)}: ${trz[z.id].hold_reason}` :
-        `ingesteld ${num(set)} °C · plan ${num(plan)} °C${Math.abs((plan ?? 0) - (z.sp_base[0] ?? 0)) >= .1 ? ` (normaal ${num(z.sp_base[0])})` : ""}`,
+      stats: ov ? [["hand", `${num(ov.value)} ° → ${fmtT(ov.until * 1000)}`]] :
+        trz[z.id]?.hold_until ? [["normaal tot", fmtT(trz[z.id].hold_until * 1000), trz[z.id].hold_reason]] :
+        [["ingesteld", num(set) + "°"], ["plan", num(plan) + "°"],
+         Math.abs((plan ?? 0) - (z.sp_base[0] ?? 0)) >= .1 ? ["normaal", num(z.sp_base[0]) + "°"] : null],
       open: () => { ui.view = "detail"; ui.zone = zi; header(); render(); scrollTo(0, 0); },
       series: [
         { name: "ingesteld", data: pastOnly(z.sp), color: C("sp"), step: true, width: 1.2 },
@@ -944,8 +1063,8 @@ function renderOverview() {
   });
   (D.uncontrolled || []).forEach((u, ui_) => {
     card({ title: u.name, tag: ["voorspeld", ""], value: num(last(u.T)), unit: "°C", common,
-      sub: `geen thermostaat: MPC voorspelt deze kamer en rekent ermee voor ${u.neighbours.length ? [...new Set(u.neighbours)].join(", ") : "de buren"}` +
-        (u.rmse_6h != null ? ` · fout 6 u vooruit ${num(u.rmse_6h, 2)} K` : ""),
+      stats: [["buren", String(u.neighbours.length ? new Set(u.neighbours).size : 0), `geen thermostaat: MPC voorspelt deze kamer en rekent ermee voor ${u.neighbours.length ? [...new Set(u.neighbours)].join(", ") : "de buren"}`],
+        u.rmse_6h != null ? ["fout 6 u", num(u.rmse_6h, 2) + " K"] : null],
       open: () => { ui.view = "detail"; ui.zone = D.zones.length + ui_; header(); render(); scrollTo(0, 0); },
       series: [
         { name: "voorspeld", data: pastOnly(u.pred6), color: C("pred"), dash: true, width: 1.4 },
@@ -955,17 +1074,68 @@ function renderOverview() {
       ] });
   });
   if (D.has_master) card({ title: "Master thermostaat (vrijgave warmtepomp)", tag: loopTag("_master"), value: num(nv.master ?? last(D.past.master)), unit: "°C setpoint", common,
-    sub: D.mode === "active" && D.goals?.gate_on != null
-      ? `warmtepomp ${D.goals.gate_on ? "vrijgegeven" : "geblokkeerd"} door MPC: ${D.goals.gate_reason || `plan vraagt ${num(D.goals.gate_demand_w, 0)} W`}`
-      : "huisthermostaat: setpoint = geplande huistemperatuur",
+    stats: D.mode === "active" && D.goals?.gate_on != null
+      ? [["warmtepomp", D.goals.gate_on ? "vrij" : "geblokkeerd", D.goals.gate_reason || `plan vraagt ${num(D.goals.gate_demand_w, 0)} W`], ["vraag", num(D.goals.gate_demand_w, 0) + " W"]]
+      : [["setpoint = geplande huistemperatuur", ""]],
     series: [{ name: "setpoint", data: pastOnly(D.past.master), color: C("sp"), step: true }, { name: "plan", data: cat(D.past.master_plan, D.future.master_plan), color: C("plan"), step: true, opacity: .8 }] });
   const caps = (D.level || {}).caps || {};
   const supTag = D.mode === "active" && TR.a_sup != null && TR.a_sup < .95 ? [`MPC ${Math.round(TR.a_sup * 100)} %`, "mpc"] : loopTag("_sup");
   if (caps.supply_control !== false) card({ title: "Aanvoertemperatuur", tag: supTag, value: num(nv.sup ?? last(D.past.sup), 0), unit: "°C", common,
-    sub: `plan nu ${num(D.future.sup[0], 0)} °C · normaal ${num(D.future.sup_base[0], 0)} °C`,
+    stats: [["plan", num(D.future.sup[0], 0) + "°"], ["normaal", num(D.future.sup_base[0], 0) + "°"]],
     open: () => { ui.view = "detail"; header(); render(); },
     series: [{ name: "normaal", data: cat(D.past.sup_base, D.future.sup_base), color: C("base"), step: true, dash: true, width: 1 },
              { name: "ingesteld", data: pastOnly(D.past.sup), color: C("sp"), step: true }, { name: "plan", data: futOnly(D.future.sup), color: C("plan"), step: true, width: 2 }] });
+  if (caps.hp_thermal !== false && ((D.past.cop || []).some(v => v != null) || (D.future.cop || []).some(v => v != null))) {
+    const copNow = last(D.past.cop);
+    card({ title: "COP warmtepomp", tag: ["gevolg", ""], value: num(copNow ?? D.future.cop?.[0], 1), unit: copNow != null ? "gemeten" : "verwacht", common,
+      fmt: v => num(v, 1), stats: [["verwacht", num(D.future.cop?.[0], 1)], ["model", num(last(D.past.cop_pred), 1), "plan als hij draait"]],
+      open: () => { ui.view = "detail"; header(); render(); },
+      series: [{ name: "gemeten", data: pastOnly(D.past.cop), color: C("meas"), width: 1.6 },
+               { name: "voorspeld", data: pastOnly(D.past.cop_pred), color: C("pred"), dash: "dot", width: 1.4 },
+               { name: "plan", data: futOnly((D.future.cop || []).map((v, i) => D.future.heating && D.future.heating[i] ? v : null)), color: C("plan"), width: 2 }] });
+  }
+  const G = D.goals || {};
+  const actTag = a => !a ? ["", ""] : a.guard ? ["bewaking", "hand"] : D.mode === "active" && a.active ? ["MPC", "mpc"] : ["schaduw", ""];
+  if (G.fan && D.future.fan) card({ title: "Ventilatie", tag: actTag(G.fan), value: num(G.fan.current ?? D.now_values?.fan, 0), unit: "% ventilator", common, zero: true, fmt: v => Math.round(v),
+    stats: G.fan.guard ? [["vastgezet", "", G.fan.guard]] : [["plan", num(D.future.fan[0], 0) + " %"], ["normaal", num(D.future.fan_base[0], 0) + " %"]],
+    open: () => { ui.view = "detail"; header(); render(); setTimeout(() => document.getElementById("vent")?.scrollIntoView(), 50); },
+    series: [{ name: "normaal", data: cat(null, D.future.fan_base), color: C("base"), step: true, dash: true, width: 1 },
+             { name: "gemeten", data: pastOnly(D.past.fan), color: C("air"), step: true, width: 1.6 }, { name: "plan", data: futOnly(D.future.fan), color: C("plan"), step: true, width: 2 }] });
+  else if (caps.ventilation !== false) card({ title: "Ventilatie", tag: ["niet gestuurd", ""], value: num(nv.Qv ?? last(D.past.Qv), 0), unit: "m³/u", common, zero: true, fmt: v => Math.round(v),
+    stats: [["ventilator", num(D.now_values?.fan, 0) + " %"], ["verwacht", "vorige week"]],
+    series: [{ name: "gemeten", data: pastOnly(D.past.Qv), color: C("air"), width: 1.6 }, { name: "verwacht", data: futOnly(D.future.Qv), color: C("air"), dash: true, width: 1.2 }] });
+  if (D.future.co2) card({ title: "CO2 (afzuiglucht)", tag: [G.air ? `${G.air} ${G.co2_target}` : "", ""], value: num(last(D.past.co2), 0), unit: "ppm", common, fmt: v => Math.round(v),
+    stats: [["max plan", num(G.terms?.co2_max, 0)], ["normaal", num(G.terms_base?.co2_max, 0)]],
+    series: [{ name: "doel", data: cat(null, D.future.co2.map(() => G.co2_target)), color: C("bad"), dash: true, width: 1 },
+             { name: "normaal", data: futOnly(D.future.co2_base), color: C("base"), width: 1.1 },
+             { name: "gemeten", data: pastOnly(D.past.co2), color: C("meas"), width: 1.6 }, { name: "met MPC", data: futOnly(D.future.co2), color: C("plan"), width: 2 }] });
+  if (G.blind && D.future.blind) card({ title: `Zonwering ${G.blind.zone}`, tag: actTag(G.blind), value: num(G.blind.current, 0), unit: "% open", common, zero: true, fmt: v => Math.round(v),
+    stats: G.blind.guard ? [["vastgezet", "", G.blind.guard]] : [["plan", num(D.future.blind[0], 0) + " %"]],
+    series: [{ name: "zon", data: pvOverlay(100), color: C("pv"), area: true, opacity: .18, tip: false },
+             { name: "normaal", data: futOnly(D.future.blind_base), color: C("base"), step: true, dash: true, width: 1 },
+             { name: "stand", data: pastOnly(D.past.blind), color: C("sp"), step: true, width: 1.6 }, { name: "plan", data: futOnly(D.future.blind), color: C("plan"), step: true, width: 2 }] });
+  // Zomer & koelen (fase 3): compacte live-kaart, volledige kaart met chips staat op het Doelen-tabblad
+  const cs = (hass() || { states: {} }).states["sensor.mpc_cooling"];
+  if (cs) {
+    const ca = cs.attributes || {};
+    const cvm = (hass() || { states: {} }).states["input_select.mpc_cv_modus"];
+    const cCool = card({ title: "Zomer & koelen", tag: [cs.state + (ca.modus_bron === "hand" ? " (hand)" : ""), cs.state.startsWith("koelt") ? "mpc" : ""],
+      value: ca.dauwpunt != null ? num(ca.dauwpunt, 1) : "–", unit: "°C dauwpunt",
+      stats: [["seizoen", ca.season || "–"], ["aanvoer", ca.supply_target != null ? num(ca.supply_target, 0) + "°" : "–"],
+        ["kleppen", Object.values(ca.kleppen || {}).some(v => v) ? String(Object.values(ca.kleppen).filter(v => v).length) : "dicht",
+          Object.entries(ca.kleppen || {}).filter(([, v]) => v).map(([k]) => k).join(", ")], ["wissels", ca.wissels_vandaag ?? "–"]],
+      open: () => { ui.view = "goals"; header(); render(); scrollTo(0, 0); } });
+    // fase 3: directe moduswissel op de overzichtskaart zelf (de kaart klikt door naar Doelen)
+    if (cvm) {
+      const wrap = document.createElement("div");
+      wrap.style.margin = "8px 0 2px";
+      wrap.onclick = e => e.stopPropagation();
+      wrap.onkeydown = e => e.stopPropagation();
+      cCool.append(wrap);
+      chips(wrap, ["Auto", "Verwarmen", "Koelen", "Uit"], cvm.state,
+        o => callHA("input_select", "select_option", { entity_id: "input_select.mpc_cv_modus", option: o }, "CV-modus: " + o));
+    }
+  }
   // ---- domestic water: hot-water tank, DHW runs, showers and (when fitted) the water meter
   const GB = (D.goals || {}).boiler, SH = (D.learning || {}).shower, WM = D.water;
   if ((D.past.tank || []).some(v => v != null) || SH || (WM && WM.configured)) {
@@ -985,18 +1155,19 @@ function renderOverview() {
     }
     const td = (SH && SH.today) || {}, lg = (SH && SH.log) || [];
     const avg7 = lg.length ? lg.slice(-7).reduce((a, d) => a + d.events, 0) / Math.min(7, lg.length) : null;
-    const bits = [];
-    if (SH) bits.push(`${td.events ?? 0}× gedoucht vandaag (≈ ${num(td.kwh ?? 0, 1)} kWh warm water)` + (avg7 != null ? ` · gemiddeld ${num(avg7, 1)}/dag` : ""));
-    bits.push(`boiler ${runs}× geladen, ${planned}× gepland`);
     const spNow = inf.current ?? D.now_values?.tank_sp ?? last(D.past.tank_sp);
-    if (spNow != null) bits.push(`setpoint ${num(spNow, 0)} °C`);
-    if (GB && inf.sp != null) bits.push(`MPC ${GB.active ? "stuurt" : "adviseert"} ${num(inf.sp, 0)} °C` + (inf.why ? `: ${inf.why}` : ""));
-    if (WM && WM.configured) bits.push(WM.available ? `water ${num(WM.litres_24h, 0)} L in 24 u` + (WM.hot_share != null ? `, ${num(100 * WM.hot_share, 0)} % warm` : "") +
-      (WM.cop_dhw != null ? ` · COP tapwater ${num(WM.cop_dhw, 1)}` : "") + ((WM.leak || {}).kind ? ` · ⚠ mogelijk lek: ${WM.leak.detail}` : " · geen lek")
-      : "watermeter niet beschikbaar");
+    const leak = WM && WM.configured && WM.available && (WM.leak || {}).kind;
+    const wkv = [
+      SH ? ["douche vandaag", `${td.events ?? 0}× · ${num(td.kwh ?? 0, 1)} kWh`, avg7 != null ? `gemiddeld ${num(avg7, 1)}/dag` : null, C("water")] : null,
+      ["boiler", `${runs}× geladen · ${planned}× gepland`, null, C("pv")],
+      spNow != null ? ["setpoint", `${num(spNow, 0)} °C` + (GB && inf.sp != null ? ` → ${num(inf.sp, 0)} °C` : ""),
+        GB && inf.sp != null ? `MPC ${GB.active ? "stuurt" : "adviseert"} ${num(inf.sp, 0)} °C` + (inf.why ? `: ${inf.why}` : "") : null] : null,
+      WM && WM.configured ? ["water 24 u", WM.available ? `${num(WM.litres_24h, 0)} L` + (WM.hot_share != null ? ` · ${num(100 * WM.hot_share, 0)} % warm` : "") : "–"] : null,
+      WM && WM.cop_dhw != null ? ["COP tapwater", num(WM.cop_dhw, 1)] : null,
+      WM && WM.configured ? ["lek", !WM.available ? "meter weg" : leak ? "⚠ mogelijk" : "✓", leak ? WM.leak.detail : null] : null];
     const c = card({ title: "Huishoudwater", tag: GB && GB.active && D.mode === "active" ? ["MPC", "mpc"] : ["", ""],
       value: num(D.now_values?.tank ?? last(D.past.tank), 0), unit: "°C in de boiler", common,
-      sub: bits.join(" · "),
+      kv: wkv,
       open: () => { ui.view = "learn"; header(); render(); setTimeout(() => document.getElementById("showerSec")?.scrollIntoView(), 60); },
       series: [{ name: "setpoint", data: pastOnly(D.past.tank_sp), color: C("sp"), step: true, width: 1.2 },
                { name: "plan", data: futOnly(D.future.dhw_sp), color: C("plan"), step: true, width: 2 },
@@ -1006,43 +1177,28 @@ function renderOverview() {
                { name: "douche", data: cat(showerSeries, null), color: C("water"), dots: true }] });
     if (lg.length >= 2) c.insertAdjacentHTML("beforeend", showerDays(lg.slice(-14)));
   }
+  ovGroup("Elektrisch");
+  try { batteryOverviewCard(); } catch (e) { console.warn("battery card", e); }
+  try { energyOverviewCard(); } catch (e) { console.warn("energy card", e); }
+  // (the appliance-links card was removed from the overview; the links live on the Learning tab)
+  const price = cat(D.past.price, D.future.price);
+  const fp = (D.future.price || []).slice(0, 96), ft = i => fmtT((D.t_now + i * D.step_s) * 1000);
+  const iMin = fp.indexOf(Math.min(...fp.filter(Number.isFinite))), iMax = fp.indexOf(Math.max(...fp.filter(Number.isFinite)));
+  card({ title: "Prijs en zon", value: CUR() + " " + num(D.future.price[0], 3), unit: "/kWh nu", common, zero: true, fmt: v => num(v, 2),
+    stats: [["prijs", "", "EnergyZero, daarna voorspeld", C("price")], ["zon (op schaal)", "", "verwachte PV", C("pv")]],
+    kv: [iMin >= 0 ? ["laagst 24 u", `${CUR()} ${num(fp[iMin], 2)} · ${ft(iMin)}`] : null,
+      iMax >= 0 ? ["hoogst 24 u", `${CUR()} ${num(fp[iMax], 2)} · ${ft(iMax)}`] : null],
+    series: [{ name: "zon", data: futOnly(D.future.pv.map(v => v == null ? null : v / Math.max(...D.future.pv.filter(Number.isFinite), 1) * Math.max(...price.filter(Number.isFinite), .01))), color: C("pv"), area: true },
+             { name: "prijs", data: price, color: C("price"), step: true, width: 1.6 }] });
   const k = D.kpi;
   card({ title: "Warmtepomp elektrisch", tag: ["gevolg", ""], value: Math.round(nv.P ?? last(D.past.P) ?? 0), unit: "W", common, zero: true,
-    fmt: v => Math.round(v), sub: `COP nu verwacht ${num(D.future.cop?.[0], 1)}${last(D.past.cop) != null ? `, laatst gemeten ${num(last(D.past.cop), 1)}` : ""} · ${Math.round((D.n_future || 144) / 4)} u: ${num(k.kwh_plan)} kWh met MPC, ${num(k.kwh_base)} normaal`,
+    fmt: v => Math.round(v), kv: [["COP", `${num(D.future.cop?.[0], 1)} verwacht${last(D.past.cop) != null ? ` · ${num(last(D.past.cop), 1)} gemeten` : ""}`],
+      [`${Math.round((D.n_future || 144) / 4)} u met MPC`, `${num(k.kwh_plan)} kWh`, null, C("plan")], ["normaal", `${num(k.kwh_base)} kWh`, null, C("base")]],
     series: [{ name: "gemeten", data: pastOnly(D.past.P), color: C("meas"), area: true, opacity: .25 },
              { name: "zonder MPC", data: futOnly(D.future.P_base), color: C("base"), width: 1.1 }, { name: "met MPC", data: futOnly(D.future.P), color: C("plan"), width: 1.8 }] });
-  if (caps.hp_thermal !== false && ((D.past.cop || []).some(v => v != null) || (D.future.cop || []).some(v => v != null))) {
-    const copNow = last(D.past.cop);
-    card({ title: "COP warmtepomp", tag: ["gevolg", ""], value: num(copNow ?? D.future.cop?.[0], 1), unit: copNow != null ? "gemeten" : "verwacht", common,
-      fmt: v => num(v, 1), sub: `verwacht nu ${num(D.future.cop?.[0], 1)} · model ${num(last(D.past.cop_pred), 1)} · plan als hij draait`,
-      open: () => { ui.view = "detail"; header(); render(); },
-      series: [{ name: "gemeten", data: pastOnly(D.past.cop), color: C("meas"), width: 1.6 },
-               { name: "voorspeld", data: pastOnly(D.past.cop_pred), color: C("pred"), dash: "dot", width: 1.4 },
-               { name: "plan", data: futOnly((D.future.cop || []).map((v, i) => D.future.heating && D.future.heating[i] ? v : null)), color: C("plan"), width: 2 }] });
-  }
-  const G = D.goals || {};
-  const actTag = a => !a ? ["", ""] : a.guard ? ["bewaking", "hand"] : D.mode === "active" && a.active ? ["MPC", "mpc"] : ["schaduw", ""];
-  if (G.fan && D.future.fan) card({ title: "Ventilatie", tag: actTag(G.fan), value: num(G.fan.current ?? D.now_values?.fan, 0), unit: "% ventilator", common, zero: true, fmt: v => Math.round(v),
-    sub: G.fan.guard ? `vastgezet: ${G.fan.guard}` : `plan nu ${num(D.future.fan[0], 0)} % · normaal ${num(D.future.fan_base[0], 0)} %`,
-    open: () => { ui.view = "detail"; header(); render(); setTimeout(() => document.getElementById("vent")?.scrollIntoView(), 50); },
-    series: [{ name: "normaal", data: cat(null, D.future.fan_base), color: C("base"), step: true, dash: true, width: 1 },
-             { name: "gemeten", data: pastOnly(D.past.fan), color: C("air"), step: true, width: 1.6 }, { name: "plan", data: futOnly(D.future.fan), color: C("plan"), step: true, width: 2 }] });
-  else if (caps.ventilation !== false) card({ title: "Ventilatie", tag: ["niet gestuurd", ""], value: num(nv.Qv ?? last(D.past.Qv), 0), unit: "m³/u", common, zero: true, fmt: v => Math.round(v),
-    sub: `ventilator ${num(D.now_values?.fan, 0)} % · verwachting = vorige week`,
-    series: [{ name: "gemeten", data: pastOnly(D.past.Qv), color: C("air"), width: 1.6 }, { name: "verwacht", data: futOnly(D.future.Qv), color: C("air"), dash: true, width: 1.2 }] });
-  if (D.future.co2) card({ title: "CO2 (afzuiglucht)", tag: [G.air ? `${G.air} ${G.co2_target}` : "", ""], value: num(last(D.past.co2), 0), unit: "ppm", common, fmt: v => Math.round(v),
-    sub: `verwacht max ${num(G.terms?.co2_max, 0)} ppm met plan, ${num(G.terms_base?.co2_max, 0)} normaal`,
-    series: [{ name: "doel", data: cat(null, D.future.co2.map(() => G.co2_target)), color: C("bad"), dash: true, width: 1 },
-             { name: "normaal", data: futOnly(D.future.co2_base), color: C("base"), width: 1.1 },
-             { name: "gemeten", data: pastOnly(D.past.co2), color: C("meas"), width: 1.6 }, { name: "met MPC", data: futOnly(D.future.co2), color: C("plan"), width: 2 }] });
-  if (G.blind && D.future.blind) card({ title: `Zonwering ${G.blind.zone}`, tag: actTag(G.blind), value: num(G.blind.current, 0), unit: "% open", common, zero: true, fmt: v => Math.round(v),
-    sub: G.blind.guard ? `vastgezet: ${G.blind.guard}` : `plan nu ${num(D.future.blind[0], 0)} % open`,
-    series: [{ name: "zon", data: pvOverlay(100), color: C("pv"), area: true, opacity: .18, tip: false },
-             { name: "normaal", data: futOnly(D.future.blind_base), color: C("base"), step: true, dash: true, width: 1 },
-             { name: "stand", data: pastOnly(D.past.blind), color: C("sp"), step: true, width: 1.6 }, { name: "plan", data: futOnly(D.future.blind), color: C("plan"), step: true, width: 2 }] });
   const evE = (D.future.ev_plan || []).reduce((a, v) => a + (v || 0), 0) * D.step_s / 3.6e6;
   if (caps.ev !== false) card({ title: "EV laden", tag: ["HAEO", ""], value: num(D.now_values?.ev_soc ?? last(D.past.ev_soc), 0), unit: "% accu", common, zero: true,
-    fmt: v => num(v / 1000, 0) + "k", sub: `HAEO-plan komende 36 u: ${num(evE, 1)} kWh`,
+    fmt: v => num(v / 1000, 0) + "k", stats: [["plan 36 u", num(evE, 1) + " kWh"]],
     series: [{ name: "geladen", data: pastOnly(D.past.ev), color: C("water"), area: true, opacity: .35 }, { name: "plan", data: futOnly(D.future.ev_plan), color: C("water"), step: true, width: 1.6 }] });
   if (D.battery_kwh > 0 && !(D.battery && D.battery.cap_kwh)) card({ title: "Thuisbatterij", tag: ["HAEO", ""], value: num(nv.bat_soc ?? last(D.past.bat_soc), 0), unit: `% van ${D.battery_kwh} kWh`, common,
     sub: "laadtoestand", series: [{ name: "SOC", data: pastOnly(D.past.bat_soc), color: C("price"), width: 1.8 }] });
@@ -1050,12 +1206,11 @@ function renderOverview() {
   // island operation
   const a = D.autonomy;
   if (a) {
-    const c = card({ title: "Eilandbedrijf (als het net nu wegvalt)", tag: ["model", ""], value: num(a.coast_h, 0), unit: `uur boven ${num(a.t_min, 0)} °C zonder verwarming`,
-      html: `<dl><dt>Stroom per dag om ${num(a.t_min, 0)} °C vast te houden</dt><dd>${num(a.heat_kwh_day ?? a.heat_kwh_24h, 1)} kWh</dd>` +
-        (D.battery_kwh > 0 ? `<dt>Batterij + zon (p10), met verwarming</dt><dd>${num(a.hours, 0)} u</dd>` +
-          `<dt>Batterij + zon (p10), zonder</dt><dd>${num(a.hours_noheat, 0)} u</dd>` +
-          `<dt>Bruikbaar in batterij</dt><dd>${num(a.battery_kwh, 1)} kWh</dd>` : `<dt>Batterij</dt><dd>nog niet</dd>`) + `</dl>`,
-      sub: "" });
+    const c = card({ title: "Eilandbedrijf", tag: ["als het net nu wegvalt", "", "model"], value: num(a.coast_h, 0), unit: `u boven ${num(a.t_min, 0)} °C zonder verwarming`,
+      kv: [[`stroom/dag voor ${num(a.t_min, 0)} °C`, `${num(a.heat_kwh_day ?? a.heat_kwh_24h, 1)} kWh`],
+        ...(D.battery_kwh > 0 ? [["batterij + zon, met verwarming", `${num(a.hours, 0)} u`, "zon p10 (somber)"],
+          ["batterij + zon, zonder", `${num(a.hours_noheat, 0)} u`, "zon p10 (somber)"], ["bruikbaar in batterij", `${num(a.battery_kwh, 1)} kWh`]]
+          : [["batterij", "nog niet"]])] });
     // coast curve, hourly over 7 days
     const n = a.coast_curve.length, W = 280, H = 60, ml = 30;
     const lo = Math.min(...a.coast_curve, a.t_min) - .5, hi = Math.max(...a.coast_curve) + .3;
@@ -1067,33 +1222,6 @@ function renderOverview() {
     el("path", { d: a.coast_curve.map((v, i) => (i ? "L" : "M") + xx(i) + "," + yy(v)).join(""), fill: "none", stroke: C("water"), "stroke-width": 1.8 }, svg);
     for (let dd = 1; dd < a.days; dd++) el("text", { x: xx(dd * 24), y: H - 2, "text-anchor": "middle", class: "ax" }, svg).textContent = dd + "d";
   }
-  // Zomer & koelen (fase 3): compacte live-kaart, volledige kaart met chips staat op het Doelen-tabblad
-  const cs = (hass() || { states: {} }).states["sensor.mpc_cooling"];
-  if (cs) {
-    const ca = cs.attributes || {};
-    const cvm = (hass() || { states: {} }).states["input_select.mpc_cv_modus"];
-    const cCool = card({ title: "Zomer & koelen", tag: [cs.state + (ca.modus_bron === "hand" ? " (hand)" : ""), cs.state.startsWith("koelt") ? "mpc" : ""],
-      value: ca.dauwpunt != null ? num(ca.dauwpunt, 1) : "–", unit: "°C dauwpunt",
-      sub: `seizoen ${ca.season || "–"} · aanvoerdoel ${ca.supply_target != null ? num(ca.supply_target, 0) + " °C" : "–"} · kleppen ${Object.values(ca.kleppen || {}).some(v => v) ? Object.entries(ca.kleppen).filter(([, v]) => v).map(([k]) => k).join(", ") : "dicht"}` +
-        ` · wissels vandaag ${ca.wissels_vandaag ?? "–"}`,
-      open: () => { ui.view = "goals"; header(); render(); scrollTo(0, 0); } });
-    // fase 3: directe moduswissel op de overzichtskaart zelf (de kaart klikt door naar Doelen)
-    if (cvm) {
-      const wrap = document.createElement("div");
-      wrap.style.margin = "8px 0 2px";
-      wrap.onclick = e => e.stopPropagation();
-      wrap.onkeydown = e => e.stopPropagation();
-      cCool.append(wrap);
-      chips(wrap, ["Auto", "Verwarmen", "Koelen", "Uit"], cvm.state,
-        o => callHA("input_select", "select_option", { entity_id: "input_select.mpc_cv_modus", option: o }, "CV-modus: " + o));
-    }
-  }
-  // (the appliance-links card was removed from the overview; the links live on the Learning tab)
-  const price = cat(D.past.price, D.future.price);
-  card({ title: "Prijs (EnergyZero + voorspelling) en zon", value: CUR() + " " + num(D.future.price[0], 3), unit: "/kWh nu", common, zero: true, fmt: v => num(v, 2),
-    sub: "groen = prijs, geel = verwachte PV (op schaal)",
-    series: [{ name: "zon", data: futOnly(D.future.pv.map(v => v == null ? null : v / Math.max(...D.future.pv.filter(Number.isFinite), 1) * Math.max(...price.filter(Number.isFinite), .01))), color: C("pv"), area: true },
-             { name: "prijs", data: price, color: C("price"), step: true, width: 1.6 }] });
 }
 
 // ---------- RC network: fitted conductances and the heat flowing through them right now
@@ -2218,6 +2346,14 @@ function renderEV() {
   chips(row("Manier van laden"), Object.keys(EV_MODE), mode, o => {
     const ok = callHA("select", "select_option", { entity_id: E.mode, option: o }, T("Auto laden") + ": " + T(EV_MODE[o]));
     if (ok) pendingUI.set(E.mode, { v: o, t: Date.now() }); return ok; }, o => T(EV_MODE[o]));
+  // charge now: a one-off, HeatMind (>= 1.41) goes back to the previous mode at the target or on unplugging
+  { const nb = document.createElement("button"); nb.className = "chip"; nb.style.fontWeight = "600";
+    const prev = ((liveAttrs(E.mode) || {}).previous) || "cheapest";
+    nb.textContent = mode === "now" ? T("Stop met nu laden") : T("Nu laden tot het doel");
+    nb.setAttribute("aria-pressed", String(mode === "now"));
+    nb.onclick = () => { const o = mode === "now" ? (prev === "now" ? "cheapest" : prev) : "now";
+      if (callHA("select", "select_option", { entity_id: E.mode, option: o }, T("Auto laden") + ": " + T(EV_MODE[o]))) pendingUI.set(E.mode, { v: o, t: Date.now() }); };
+    row("Nu laden").append(nb); }
   // ready-by days
   const days = row("Klaar op");
   const bar = document.createElement("div"); bar.className = "bar";
@@ -3589,7 +3725,13 @@ async function loadLive() {
     if (ls && j.t) ls.textContent = "live " + Math.max(0, Math.round((Date.now() - j.t * 1000) / 1000)) + " s geleden" +
       (j.cycle && j.cycle.next_in_s != null ? " · volgende cyclus over " + Math.round(j.cycle.next_in_s / 60) + " min" : "");
     const nv = j.now_values || {};
-    if (JSON.stringify(nv) !== JSON.stringify(D.now_values)) {
+    let eChanged = false;
+    if (j.energy && j.energy.now && D.energy && !D.energy.error) {
+      const e = j.energy;
+      eChanged = JSON.stringify(e.now) !== JSON.stringify(D.energy.now) || JSON.stringify(e.today) !== JSON.stringify(D.energy.today);
+      D.energy.now = e.now; D.energy.flows = e.flows || D.energy.flows; if (e.today) D.energy.today = e.today;
+    }
+    if (eChanged || JSON.stringify(nv) !== JSON.stringify(D.now_values)) {
       D.now_values = nv;
       if (j.mode) D.mode = j.mode;
       try { header(); render(); } catch (e) { console.error("live render", e); }
