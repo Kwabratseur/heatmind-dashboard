@@ -242,7 +242,6 @@ def test_overview_battery_card_and_energy_timeline(browser):
         # the overview is grouped: thermal first, then electric, which starts with the battery
         groups = frame.locator("#overview .ovgrp")
         assert groups.count() == 2 and groups.nth(1).inner_text().lower() == "electric"
-        assert frame.evaluate("() => document.querySelector('#overview .ovgrp:nth-of-type(2)') !== null")
         assert frame.evaluate("() => { const g = [...document.querySelectorAll('#overview .ovgrp')][1];"
                               " return g.nextElementSibling.classList.contains('batcard'); }")
         frame.locator("#overview .batcard").click()
