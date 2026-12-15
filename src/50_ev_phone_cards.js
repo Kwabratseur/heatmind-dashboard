@@ -6,7 +6,7 @@
    *   battery and car, and one warning line (the first open incident). */
   const EVE = {
     control: "switch.mpc_heating_ev_control", mode: "select.mpc_heating_ev_mode", ready: "time.mpc_heating_ev_ready",
-    target: "number.mpc_heating_ev_target",
+    target: "number.mpc_heating_ev_target", min: "number.mpc_heating_ev_min",
     days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map(d => `switch.mpc_heating_ev_day_${d}`),
   };
   const evAttr = h => (((HM.attr(h, HM.STATUS).plan || {}).extras || {}).ev) || null;
@@ -31,7 +31,7 @@
   class HeatmindEVCard extends HM.HMCard {
     static getStubConfig() { return {}; }
     static getConfigForm() { return { schema: [{ name: "title", selector: { text: {} } }], computeLabel: () => "Title" }; }
-    _watch() { return [HM.STATUS, EVE.control, EVE.mode, EVE.ready, EVE.target, ...EVE.days]; }
+    _watch() { return [HM.STATUS, EVE.control, EVE.mode, EVE.ready, EVE.target, EVE.min, ...EVE.days]; }
     getCardSize() { return 5; }
     _css() {
       return `.ev{display:flex;gap:14px;align-items:center}.ev .big{font-size:1.6em;font-weight:600}
@@ -39,7 +39,13 @@
         color:var(--primary-text-color);border-radius:14px;padding:3px 10px;cursor:pointer;font:inherit}
         .btns button[aria-pressed=true]{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
         svg.plan{width:100%;height:56px;display:block}.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:.92em}
-        .kv span:nth-child(odd){color:var(--secondary-text-color)}`;
+        .kv span:nth-child(odd){color:var(--secondary-text-color)}
+        .set{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;margin:8px 0;font-size:.92em}
+        .set span:first-child,.set .lab{color:var(--secondary-text-color)}.set input[type=range]{width:100%;accent-color:var(--primary-color)}
+        .set input[type=time]{background:none;color:var(--primary-text-color);border:1px solid var(--divider-color,#555);border-radius:6px;padding:2px 6px;font:inherit}
+        .set b{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
+        .now{display:flex;align-items:center;gap:8px;margin:8px 0}.now button{flex:1;border:none;border-radius:18px;padding:8px 12px;font:inherit;font-weight:600;cursor:pointer;
+        background:var(--primary-color);color:var(--text-primary-color,#fff)}.now button.on{background:var(--warning-color,#ffa600)}`;
     }
     _render() {
       const h = this._hass, c = this._config, T = this.T.bind(this);
@@ -69,6 +75,17 @@
         `<span>${T("Still needed", "Nog nodig")}</span><span>${ch.need_kwh ? this.n(ch.need_kwh, 1) + " kWh" : "–"}</span>` +
         `<span>${T("Latest start", "Uiterlijk beginnen")}</span><span>${tm(ch.start_t)}</span>` +
         `<span>${T("Charging speed", "Laadsnelheid")}</span><span>${this.n((sp.full_w || 0) / 1000, 1)} kW${sp.learned ? " · " + T("learned", "geleerd") : ""}</span></div>`;
+      // charge now: a one-off (HeatMind >= 1.41 goes back to the previous mode at the target or on unplugging)
+      const prevMode = ((HM.st(h, EVE.mode) || {}).attributes || {}).previous || "cheapest";
+      body += `<div class="now"><button data-ev="now:${mode === "now" ? "stop" : "go"}" class="${mode === "now" ? "on" : ""}">` +
+        (mode === "now" ? T("Stop charging now", "Stop met nu laden") : T("Start charging now", "Nu laden tot het doel")) + `</button></div>`;
+      // the three settings that matter most, right on the card: ready by, target, minimum
+      const numSt = e => { const x = HM.st(h, e); return x ? { v: parseFloat(x.state), a: x.attributes || {} } : null; };
+      const tg = numSt(EVE.target), mn = numSt(EVE.min), rd = HM.st(h, EVE.ready);
+      const slider = (k, e, o, lab) => o ? `<span>${lab}</span><input type="range" data-set="${k}" min="${o.a.min ?? 0}" max="${o.a.max ?? 100}" step="${o.a.step ?? 5}" value="${isNaN(o.v) ? 0 : o.v}" aria-label="${HM.esc(lab)}"><b data-out="${k}">${isNaN(o.v) ? "–" : this.n(o.v, 0) + " %"}</b>` : "";
+      body += `<div class="set">` +
+        (rd ? `<span>${T("Ready by", "Klaar om")}</span><input type="time" data-set="ready" value="${String(rd.state || "").slice(0, 5)}" aria-label="${T("Ready by", "Klaar om")}"><b></b>` : "") +
+        slider("target", EVE.target, tg, T("Target", "Doel")) + slider("min", EVE.min, mn, T("Minimum", "Minimum")) + `</div>`;
       const MODES = { cheapest: T("Cheapest", "Goedkoopst"), solar: T("Solar first", "Zon eerst"), now: T("Now", "Nu"), off: T("Off", "Uit") };
       body += `<div class="btns">` + Object.keys(MODES).map(m => `<button data-ev="mode:${m}" aria-pressed="${m === mode}">${HM.esc(MODES[m])}</button>`).join("") + `</div>`;
       const DAYS = HM.lang(h) === "nl" ? ["ma", "di", "wo", "do", "vr", "za", "zo"] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -89,8 +106,19 @@
         ev2.stopPropagation();
         const [k, v] = b.dataset.ev.split(":");
         if (k === "mode") HM.service(this, h, "select", "select_option", { entity_id: EVE.mode, option: v });
+        else if (k === "now") HM.service(this, h, "select", "select_option", { entity_id: EVE.mode, option: v === "go" ? "now" : (prevMode === "now" ? "cheapest" : prevMode) });
         else { const e = EVE.days[+v]; HM.service(this, h, "switch", st(e) === "on" ? "turn_off" : "turn_on", { entity_id: e }); }
       }));
+      // settings: the value shows while dragging, the entity is set on release
+      this.shadowRoot.querySelectorAll("[data-set]").forEach(inp => {
+        const k = inp.dataset.set, out = this.shadowRoot.querySelector(`[data-out="${k}"]`);
+        inp.addEventListener("click", e => e.stopPropagation());
+        inp.addEventListener("input", () => { if (out) out.textContent = this.n(+inp.value, 0) + " %"; });
+        inp.addEventListener("change", () => {
+          if (k === "ready") { if (inp.value) HM.service(this, h, "time", "set_value", { entity_id: EVE.ready, time: inp.value + ":00" }); }
+          else HM.service(this, h, "number", "set_value", { entity_id: EVE[k], value: +inp.value });
+        });
+      });
     }
   }
 

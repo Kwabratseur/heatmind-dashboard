@@ -233,10 +233,18 @@ def test_overview_battery_card_and_energy_timeline(browser):
     try:
         frame.wait_for_selector("#overview .batcard", timeout=10000)
         txt = frame.locator("#overview .batcard").inner_text()
-        for w in ("Home battery", "Then", "Backup now", "today"):
+        for w in ("Home battery", "Backup now", "Today"):
             assert w in txt, (w, txt)
+        # next changes as compact chips with the reason on hover, the numbers in a small table
+        assert frame.locator("#overview .batcard .steps span").count() >= 1
+        assert frame.locator("#overview .batcard .kvt").count() == 1
         assert frame.locator("#overview .batcard svg").count() >= 2       # ring + 24 h line
-        assert frame.locator("#overview .card").first.get_attribute("class") == "card batcard"
+        # the overview is grouped: thermal first, then electric, which starts with the battery
+        groups = frame.locator("#overview .ovgrp")
+        assert groups.count() == 2 and groups.nth(1).inner_text().lower() == "electric"
+        assert frame.evaluate("() => document.querySelector('#overview .ovgrp:nth-of-type(2)') !== null")
+        assert frame.evaluate("() => { const g = [...document.querySelectorAll('#overview .ovgrp')][1];"
+                              " return g.nextElementSibling.classList.contains('batcard'); }")
         frame.locator("#overview .batcard").click()
         frame.wait_for_timeout(600)
         assert frame.locator("#electric").is_visible()
@@ -258,16 +266,24 @@ def test_energy_flows_sankey_and_battery_plan_vs_done(browser):
     ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", "en")
     try:
         frame.wait_for_selector("#overview .flowcard svg.sankey", timeout=10000)
-        assert frame.locator("#overview .card").nth(1).get_attribute("class") == "card flowcard"
+        assert frame.evaluate("() => document.querySelector('#overview .batcard').nextElementSibling.classList.contains('flowcard')")
         assert "Power now" in frame.locator("#overview .flowcard").inner_text()
         frame.locator("#overview .flowcard").click()
         frame.wait_for_timeout(600)
         fl = frame.locator("#elecflow")
         assert fl.is_visible() and fl.locator("svg.sankey").count() == 1
         txt = fl.inner_text()
-        for w in ("Where the power goes", "grid", "heat pump", "Battery: planned and done", "Charge: planned and measured",
-                  "Power per quarter-hour, last 48 hours"):
+        for w in ("Where the power goes", "grid", "heat pump", "Last 48 hours: power and battery", "battery planned",
+                  "charge (right axis)"):
             assert w in txt, (w, txt)
+        # one combined chart with a shared time axis; hovering shows every value at that moment
+        svg = fl.locator(".combo svg")
+        assert svg.count() == 1
+        box = svg.bounding_box()
+        svg.hover(position={"x": box["width"] * 0.6, "y": box["height"] * 0.5})
+        frame.wait_for_timeout(150)
+        tip = fl.locator(".combo .ctip")
+        assert tip.is_visible() and "battery planned" not in tip.inner_text() and "planned" in tip.inner_text(), tip.inner_text()
         fl.locator("button.chip").nth(1).click()          # today, in kWh
         frame.wait_for_timeout(200)
         assert "kWh" in fl.locator("svg.sankey").inner_html()

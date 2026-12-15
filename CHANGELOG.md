@@ -4,6 +4,12 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+
+## Unreleased (with HeatMind 1.41)
+- Electric tab: one combined chart for the last 48 hours with a shared time axis: the house's uses as stacked areas, the battery as bars with its plan dashed, the grid as a line (kW, left), and the battery charge, the planned charge and the floor (%, right). Hover for every value at that moment.
+- "Now" in the energy Sankey and the *Power now* card follow live.json (every minute) instead of the 15-minute cycle; bands under 2 % are left out.
+- Overview: the battery card shows the next changes as small chips (reason on hover) and backup / today / week as a table; the *Power now* card lists the flows in a table beside the Sankey.
+- Car charging: a *Charge now to the target* button (page and card); the car card has the ready-by time and the target and minimum sliders.
 ## v1.16.0
 - Car charging card (`heatmind-ev-card`) and phone card (`heatmind-phone-card`); the dashboard strategy adds a Car section
 - Overview: quick settings (comfort ↔ cost, trading, safety target, car target) and the savings per week and month

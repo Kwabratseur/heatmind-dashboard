@@ -285,6 +285,14 @@ for (const [h, words] of [[en, ["Car charging", "62 % → 90 %", "Ready by", "La
 if (bad.test(en + nl)) throw new Error("bad text in the ev card: " + (en + nl).match(/.{60}(undefined|NaN|Infinity).{40}/));
 const on = card("heatmind-ev-card", "en", s => { s["switch.mpc_heating_ev_control"].state = "on"; });
 if (!on.includes("HeatMind controls") || !on.includes("Stop controlling")) throw new Error("control state not shown");
+if (!en.includes("Start charging now")) throw new Error("charge-now button missing");
+const full = card("heatmind-ev-card", "en", s => {
+  s["number.mpc_heating_ev_target"] = { state: "90", attributes: { min: 20, max: 100, step: 5 } };
+  s["number.mpc_heating_ev_min"] = { state: "30", attributes: { min: 0, max: 100, step: 5 } };
+  s["time.mpc_heating_ev_ready"] = { state: "07:30:00", attributes: {} };
+  s["select.mpc_heating_ev_mode"] = { state: "now", attributes: { previous: "solar" } }; });
+for (const w of ['type="range"', 'data-set="target"', 'data-set="min"', 'value="07:30"', "Stop charging now", "90 %", "30 %"])
+  if (!full.includes(w)) throw new Error(`ev card settings missing '${w}': ` + full.slice(0, 1200));
 const none = card("heatmind-ev-card", "en", s => { delete s["sensor.mpc_heating_status"].attributes.plan.extras.ev; });
 if (!/does not charge a car yet/.test(none)) throw new Error("no-ev hint missing");
 const ph = card("heatmind-phone-card", "en"), phn = card("heatmind-phone-card", "nl");
