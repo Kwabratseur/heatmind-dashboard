@@ -24,7 +24,8 @@ nav .scheiding{width:1px;height:18px;background:var(--rand);margin:0 4px}
 #secwrap{width:100%;display:flex;justify-content:center;overflow:auto}
 #sankop{width:100%;max-width:1600px;text-align:center;font-size:12px;color:var(--mute);letter-spacing:.4px;
   margin:16px 0 0;padding:12px 18px 2px;border-top:1px solid var(--rand);scroll-margin-top:8px}
-#sankeywrap{width:100%;max-width:1600px;overflow:auto;padding:0 18px 50px}
+#sankeywrap{display:none;width:100%;max-width:1600px;overflow:auto;padding:0 18px 50px}
+body.sankey-actief #sankeywrap{display:block}
 #secwrap>svg{display:block;width:100%;max-width:1600px;min-width:1100px;height:auto}
 #sankeywrap>svg{display:block;width:100%;min-width:1100px;height:auto}
 #coolstrip{width:100%;max-width:1600px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;
@@ -102,6 +103,39 @@ const HA_URL = "http://homeassistant.local:8123";
 const SLOTD = [{"p": "outside ", "e": "sensor.outdoor_temperature", "s": " °C", "d": 1}, {"p": "⚡ ", "e": "sensor.energy_price_today", "s": " €/kWh", "d": 3}, {"e": "sensor.heat_pump_water_tank_temperature", "s": "°"}, {"e": "sensor.heat_pump_water_outlet_temperature", "s": "°"}, {"e": "sensor.kitchen_kitchen_thermostat_temperature_temperature", "s": "°", "d": 1}, {"e": "climate.kitchen", "a": "temperature", "p": "set ", "d": 1}, {"e": "sensor.kitchen_kitchen_thermostat_temperature_humidity", "p": "RH ", "u": "%"}, {"e": "sensor.hf_loss_kitchen", "u": " W"}, {"e": "sensor.room_temperature", "s": "°", "d": 1}, {"e": "climate.livingroom", "a": "temperature", "p": "set ", "d": 1}, {"e": "sensor.room_humidity", "p": "RH ", "u": "%"}, {"e": "sensor.hf_loss_living", "u": " W"}, {"e": "sensor.bedroom_thermostat_temperature_temperature", "s": "°", "d": 1}, {"e": "climate.bedroom", "a": "temperature", "p": "set ", "d": 1}, {"e": "sensor.bedroom_thermostat_temperature_humidity", "p": "RH ", "u": "%"}, {"e": "sensor.bedroom_mh_z19_co2_value", "p": "CO₂ ", "u": " ppm"}, {"e": "sensor.hf_loss_bedroom", "u": " W"}, {"e": "sensor.office_thermostat_temperature_temperature", "s": "°", "d": 1}, {"e": "climate.guest_room", "a": "temperature", "p": "set ", "d": 1}, {"e": "sensor.office_thermostat_temperature_humidity", "p": "RH ", "u": "%"}, {"e": "sensor.guest_room_co2_value_2", "p": "CO₂ ", "u": " ppm"}, {"e": "sensor.hf_loss_guest", "u": " W"}, {"e": "sensor.room_temperature_2", "s": "°", "d": 1}, {"e": "climate.study", "a": "temperature", "p": "set ", "d": 1}, {"e": "sensor.guest_room_bathroom_temperature", "s": "°", "d": 1}, {"e": "sensor.hf_loss_bath", "u": " W"}, {"e": "sensor.attic_temperature", "s": "°", "d": 1}, {"p": "extract ventilation ", "e": "sensor.ventilation_rate", "u": " m³/h"}, {"e": "sensor.hf_ventilation", "p": "ventilation ", "u": " W"}, {"m": [["sensor.heat_pump_machine_power", 0, " W"], ["sensor.heat_pump_compressor_frequency", 0, " Hz"]]}, {"e": "sensor.hf_to_dhw", "p": "hot water ", "u": " W"}, {"e": "sensor.ev_charger_power", "k": 0.001, "p": "EV ", "u": " kW", "d": 1}, {"e": "sensor.pv_inverter_inverter_ac_power", "p": "PV ", "u": " W"}, {"e": "input_number.solar_radiation", "u": " W"}, {"e": "sensor.hf_total_gains", "u": " W"}, {"e": "sensor.hf_total_losses", "u": " W"}, {"e": "sensor.hf_storage", "u": " W"}, {"e": "sensor.delta_t_ambient_indoor", "u": " K", "d": 1}, {"e": "sensor.hf_calibration", "d": 2}, {"e": "sensor.average_house_co2", "u": " ppm"}, {"e": "sensor.energy_price_today", "s": "/kWh", "d": 2}, {"p": "roof ", "e": "sensor.hf_roof", "u": " W"}, {"p": "floor ", "e": "sensor.hf_floor", "u": " W"}, {"p": "walls ", "e": "sensor.hf_walls", "u": " W"}];
 const ZONES = {"kitchen": {"t": "sensor.kitchen_kitchen_thermostat_temperature_temperature", "rad": "switch.kitchen_radiator"}, "living": {"t": "sensor.room_temperature", "rad": "switch.shellyplus1pm_demo0002_switch_0"}, "bedroom": {"t": "sensor.bedroom_thermostat_temperature_temperature", "rad": "switch.shellyplus1pm_demo0001_switch_0"}, "guest": {"t": "sensor.office_thermostat_temperature_temperature", "rad": null}, "study": {"t": "sensor.room_temperature_2", "rad": "switch.study_radiator_switch_0"}, "bath": {"t": "sensor.guest_room_bathroom_temperature", "rad": null}, "top_floor_office": {"t": "sensor.attic_temperature", "rad": null}};
 const tip = document.getElementById('tip');
+
+// live.json (elke ~60 s door de 60-s live tick) heeft versere gemeten hf-stromen dan mpc.json
+// (per 15-min cyclus): poll elke 5 s en teken de sankey live over als live.json nieuwer is
+let liveTickLast = 0;
+async function fetchLiveJson() {
+  const cands = ['/local/house/live.json', 'live.json', '/hacsfiles/heatmind-dashboard/www/house/live.json'];
+  for (const c of cands) {
+    try { const r = await fetch(c + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) return await r.json(); }
+    catch (e) { /* volgende kandidaat */ }
+  }
+  return null;
+}
+async function sankeyLiveTick() {
+  if (Date.now() - liveTickLast < 5000) return;
+  const j = await fetchLiveJson(); if (!j || !j.hf) return;
+  liveTickLast = Date.now();
+  const hf = j.hf, t = j.t ? new Date(j.t * 1000) : new Date();
+  const p2 = x => String(x).padStart(2, '0');
+  const sto = hf.storage || 0;
+  SANKEY_D.bronnen = [['Heat pump', hf.gain_heating || 0, '#FF8A3D'], ['Internal electricity', hf.gain_electric || 0, '#7FB0C4'],
+                      ['Sun through windows', hf.gain_solar || 0, '#F7C948'], ['Persons', hf.gain_people || 0, '#C9A0DC']];
+  if (sto < 0) SANKEY_D.bronnen.push(['Thermal mass (discharge)', -sto, '#8A97A3']);
+  SANKEY_D.takken = [['Windows & doors', hf.windows || 0, '#E0705F'], ['Ventilation', hf.vent || 0, '#5FA8C7'],
+                     ['Roof', hf.roof || 0, '#C98A5F'], ['Floor / crawl space', hf.floor || 0, '#9A8F7A'],
+                     ['Infiltration', hf.infil || 0, '#7F95A8'], ['Roof windows', hf.roofwin || 0, '#E09A6F'],
+                     ['Walls', hf.walls || 0, '#B08898']];
+  if (sto > 0) SANKEY_D.takken.push(['Thermal mass (stored)', sto, '#8A97A3']);
+  SANKEY_D.tapwater = hf.dhw || 0;
+  SANKEY_D.balans = { gains: hf.gains || 0, verliezen: hf.losses || 0, opslag: sto };
+  SANKEY_D.tijd = t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate()) + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes());
+  if (window.sankeyGetekend) tekenSankey();
+}
+setInterval(sankeyLiveTick, 5000);
 
 // ------------------------------------------------- live values (inside Home Assistant)
 function getHass() { try { const h = parent.document.querySelector('home-assistant'); return h && h.hass; } catch (e) { return null; } }
@@ -500,9 +534,11 @@ const knoppenUit = () => { document.querySelectorAll('.zoom').forEach(x => x.set
 document.querySelectorAll('.zoom').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('.zoom').forEach(x => x.setAttribute('aria-pressed', x === b));
   tS.setAttribute('aria-pressed', false);
+  document.body.classList.remove('sankey-actief');   // huis-knop -> huis groot, sankey dicht
   view = b.dataset.vb.split(' ').map(Number); applyView();
   scrollZone(0);
   document.getElementById('secwrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (window.__fitKaart) window.__fitKaart();
 }));
 // drag to pan, wheel or pinch to zoom (same clamps as house.html: 250..1600 wide)
 const pts = new Map(); let pinch0 = null, gestapt = 0;
@@ -516,7 +552,7 @@ svgEl.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return;
   const [px0, py0] = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
   gestapt += Math.abs(e.clientX - px0) + Math.abs(e.clientY - py0);
-  if (gestapt > 6) { sleepKlik = true; knoppenUit(); tS.setAttribute('aria-pressed', false); }
+  if (gestapt > 6) { sleepKlik = true; knoppenUit(); tS.setAttribute('aria-pressed', false); document.body.classList.remove('sankey-actief'); if (window.__fitKaart) window.__fitKaart(); }
   if (pts.size === 1) { view[0] -= toUnits(e.clientX - px0); view[1] -= toUnits(e.clientY - py0); applyView(); }
   else if (pts.size === 2) {
     const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -532,12 +568,19 @@ svgEl.style.touchAction = 'none';
 applyView();
 // sankey staat onder de doorsnede: knop scrollt naar de kopregel boven de sankey
 tS.addEventListener('click', () => {
+  const aan = tS.getAttribute('aria-pressed') !== 'true';
   document.querySelectorAll('.zoom').forEach(x => x.setAttribute('aria-pressed', false));
-  tS.setAttribute('aria-pressed', true);
-  const kop = document.getElementById('sankop');
-  const top = kop.getBoundingClientRect().top - zoneEl.getBoundingClientRect().top + zoneEl.scrollTop - 8;
-  scrollZone(top);
-  kop.scrollIntoView({ behavior: 'smooth', block: 'start' });   // fallback als #zone zelf niet kan scrollen
+  tS.setAttribute('aria-pressed', aan ? 'true' : 'false');
+  document.body.classList.toggle('sankey-actief', aan);   // sankey-knop -> sankey groot (of dicht)
+  if (aan) {
+    const kop = document.getElementById('sankop');
+    const top = kop.getBoundingClientRect().top - zoneEl.getBoundingClientRect().top + zoneEl.scrollTop - 8;
+    scrollZone(top);
+    kop.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    scrollZone(0);
+  }
+  if (window.__fitKaart) window.__fitKaart();
 });
 
 // ------------------------------------------------- sankey (from the same snapshot)
@@ -715,7 +758,9 @@ tekenSankey();   // de sankey staat altijd onder de doorsnede
     const bars = [...document.querySelectorAll('#ctl,.kop,nav')]
       .reduce((som, e) => som + e.getBoundingClientRect().height, 0) + 16;
     const telefoon = parent.innerWidth < 768;
-    const ratio = telefoon ? 2.4 : 1.5;   // doorsnede (1500/1600) + sankey (893/1600) + tussenruimte
+    const sankeyActief = document.body.classList.contains('sankey-actief');
+    // zonder sankey alleen de doorsnede (1500/1600 ~ 0.94); mét sankey erbij (893/1600 ~ 0.56)
+    const ratio = telefoon ? (sankeyActief ? 2.4 : 1.7) : (sankeyActief ? 1.5 : 0.98);
     const top = Math.min(Math.max(56, f.getBoundingClientRect().top), 120);
     const avail = parent.innerHeight - top - 16;
     let h;
@@ -728,6 +773,7 @@ tekenSankey();   // de sankey staat altijd onder de doorsnede
     if (root) { root.style.paddingTop = '0'; root.style.height = h + 'px'; }
     f.style.height = h + 'px';
   }
+  window.__fitKaart = fit;   // knoppen (zoom/sankey) laten de kaart-hoogte opnieuw berekenen
   const soon = () => requestAnimationFrame(fit);
   addEventListener('resize', soon);
   try { parent.addEventListener('resize', soon); } catch (e) {}

@@ -25,7 +25,8 @@ nav .scheiding{width:1px;height:18px;background:var(--rand);margin:0 4px}
 #secwrap{width:100%;display:flex;justify-content:center;overflow:auto}
 #sankop{width:100%;max-width:1600px;text-align:center;font-size:12px;color:var(--mute);letter-spacing:.4px;
   margin:16px 0 0;padding:12px 18px 2px;border-top:1px solid var(--rand);scroll-margin-top:8px}
-#sankeywrap{width:100%;max-width:1600px;overflow:auto;padding:0 18px 50px}
+#sankeywrap{display:none;width:100%;max-width:1600px;overflow:auto;padding:0 18px 50px}
+body.sankey-actief #sankeywrap{display:block}
 #secwrap>svg{display:block;width:100%;max-width:1600px;min-width:1100px;height:auto}
 #sankeywrap>svg{display:block;width:100%;min-width:1100px;height:auto}
 #coolstrip{width:100%;max-width:1600px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;
@@ -301,9 +302,11 @@ const knoppenUit = () => { document.querySelectorAll('.zoom').forEach(x => x.set
 document.querySelectorAll('.zoom').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('.zoom').forEach(x => x.setAttribute('aria-pressed', x === b));
   tS.setAttribute('aria-pressed', false);
+  document.body.classList.remove('sankey-actief');   // huis-knop -> huis groot, sankey dicht
   view = b.dataset.vb.split(' ').map(Number); applyView();
   scrollZone(0);
   document.getElementById('secwrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (window.__fitKaart) window.__fitKaart();
 }));
 // drag to pan, wheel or pinch to zoom (same clamps as house.html: 250..1600 wide)
 const pts = new Map(); let pinch0 = null, gestapt = 0;
@@ -317,7 +320,7 @@ svgEl.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId)) return;
   const [px0, py0] = pts.get(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
   gestapt += Math.abs(e.clientX - px0) + Math.abs(e.clientY - py0);
-  if (gestapt > 6) { sleepKlik = true; knoppenUit(); tS.setAttribute('aria-pressed', false); }
+  if (gestapt > 6) { sleepKlik = true; knoppenUit(); tS.setAttribute('aria-pressed', false); document.body.classList.remove('sankey-actief'); if (window.__fitKaart) window.__fitKaart(); }
   if (pts.size === 1) { view[0] -= toUnits(e.clientX - px0); view[1] -= toUnits(e.clientY - py0); applyView(); }
   else if (pts.size === 2) {
     const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -333,12 +336,19 @@ svgEl.style.touchAction = 'none';
 applyView();
 // sankey staat onder de doorsnede: knop scrollt naar de kopregel boven de sankey
 tS.addEventListener('click', () => {
+  const aan = tS.getAttribute('aria-pressed') !== 'true';
   document.querySelectorAll('.zoom').forEach(x => x.setAttribute('aria-pressed', false));
-  tS.setAttribute('aria-pressed', true);
-  const kop = document.getElementById('sankop');
-  const top = kop.getBoundingClientRect().top - zoneEl.getBoundingClientRect().top + zoneEl.scrollTop - 8;
-  scrollZone(top);
-  kop.scrollIntoView({ behavior: 'smooth', block: 'start' });   // fallback als #zone zelf niet kan scrollen
+  tS.setAttribute('aria-pressed', aan ? 'true' : 'false');
+  document.body.classList.toggle('sankey-actief', aan);   // sankey-knop -> sankey groot (of dicht)
+  if (aan) {
+    const kop = document.getElementById('sankop');
+    const top = kop.getBoundingClientRect().top - zoneEl.getBoundingClientRect().top + zoneEl.scrollTop - 8;
+    scrollZone(top);
+    kop.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else {
+    scrollZone(0);
+  }
+  if (window.__fitKaart) window.__fitKaart();
 });
 
 // ------------------------------------------------- sankey (from the same snapshot)
@@ -516,7 +526,9 @@ tekenSankey();   // de sankey staat altijd onder de doorsnede
     const bars = [...document.querySelectorAll('#ctl,.kop,nav')]
       .reduce((som, e) => som + e.getBoundingClientRect().height, 0) + 16;
     const telefoon = parent.innerWidth < 768;
-    const ratio = telefoon ? 2.4 : 1.5;   // doorsnede (1500/1600) + sankey (893/1600) + tussenruimte
+    const sankeyActief = document.body.classList.contains('sankey-actief');
+    // zonder sankey alleen de doorsnede (1500/1600 ~ 0.94); mét sankey erbij (893/1600 ~ 0.56)
+    const ratio = telefoon ? (sankeyActief ? 2.4 : 1.7) : (sankeyActief ? 1.5 : 0.98);
     const top = Math.min(Math.max(56, f.getBoundingClientRect().top), 120);
     const avail = parent.innerHeight - top - 16;
     let h;
@@ -529,6 +541,7 @@ tekenSankey();   // de sankey staat altijd onder de doorsnede
     if (root) { root.style.paddingTop = '0'; root.style.height = h + 'px'; }
     f.style.height = h + 'px';
   }
+  window.__fitKaart = fit;   // knoppen (zoom/sankey) laten de kaart-hoogte opnieuw berekenen
   const soon = () => requestAnimationFrame(fit);
   addEventListener('resize', soon);
   try { parent.addEventListener('resize', soon); } catch (e) {}
