@@ -187,6 +187,11 @@ def test_electric_goals_tab_shows_plan_why_and_tradeoff(browser):
                 assert w in txt, (lang, w)
             assert frame.locator("#eleccharts section").count() >= 3
             assert frame.locator("#elecwhy li").count() >= 1
+            # 1.41.3: the slot planning — 24 h power-axis blocks (current plan + previous plans
+            # overlaid) and the step table under it
+            assert frame.locator("#slotchart svg rect").count() >= 4
+            assert frame.locator("#slottab tr").count() >= 2
+            assert "kW" in frame.locator("#slotchart").inner_text()
             assert frame.locator(".topt").count() == 15
             m = BAD_TEXT.search(txt)
             assert not m, txt[max(0, m.start() - 80):m.end() + 40]
@@ -239,10 +244,11 @@ def test_overview_battery_card_and_energy_timeline(browser):
         assert frame.locator("#overview .batcard .steps span").count() >= 1
         assert frame.locator("#overview .batcard .kvt").count() == 1
         assert frame.locator("#overview .batcard svg").count() >= 2       # ring + 24 h line
-        # the overview is grouped: thermal first, then electric, which starts with the battery
+        # the overview is grouped: electric first (1.41.3), then thermal; electric starts with the battery
         groups = frame.locator("#overview .ovgrp")
-        assert groups.count() == 2 and groups.nth(1).inner_text().lower() == "electric"
-        assert frame.evaluate("() => { const g = [...document.querySelectorAll('#overview .ovgrp')][1];"
+        assert groups.count() == 2 and groups.nth(0).inner_text().lower() == "electric" \
+            and groups.nth(1).inner_text().lower() == "thermal"
+        assert frame.evaluate("() => { const g = [...document.querySelectorAll('#overview .ovgrp')][0];"
                               " return g.nextElementSibling.classList.contains('batcard'); }")
         frame.locator("#overview .batcard").click()
         frame.wait_for_timeout(600)

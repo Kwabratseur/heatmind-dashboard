@@ -351,6 +351,11 @@ table.learned td.mute{color:var(--mute)}
     <div id="elecnow"></div>
     <div id="elecflow" hidden></div>
     <div id="eleccharts"></div>
+    <section id="slotsec">
+      <h2>Slotplanning volgende 24 u <span class="legend"><i style="background:#43A047"></i>laden <i style="background:#E2675A"></i>ontladen <i style="background:#B07CF0"></i>verkopen <i style="background:#8FA6C8;opacity:.45"></i>vorige planning</span></h2>
+      <div id="slotchart"></div>
+      <table id="slottab" class="learned"></table>
+    </section>
     <div class="cols">
       <div><h2>Komende 24 uur: wat en waarom</h2><ul class="list" id="elecwhy"></ul></div>
       <div><h2>Flexibele apparaten <span class="legend">goedkoopste start, zon telt als teruglevering</span></h2><ul class="list" id="elecflex"></ul></div>
@@ -1042,6 +1047,50 @@ function renderOverview() {
     : D.mode === "active" ? (auth(id) < .95 ? [`MPC ${Math.round(auth(id) * 100)} %`, "mpc"] : ["MPC", "mpc"])
     : D.mode === "fallback" ? ["terugval", "bad"] : ["schaduw", ""];
   $("#overview").innerHTML = "";
+  ovGroup("Elektrisch");
+  try { batteryOverviewCard(); } catch (e) { console.warn("battery card", e); }
+  try { energyOverviewCard(); } catch (e) { console.warn("energy card", e); }
+  // (the appliance-links card was removed from the overview; the links live on the Learning tab)
+  const price = cat(D.past.price, D.future.price);
+  const fp = (D.future.price || []).slice(0, 96), ft = i => fmtT((D.t_now + i * D.step_s) * 1000);
+  const iMin = fp.indexOf(Math.min(...fp.filter(Number.isFinite))), iMax = fp.indexOf(Math.max(...fp.filter(Number.isFinite)));
+  card({ title: "Prijs en zon", value: CUR() + " " + num(D.future.price[0], 3), unit: "/kWh nu", common, zero: true, fmt: v => num(v, 2),
+    stats: [["prijs", "", "EnergyZero, daarna voorspeld", C("price")], ["zon (op schaal)", "", "verwachte PV", C("pv")]],
+    kv: [iMin >= 0 ? ["laagst 24 u", `${CUR()} ${num(fp[iMin], 2)} · ${ft(iMin)}`] : null,
+      iMax >= 0 ? ["hoogst 24 u", `${CUR()} ${num(fp[iMax], 2)} · ${ft(iMax)}`] : null],
+    series: [{ name: "zon", data: futOnly(D.future.pv.map(v => v == null ? null : v / Math.max(...D.future.pv.filter(Number.isFinite), 1) * Math.max(...price.filter(Number.isFinite), .01))), color: C("pv"), area: true },
+             { name: "prijs", data: price, color: C("price"), step: true, width: 1.6 }] });
+  const k = D.kpi;
+  card({ title: "Warmtepomp elektrisch", tag: ["gevolg", ""], value: Math.round(nv.P ?? last(D.past.P) ?? 0), unit: "W", common, zero: true,
+    fmt: v => Math.round(v), kv: [["COP", `${num(D.future.cop?.[0], 1)} verwacht${last(D.past.cop) != null ? ` · ${num(last(D.past.cop), 1)} gemeten` : ""}`],
+      [`${Math.round((D.n_future || 144) / 4)} u met MPC`, `${num(k.kwh_plan)} kWh`, null, C("plan")], ["normaal", `${num(k.kwh_base)} kWh`, null, C("base")]],
+    series: [{ name: "gemeten", data: pastOnly(D.past.P), color: C("meas"), area: true, opacity: .25 },
+             { name: "zonder MPC", data: futOnly(D.future.P_base), color: C("base"), width: 1.1 }, { name: "met MPC", data: futOnly(D.future.P), color: C("plan"), width: 1.8 }] });
+  const evE = (D.future.ev_plan || []).reduce((a, v) => a + (v || 0), 0) * D.step_s / 3.6e6;
+  if (caps.ev !== false) card({ title: "EV laden", tag: ["HAEO", ""], value: num(D.now_values?.ev_soc ?? last(D.past.ev_soc), 0), unit: "% accu", common, zero: true,
+    fmt: v => num(v / 1000, 0) + "k", stats: [["plan 36 u", num(evE, 1) + " kWh"]],
+    series: [{ name: "geladen", data: pastOnly(D.past.ev), color: C("water"), area: true, opacity: .35 }, { name: "plan", data: futOnly(D.future.ev_plan), color: C("water"), step: true, width: 1.6 }] });
+  if (D.battery_kwh > 0 && !(D.battery && D.battery.cap_kwh)) card({ title: "Thuisbatterij", tag: ["HAEO", ""], value: num(nv.bat_soc ?? last(D.past.bat_soc), 0), unit: `% van ${D.battery_kwh} kWh`, common,
+    sub: "laadtoestand", series: [{ name: "SOC", data: pastOnly(D.past.bat_soc), color: C("price"), width: 1.8 }] });
+  else if (((D.level || {}).entities || []).some(e => e.role === "Thuisbatterij" && e.entity)) card({ title: "Thuisbatterij", tag: ["niet actief", ""], sub: "Vul de capaciteit in onder Opties → Energie zodra de batterij is aangesloten; dan telt hij mee in de autonomie en de stroomdoelen." });
+  // island operation
+  const a = D.autonomy;
+  if (a) {
+    const c = card({ title: "Eilandbedrijf", tag: ["als het net nu wegvalt", "", "model"], value: num(a.coast_h, 0), unit: `u boven ${num(a.t_min, 0)} °C zonder verwarming`,
+      kv: [[`stroom/dag voor ${num(a.t_min, 0)} °C`, `${num(a.heat_kwh_day ?? a.heat_kwh_24h, 1)} kWh`],
+        ...(D.battery_kwh > 0 ? [["batterij + zon, met verwarming", `${num(a.hours, 0)} u`, "zon p10 (somber)"],
+          ["batterij + zon, zonder", `${num(a.hours_noheat, 0)} u`, "zon p10 (somber)"], ["bruikbaar in batterij", `${num(a.battery_kwh, 1)} kWh`]]
+          : [["batterij", "nog niet"]])] });
+    // coast curve, hourly over 7 days
+    const n = a.coast_curve.length, W = 280, H = 60, ml = 30;
+    const lo = Math.min(...a.coast_curve, a.t_min) - .5, hi = Math.max(...a.coast_curve) + .3;
+    const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}`, height: H }, c);
+    const xx = i => ml + i / (n - 1) * (W - ml - 4), yy = v => 4 + (hi - v) / (hi - lo) * (H - 16);
+    el("line", { x1: ml, x2: W - 4, y1: yy(a.t_min), y2: yy(a.t_min), stroke: C("bad"), "stroke-dasharray": "3 3" }, svg);
+    el("text", { x: ml - 4, y: yy(a.t_min) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(a.t_min, 0);
+    el("text", { x: ml - 4, y: yy(a.coast_curve[0]) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(a.coast_curve[0], 0);
+    el("path", { d: a.coast_curve.map((v, i) => (i ? "L" : "M") + xx(i) + "," + yy(v)).join(""), fill: "none", stroke: C("water"), "stroke-width": 1.8 }, svg);
+    for (let dd = 1; dd < a.days; dd++) el("text", { x: xx(dd * 24), y: H - 2, "text-anchor": "middle", class: "ax" }, svg).textContent = dd + "d";
   ovGroup("Thermisch");
   const nv = D.now_values || {};
   const pick = (arr, i, fb) => (arr && arr[i] != null) ? arr[i] : fb;
@@ -1177,50 +1226,6 @@ function renderOverview() {
                { name: "douche", data: cat(showerSeries, null), color: C("water"), dots: true }] });
     if (lg.length >= 2) c.insertAdjacentHTML("beforeend", showerDays(lg.slice(-14)));
   }
-  ovGroup("Elektrisch");
-  try { batteryOverviewCard(); } catch (e) { console.warn("battery card", e); }
-  try { energyOverviewCard(); } catch (e) { console.warn("energy card", e); }
-  // (the appliance-links card was removed from the overview; the links live on the Learning tab)
-  const price = cat(D.past.price, D.future.price);
-  const fp = (D.future.price || []).slice(0, 96), ft = i => fmtT((D.t_now + i * D.step_s) * 1000);
-  const iMin = fp.indexOf(Math.min(...fp.filter(Number.isFinite))), iMax = fp.indexOf(Math.max(...fp.filter(Number.isFinite)));
-  card({ title: "Prijs en zon", value: CUR() + " " + num(D.future.price[0], 3), unit: "/kWh nu", common, zero: true, fmt: v => num(v, 2),
-    stats: [["prijs", "", "EnergyZero, daarna voorspeld", C("price")], ["zon (op schaal)", "", "verwachte PV", C("pv")]],
-    kv: [iMin >= 0 ? ["laagst 24 u", `${CUR()} ${num(fp[iMin], 2)} · ${ft(iMin)}`] : null,
-      iMax >= 0 ? ["hoogst 24 u", `${CUR()} ${num(fp[iMax], 2)} · ${ft(iMax)}`] : null],
-    series: [{ name: "zon", data: futOnly(D.future.pv.map(v => v == null ? null : v / Math.max(...D.future.pv.filter(Number.isFinite), 1) * Math.max(...price.filter(Number.isFinite), .01))), color: C("pv"), area: true },
-             { name: "prijs", data: price, color: C("price"), step: true, width: 1.6 }] });
-  const k = D.kpi;
-  card({ title: "Warmtepomp elektrisch", tag: ["gevolg", ""], value: Math.round(nv.P ?? last(D.past.P) ?? 0), unit: "W", common, zero: true,
-    fmt: v => Math.round(v), kv: [["COP", `${num(D.future.cop?.[0], 1)} verwacht${last(D.past.cop) != null ? ` · ${num(last(D.past.cop), 1)} gemeten` : ""}`],
-      [`${Math.round((D.n_future || 144) / 4)} u met MPC`, `${num(k.kwh_plan)} kWh`, null, C("plan")], ["normaal", `${num(k.kwh_base)} kWh`, null, C("base")]],
-    series: [{ name: "gemeten", data: pastOnly(D.past.P), color: C("meas"), area: true, opacity: .25 },
-             { name: "zonder MPC", data: futOnly(D.future.P_base), color: C("base"), width: 1.1 }, { name: "met MPC", data: futOnly(D.future.P), color: C("plan"), width: 1.8 }] });
-  const evE = (D.future.ev_plan || []).reduce((a, v) => a + (v || 0), 0) * D.step_s / 3.6e6;
-  if (caps.ev !== false) card({ title: "EV laden", tag: ["HAEO", ""], value: num(D.now_values?.ev_soc ?? last(D.past.ev_soc), 0), unit: "% accu", common, zero: true,
-    fmt: v => num(v / 1000, 0) + "k", stats: [["plan 36 u", num(evE, 1) + " kWh"]],
-    series: [{ name: "geladen", data: pastOnly(D.past.ev), color: C("water"), area: true, opacity: .35 }, { name: "plan", data: futOnly(D.future.ev_plan), color: C("water"), step: true, width: 1.6 }] });
-  if (D.battery_kwh > 0 && !(D.battery && D.battery.cap_kwh)) card({ title: "Thuisbatterij", tag: ["HAEO", ""], value: num(nv.bat_soc ?? last(D.past.bat_soc), 0), unit: `% van ${D.battery_kwh} kWh`, common,
-    sub: "laadtoestand", series: [{ name: "SOC", data: pastOnly(D.past.bat_soc), color: C("price"), width: 1.8 }] });
-  else if (((D.level || {}).entities || []).some(e => e.role === "Thuisbatterij" && e.entity)) card({ title: "Thuisbatterij", tag: ["niet actief", ""], sub: "Vul de capaciteit in onder Opties → Energie zodra de batterij is aangesloten; dan telt hij mee in de autonomie en de stroomdoelen." });
-  // island operation
-  const a = D.autonomy;
-  if (a) {
-    const c = card({ title: "Eilandbedrijf", tag: ["als het net nu wegvalt", "", "model"], value: num(a.coast_h, 0), unit: `u boven ${num(a.t_min, 0)} °C zonder verwarming`,
-      kv: [[`stroom/dag voor ${num(a.t_min, 0)} °C`, `${num(a.heat_kwh_day ?? a.heat_kwh_24h, 1)} kWh`],
-        ...(D.battery_kwh > 0 ? [["batterij + zon, met verwarming", `${num(a.hours, 0)} u`, "zon p10 (somber)"],
-          ["batterij + zon, zonder", `${num(a.hours_noheat, 0)} u`, "zon p10 (somber)"], ["bruikbaar in batterij", `${num(a.battery_kwh, 1)} kWh`]]
-          : [["batterij", "nog niet"]])] });
-    // coast curve, hourly over 7 days
-    const n = a.coast_curve.length, W = 280, H = 60, ml = 30;
-    const lo = Math.min(...a.coast_curve, a.t_min) - .5, hi = Math.max(...a.coast_curve) + .3;
-    const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}`, height: H }, c);
-    const xx = i => ml + i / (n - 1) * (W - ml - 4), yy = v => 4 + (hi - v) / (hi - lo) * (H - 16);
-    el("line", { x1: ml, x2: W - 4, y1: yy(a.t_min), y2: yy(a.t_min), stroke: C("bad"), "stroke-dasharray": "3 3" }, svg);
-    el("text", { x: ml - 4, y: yy(a.t_min) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(a.t_min, 0);
-    el("text", { x: ml - 4, y: yy(a.coast_curve[0]) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(a.coast_curve[0], 0);
-    el("path", { d: a.coast_curve.map((v, i) => (i ? "L" : "M") + xx(i) + "," + yy(v)).join(""), fill: "none", stroke: C("water"), "stroke-width": 1.8 }, svg);
-    for (let dd = 1; dd < a.days; dd++) el("text", { x: xx(dd * 24), y: H - 2, "text-anchor": "middle", class: "ax" }, svg).textContent = dd + "d";
   }
 }
 
@@ -2293,6 +2298,68 @@ const BAT_MODE = { own_use: "Eigen verbruik", bill: "Lagere rekening", arbitrage
 const BAT_MODE_TXT = { own_use: "Alleen zonne-overschot opslaan en het eigen verbruik dekken.",
   bill: "Ook goedkoop uit het net laden voor later; niets terugleveren uit de batterij.",
   arbitrage: "Ook terugverkopen als het prijsverschil verlies en slijtage overtreft." };
+function renderSlotPlan(B, P, O) {
+  const host = $("#slotchart"); if (!host) return;
+  host.innerHTML = "";
+  const sch = ((B || {}).cmd || {}).schedule || null;
+  const hist = (B || {}).sched_hist || [];
+  if (!sch && !hist.length) { $("#slottab").innerHTML = ""; return; }
+  const W = host.clientWidth || 600, H = 170, m = { l: 46, r: 8, t: 10, b: 20 };
+  const now = Date.now();
+  // window: now .. now+24 h, but if the schedule starts earlier (e.g. an old fixture) show its first 24 h
+  let t0 = now;
+  if (sch && sch.t && sch.t.length) t0 = Math.min(t0, sch.t[0] * 1000);
+  const t1 = t0 + 24 * 3600e3;
+  const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}`, height: H }, host);
+  const allP = [];
+  const collect = s => { if (s && s.p) for (const v of s.p) allP.push(v); };
+  collect(sch); hist.forEach(collect);
+  let hi = Math.max(1000, ...allP), lo = Math.min(-1000, ...allP);
+  const x = t => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
+  const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + (hi - lo) * k / 4;
+    el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: C("grid") }, svg);
+    el("text", { x: m.l - 5, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(v / 1000, 1) + " kW";
+  }
+  for (let h = 0; h <= 24; h++) {
+    const t = t0 + h * 3600e3;
+    el("line", { x1: x(t), x2: x(t), y1: m.t, y2: H - m.b, stroke: C("grid"), "stroke-dasharray": h ? "2 4" : "" }, svg);
+    el("text", { x: x(t), y: H - 6, "text-anchor": "middle", class: "ax" }, svg).textContent = fmtT(t);
+  }
+  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: C("base"), "stroke-width": 1.2 }, svg);
+  const ACT = { charge: "#43A047", charge_grid: "#2E7D32", discharge: "#E2675A", sell: "#B07CF0" };
+  const drawPlan = (s, fixed, opacity) => {
+    if (!s || !s.t) return;
+    for (let k = 0; k < s.t.length; k++) {
+      const st = s.t[k] * 1000, en = st + (s.dt[k] || 900) * 1000, p = s.p[k] || 0;
+      if (en <= t0 || st >= t1 || Math.abs(p) < 50) continue;
+      const g = (s.grid || [])[k];
+      const a = p > 50 ? (g != null && g > 50 ? "charge_grid" : "charge") : p < -50 ? (g != null && g < -50 ? "sell" : "discharge") : "hold";
+      const col = fixed || ACT[a]; if (!col) continue;
+      const x0 = x(Math.max(st, t0)), x1 = x(Math.min(en, t1));
+      el("rect", { x: x0, y: y(Math.max(p, 0)), width: Math.max(1, x1 - x0), height: Math.max(1.5, Math.abs(y(p) - y(0))),
+                   fill: col, "fill-opacity": opacity, rx: 1, stroke: "none" }, svg)
+        .appendChild(el("title", {}, null)).textContent = `${fmtT(st)} ${a} ${num(Math.abs(p) / 1000, 1)} kW`;
+    }
+  };
+  hist.slice(0, -1).forEach(h => drawPlan(h, "#8FA6C8", 0.25));   // previous plans: soft grey-blue
+  drawPlan(sch, null, 0.92);                                       // current plan: per-action color
+  // table: the next 24 h per hour, only where the action changes
+  const tb = $("#slottab");
+  const rs = P.reasons || [], pw = P.plan_w || [], gw = P.grid_w || [], bh = P.buy_h || [];
+  if (!rs.length) { tb.innerHTML = ""; return; }
+  const tp = Number(B.plan_t0 || O.t0 || 0) * 1000, h0 = (B.now || {}).hour || 0;
+  let rows = "", lastA = null;
+  for (let h = h0; h < Math.min(rs.length, h0 + 24); h++) {
+    const p = pw[h] || 0, g = gw[h];
+    const a = p > 50 ? (g != null && g > 50 ? "laden (net)" : "laden") : p < -50 ? (g != null && g < -50 ? "verkopen" : "ontladen") : "vasthouden";
+    if (a === lastA) continue; lastA = a;
+    rows += `<tr><td>${fmtT(tp + h * 3600e3)}</td><td>${T(a)}</td><td>${Math.abs(p) > 50 ? num(Math.abs(p) / 1000, 1) + " kW" : "–"}</td>` +
+            `<td>${bh[h] != null ? CUR() + " " + num(bh[h], 3) + "/kWh" : "–"}</td><td>${batReason(rs[h])}</td></tr>`;
+  }
+  tb.innerHTML = `<tr><th>${T("tijd")}</th><th>${T("actie")}</th><th>${T("vermogen")}</th><th>${T("prijs")}</th><th>${T("waarom")}</th></tr>` + rows;
+}
 function batReason(r) {
   const T = window.T || (v => v);
   if (!r) return "–";
@@ -2557,6 +2624,9 @@ function renderElectric() {
       setNum(E.safety || "number.mpc_heating_battery_safety", q.safety_pct, `${T("Veiligheidsdoel")} ${num(q.safety_pct, 0)} %`);
     }));
   }
+  // ---- slot planning: blocks per plan step on a 24 h power axis, the 2 previous plans
+  // overlaid at low opacity; below it the same steps as a table (time / action / power / price / why)
+  try { renderSlotPlan(B, P, O); } catch (e) { console.warn("slotplan", e); }
   // ---- why, next 24 h (only the hours where something changes)
   const why = $("#elecwhy"), rs = P.reasons || [];
   if (rs.length) {
