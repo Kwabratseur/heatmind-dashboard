@@ -1047,6 +1047,9 @@ function renderOverview() {
     : D.mode === "active" ? (auth(id) < .95 ? [`MPC ${Math.round(auth(id) * 100)} %`, "mpc"] : ["MPC", "mpc"])
     : D.mode === "fallback" ? ["terugval", "bad"] : ["schaduw", ""];
   $("#overview").innerHTML = "";
+  // shared by both overview groups (hoisted: the Electric group renders first since 1.16.4)
+  const nv = D.now_values || {};
+  const caps = (D.level || {}).caps || {};
   ovGroup("Elektrisch");
   try { batteryOverviewCard(); } catch (e) { console.warn("battery card", e); }
   try { energyOverviewCard(); } catch (e) { console.warn("energy card", e); }
@@ -1092,7 +1095,6 @@ function renderOverview() {
     el("path", { d: a.coast_curve.map((v, i) => (i ? "L" : "M") + xx(i) + "," + yy(v)).join(""), fill: "none", stroke: C("water"), "stroke-width": 1.8 }, svg);
     for (let dd = 1; dd < a.days; dd++) el("text", { x: xx(dd * 24), y: H - 2, "text-anchor": "middle", class: "ax" }, svg).textContent = dd + "d";
   ovGroup("Thermisch");
-  const nv = D.now_values || {};
   const pick = (arr, i, fb) => (arr && arr[i] != null) ? arr[i] : fb;
   D.zones.forEach((z, zi) => {
     const now = pick(nv.T, zi, last(z.T)), set = pick(nv.sp, zi, last(z.sp)), plan = z.sp_plan[0];
@@ -1127,7 +1129,6 @@ function renderOverview() {
       ? [["warmtepomp", D.goals.gate_on ? "vrij" : "geblokkeerd", D.goals.gate_reason || `plan vraagt ${num(D.goals.gate_demand_w, 0)} W`], ["vraag", num(D.goals.gate_demand_w, 0) + " W"]]
       : [["setpoint = geplande huistemperatuur", ""]],
     series: [{ name: "setpoint", data: pastOnly(D.past.master), color: C("sp"), step: true }, { name: "plan", data: cat(D.past.master_plan, D.future.master_plan), color: C("plan"), step: true, opacity: .8 }] });
-  const caps = (D.level || {}).caps || {};
   const supTag = D.mode === "active" && TR.a_sup != null && TR.a_sup < .95 ? [`MPC ${Math.round(TR.a_sup * 100)} %`, "mpc"] : loopTag("_sup");
   if (caps.supply_control !== false) card({ title: "Aanvoertemperatuur", tag: supTag, value: num(nv.sup ?? last(D.past.sup), 0), unit: "°C", common,
     stats: [["plan", num(D.future.sup[0], 0) + "°"], ["normaal", num(D.future.sup_base[0], 0) + "°"]],
@@ -3534,6 +3535,7 @@ function renderNow() {
 }
 
 function renderDetail() {
+  const caps = (D.level || {}).caps || {};
   const t = axis();
   const iNow = D.n_past;
   const i0 = Math.max(0, iNow - ui.range * 4), i1 = Math.min(t.length - 1, iNow + Math.min(36, Math.max(ui.range, 12)) * 4);
@@ -3577,7 +3579,6 @@ function renderDetail() {
     { name: "Verwacht met MPC", data: futOnly(z.T_plan), color: C("plan"), width: 2.6 },
     { name: "Gemeten", data: pastOnly(z.T), color: C("meas"), width: 2.2 },
   ]});
-  const caps = (D.level || {}).caps || {};
   if (caps.supply_control !== false) chart({ ...common, title: "Aanvoertemperatuur warmtepomp", unit: " °C", series: [
     { name: "Normaal", data: cat(D.past.sup_base, D.future.sup_base), color: C("base"), step: true, dash: true, width: 1.2 },
     { name: "Ingesteld", data: pastOnly(D.past.sup), color: C("sp"), step: true },
