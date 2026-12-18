@@ -305,6 +305,8 @@ table.learned{border-collapse:collapse;width:100%;font-size:13px}
 table.learned th{text-align:left;color:var(--mute);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--grid)}
 table.learned td{padding:6px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
 table.learned td.mute{color:var(--mute)}
+#slotsec h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:var(--fs-sm);font-weight:600;color:var(--mute);margin:14px 0 4px}
+#slotsec .legend i{height:10px;border-top:0;border-radius:2px}
 .lbar{display:inline-block;width:60px;height:7px;background:var(--grid);border-radius:4px;overflow:hidden;vertical-align:middle}
 .lbar i{display:block;height:7px}
 .showerdays{display:flex;gap:3px;align-items:flex-end;height:44px;margin:8px 0 2px}
@@ -354,12 +356,11 @@ table.learned td.mute{color:var(--mute)}
     <section id="slotsec">
       <h2>Slotplanning volgende 24 u <span class="legend"><i style="background:#43A047"></i>laden <i style="background:#E2675A"></i>ontladen <i style="background:#B07CF0"></i>verkopen <i style="background:#8FA6C8;opacity:.45"></i>vorige planning</span></h2>
       <div id="slotchart"></div>
+      <h3>Komende 24 uur: wat en waarom</h3>
       <table id="slottab" class="learned"></table>
+      <h3>Flexibele apparaten <span class="legend">goedkoopste start, zon telt als teruglevering</span></h3>
+      <table id="flextab" class="learned"></table>
     </section>
-    <div class="cols">
-      <div><h2>Komende 24 uur: wat en waarom</h2><ul class="list" id="elecwhy"></ul></div>
-      <div><h2>Flexibele apparaten <span class="legend">goedkoopste start, zon telt als teruglevering</span></h2><ul class="list" id="elecflex"></ul></div>
-    </div>
   </div>
   <div id="outlook" hidden>
     <p class="note">De eerste uren volgen het MPC-plan, daarna het normale schema van vorige week. De band (p10–p90) komt uit 40 varianten met onzekere buitentemperatuur, zon, interne warmte en modelfout. Elke dag wordt de voorspelling naast het gemeten verbruik gelegd; staan de echte fouten vaker buiten de band, dan wordt hij voor die vooruitkijktijd breder.</p>
@@ -2302,65 +2303,86 @@ const BAT_MODE_TXT = { own_use: "Alleen zonne-overschot opslaan en het eigen ver
 function renderSlotPlan(B, P, O) {
   const host = $("#slotchart"); if (!host) return;
   host.innerHTML = "";
+  const tb = $("#slottab"), ft = $("#flextab");
   const sch = ((B || {}).cmd || {}).schedule || null;
   const hist = (B || {}).sched_hist || [];
-  if (!sch && !hist.length) { $("#slottab").innerHTML = ""; return; }
-  const W = host.clientWidth || 600, H = 170, m = { l: 46, r: 8, t: 10, b: 20 };
-  const now = Date.now();
-  // window: now .. now+24 h, but if the schedule starts earlier (e.g. an old fixture) show its first 24 h
-  let t0 = now;
-  if (sch && sch.t && sch.t.length) t0 = Math.min(t0, sch.t[0] * 1000);
-  const t1 = t0 + 24 * 3600e3;
-  const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}`, height: H }, host);
-  const allP = [];
-  const collect = s => { if (s && s.p) for (const v of s.p) allP.push(v); };
-  collect(sch); hist.forEach(collect);
-  let hi = Math.max(1000, ...allP), lo = Math.min(-1000, ...allP);
-  const x = t => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
-  const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
-  for (let k = 0; k <= 4; k++) {
-    const v = lo + (hi - lo) * k / 4;
-    el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: C("grid") }, svg);
-    el("text", { x: m.l - 5, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(v / 1000, 1) + " kW";
-  }
-  for (let h = 0; h <= 24; h++) {
-    const t = t0 + h * 3600e3;
-    el("line", { x1: x(t), x2: x(t), y1: m.t, y2: H - m.b, stroke: C("grid"), "stroke-dasharray": h ? "2 4" : "" }, svg);
-    el("text", { x: x(t), y: H - 6, "text-anchor": "middle", class: "ax" }, svg).textContent = fmtT(t);
-  }
-  el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: C("base"), "stroke-width": 1.2 }, svg);
-  const ACT = { charge: "#43A047", charge_grid: "#2E7D32", discharge: "#E2675A", sell: "#B07CF0" };
-  const drawPlan = (s, fixed, opacity) => {
-    if (!s || !Array.isArray(s.t)) return;
-    for (let k = 0; k < s.t.length; k++) {
-      // dt/p mogen ontbreken (sched_hist uit oudere publish versies heeft geen dt): nooit opundefined indexeren
-      const st = s.t[k] * 1000, en = st + ((s.dt || [])[k] || 900) * 1000, p = (s.p || [])[k] || 0;
-      if (en <= t0 || st >= t1 || Math.abs(p) < 50) continue;
-      const g = (s.grid || [])[k];
-      const a = p > 50 ? (g != null && g > 50 ? "charge_grid" : "charge") : p < -50 ? (g != null && g < -50 ? "sell" : "discharge") : "hold";
-      const col = fixed || ACT[a]; if (!col) continue;
-      const x0 = x(Math.max(st, t0)), x1 = x(Math.min(en, t1));
-      el("rect", { x: x0, y: y(Math.max(p, 0)), width: Math.max(1, x1 - x0), height: Math.max(1.5, Math.abs(y(p) - y(0))),
-                   fill: col, "fill-opacity": opacity, rx: 1, stroke: "none" }, svg)
-        .appendChild(el("title", {}, null)).textContent = `${fmtT(st)} ${a} ${num(Math.abs(p) / 1000, 1)} kW`;
+  // Table headers: single Dutch words are unsafe as global i18n keys ("tijd" sits inside
+  // "klaar-om-tijd", "vermogen" inside chart titles), so translate them locally; the same
+  // T("laden") check as batReason detects an English page.
+  const isEN = T("laden") !== "laden";
+  const TH = isEN ? ["time", "action", "power", "price", "why"] : ["tijd", "actie", "vermogen", "prijs", "waarom"];
+  const FH = isEN ? ["appliance", "cheapest start", "price", "saves"] : ["apparaat", "goedkoopste start", "prijs", "bespaart"];
+  const head = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
+  if (sch || hist.length) {
+    const W = host.clientWidth || 600, H = 170, m = { l: 46, r: 8, t: 10, b: 20 };
+    const now = Date.now();
+    // window: now .. now+24 h, but if the schedule starts earlier (e.g. an old fixture) show its first 24 h
+    let t0 = now;
+    if (sch && sch.t && sch.t.length) t0 = Math.min(t0, sch.t[0] * 1000);
+    const t1 = t0 + 24 * 3600e3;
+    const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}`, height: H }, host);
+    const allP = [];
+    const collect = s => { if (s && s.p) for (const v of s.p) allP.push(v); };
+    collect(sch); hist.forEach(collect);
+    let hi = Math.max(1000, ...allP), lo = Math.min(-1000, ...allP);
+    const x = t => m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r);
+    const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+    for (let k = 0; k <= 4; k++) {
+      const v = lo + (hi - lo) * k / 4;
+      el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: C("grid") }, svg);
+      el("text", { x: m.l - 5, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(v / 1000, 1) + " kW";
     }
-  };
-  hist.slice(0, -1).forEach(h => drawPlan(h, "#8FA6C8", 0.25));   // previous plans: soft grey-blue
-  drawPlan(sch, null, 0.92);                                       // current plan: per-action color
-  // table: the next 24 h per hour, only where the action changes
-  const tb = $("#slottab");
-  const rs = P.reasons || [], pw = P.plan_w || [], gw = P.grid_w || [], bh = P.buy_h || [];
-  if (!rs.length) { tb.innerHTML = ""; return; }
-  const tp = Number(B.plan_t0 || O.t0 || 0) * 1000, h0 = (B.now || {}).hour || 0;
-  let rows = "", lastA = null;
-  for (let h = h0; h < Math.min(rs.length, h0 + 24); h++) {
-    const p = pw[h] || 0, g = gw[h];
-    const a = p > 50 ? (g != null && g > 50 ? "laden (net)" : "laden") : p < -50 ? (g != null && g < -50 ? "verkopen" : "ontladen") : "vasthouden";
-    if (a === lastA) continue; lastA = a;
-    rows += `<tr><td>${fmtT(tp + h * 3600e3)}</td><td>${T(a)}</td><td>${Math.abs(p) > 50 ? num(Math.abs(p) / 1000, 1) + " kW" : "–"}</td>` +
-            `<td>${bh[h] != null ? CUR() + " " + num(bh[h], 3) + "/kWh" : "–"}</td><td>${batReason(rs[h])}</td></tr>`;
+    for (let h = 0; h <= 24; h++) {
+      const t = t0 + h * 3600e3;
+      el("line", { x1: x(t), x2: x(t), y1: m.t, y2: H - m.b, stroke: C("grid"), "stroke-dasharray": h ? "2 4" : "" }, svg);
+      el("text", { x: x(t), y: H - 6, "text-anchor": "middle", class: "ax" }, svg).textContent = fmtT(t);
+    }
+    el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: C("base"), "stroke-width": 1.2 }, svg);
+    const ACT = { charge: "#43A047", charge_grid: "#2E7D32", discharge: "#E2675A", sell: "#B07CF0" };
+    const drawPlan = (s, fixed, opacity) => {
+      if (!s || !Array.isArray(s.t)) return;
+      for (let k = 0; k < s.t.length; k++) {
+        // dt/p mogen ontbreken (sched_hist uit oudere publish versies heeft geen dt): nooit opundefined indexeren
+        const st = s.t[k] * 1000, en = st + ((s.dt || [])[k] || 900) * 1000, p = (s.p || [])[k] || 0;
+        if (en <= t0 || st >= t1 || Math.abs(p) < 50) continue;
+        const g = (s.grid || [])[k];
+        const a = p > 50 ? (g != null && g > 50 ? "charge_grid" : "charge") : p < -50 ? (g != null && g < -50 ? "sell" : "discharge") : "hold";
+        const col = fixed || ACT[a]; if (!col) continue;
+        const x0 = x(Math.max(st, t0)), x1 = x(Math.min(en, t1));
+        el("rect", { x: x0, y: y(Math.max(p, 0)), width: Math.max(1, x1 - x0), height: Math.max(1.5, Math.abs(y(p) - y(0))),
+                     fill: col, "fill-opacity": opacity, rx: 1, stroke: "none" }, svg)
+          .appendChild(el("title", {}, null)).textContent = `${fmtT(st)} ${a} ${num(Math.abs(p) / 1000, 1)} kW`;
+      }
+    };
+    hist.slice(0, -1).forEach(h => drawPlan(h, "#8FA6C8", 0.25));   // previous plans: soft grey-blue
+    drawPlan(sch, null, 0.92);                                       // current plan: per-action color
   }
-  tb.innerHTML = `<tr><th>${T("tijd")}</th><th>${T("actie")}</th><th>${T("vermogen")}</th><th>${T("prijs")}</th><th>${T("waarom")}</th></tr>` + rows;
+  // wat/waarom table: the next 24 h per hour, only where the action changes
+  const rs = P.reasons || [], pw = P.plan_w || [], gw = P.grid_w || [], bh = P.buy_h || [];
+  if (tb) {
+    if (!rs.length) tb.innerHTML = `<tr><td>${T("Nog geen plan.")}</td></tr>`;
+    else {
+      const tp = Number(B.plan_t0 || O.t0 || 0) * 1000, h0 = (B.now || {}).hour || 0;
+      let rows = "", lastA = null;
+      for (let h = h0; h < Math.min(rs.length, h0 + 24); h++) {
+        const p = pw[h] || 0, g = gw[h];
+        const a = p > 50 ? (g != null && g > 50 ? "laden (net)" : "laden") : p < -50 ? (g != null && g < -50 ? "verkopen" : "ontladen") : "vasthouden";
+        if (a === lastA) continue; lastA = a;
+        rows += `<tr><td>${fmtT(tp + h * 3600e3)}</td><td>${T(a)}</td><td>${Math.abs(p) > 50 ? num(Math.abs(p) / 1000, 1) + " kW" : "–"}</td>` +
+                `<td>${bh[h] != null ? CUR() + " " + num(bh[h], 3) + "/kWh" : "–"}</td><td>${batReason(rs[h])}</td></tr>`;
+      }
+      tb.innerHTML = head(TH) + rows;
+    }
+  }
+  // flexible appliances: cheapest start per appliance, as a compact block under the table
+  if (ft) {
+    const FW = O.flex_windows || [];
+    ft.innerHTML = FW.length ? head(FH) + FW.map(f => `<tr><td>${T(f.name)}</td>` +
+      `<td>${fmtD(f.start * 1000)} ${fmtT(f.start * 1000)}</td>` +
+      `<td>${CUR()} ${num(f.avg_price, 3)}/kWh</td>` +
+      `<td>${f.saving_eur > 0.005 ? CUR() + " " + num(f.saving_eur, 2) : "–"}</td></tr>`).join("")
+      : `<tr><td>${T("Volgt met de vooruitblik.")}</td></tr>`;
+  }
 }
 function batReason(r) {
   const T = window.T || (v => v);
@@ -2479,7 +2501,7 @@ function renderElectric() {
   try { renderEV(); } catch (e) { console.warn("ev", e); }
   try { renderEnergyFlows(); } catch (e) { console.warn("energy", e); }
   const hasBat = !!(D.battery || (D.outlook || {}).battery);
-  for (const id of ["elecset", "elecnow", "eleccharts"]) { const el = document.getElementById(id); if (el) el.hidden = !hasBat; }
+  for (const id of ["elecset", "elecnow", "eleccharts", "slotsec"]) { const el = document.getElementById(id); if (el) el.hidden = !hasBat; }
   if (!hasBat) return;
   const B = D.battery || {}, O = D.outlook || {}, P = Object.assign({}, O.battery || {}, B.plan || {});
   const G = D.goals || {}, E = G.battery_entities || {};
@@ -2626,24 +2648,9 @@ function renderElectric() {
       setNum(E.safety || "number.mpc_heating_battery_safety", q.safety_pct, `${T("Veiligheidsdoel")} ${num(q.safety_pct, 0)} %`);
     }));
   }
-  // ---- slot planning: blocks per plan step on a 24 h power axis, the 2 previous plans
-  // overlaid at low opacity; below it the same steps as a table (time / action / power / price / why)
+  // ---- slot planning: one section with the 24 h power-axis blocks (current plan + the 2 previous
+  // overlaid at low opacity), the what/why table for the next 24 h and the flexible appliances
   try { renderSlotPlan(B, P, O); } catch (e) { console.warn("slotplan", e); }
-  // ---- why, next 24 h (only the hours where something changes)
-  const why = $("#elecwhy"), rs = P.reasons || [];
-  if (rs.length) {
-    const t0 = Number(B.plan_t0 || O.t0 || 0) * 1000, h0 = (B.now || {}).hour || 0, out = [];
-    let last = null;
-    for (let h = h0; h < Math.min(rs.length, h0 + 24); h++) {
-      if (rs[h] === last) continue; last = rs[h];
-      out.push(`<li><time>${fmtT(t0 + h * 3600e3)}</time><span>${batReason(rs[h])}</span></li>`);
-    }
-    why.innerHTML = out.join("");
-  } else why.innerHTML = `<li>${T("Nog geen plan.")}</li>`;
-  // ---- flexible appliances
-  const fl = $("#elecflex"), FW = O.flex_windows || [];
-  fl.innerHTML = FW.length ? FW.map(f => `<li><span>${T(f.name)}</span><b>${fmtD(f.start * 1000)} ${fmtT(f.start * 1000)} · ${CUR()} ${num(f.avg_price, 3)}/kWh${f.saving_eur > 0.005 ? ` · ${T("bespaart")} ${CUR()} ${num(f.saving_eur, 2)}` : ""}</b></li>`).join("")
-    : `<li>${T("Volgt met de vooruitblik.")}</li>`;
 }
 function renderCooling() {
   const gs = $("#goalset");
