@@ -73,7 +73,8 @@ def _site():
     root = tempfile.mkdtemp(prefix="hm_playback_")
     house = os.path.join(root, "www", "house")
     os.makedirs(house)
-    shutil.copy(os.path.join(ROOT, "www", "house", "playback.html"), house)
+    for name in ("playback.html", "playback.css", "playback.js"):   # pagina is gesplitst in html+css+js
+        shutil.copy(os.path.join(ROOT, "www", "house", name), house)
     with open(os.path.join(root, "case_a.jsonl"), "w") as fh:
         fh.write(_contract_jsonl("case_a", ["woonkamer", "slaapkamer"], 25))
     with open(os.path.join(root, "case_b.jsonl"), "w") as fh:
@@ -338,7 +339,8 @@ def _site_root(tmp_path):
     root = tmp_path / "site"
     house = root / "www" / "house"
     house.mkdir(parents=True)
-    shutil.copy(os.path.join(ROOT, "www", "house", "playback.html"), house)
+    for name in ("playback.html", "playback.css", "playback.js"):   # pagina is gesplitst in html+css+js
+        shutil.copy(os.path.join(ROOT, "www", "house", name), house)
     return root
 
 
