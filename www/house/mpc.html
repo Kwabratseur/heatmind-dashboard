@@ -2331,9 +2331,10 @@ function renderSlotPlan(B, P, O) {
   el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: C("base"), "stroke-width": 1.2 }, svg);
   const ACT = { charge: "#43A047", charge_grid: "#2E7D32", discharge: "#E2675A", sell: "#B07CF0" };
   const drawPlan = (s, fixed, opacity) => {
-    if (!s || !s.t) return;
+    if (!s || !Array.isArray(s.t)) return;
     for (let k = 0; k < s.t.length; k++) {
-      const st = s.t[k] * 1000, en = st + (s.dt[k] || 900) * 1000, p = s.p[k] || 0;
+      // dt/p mogen ontbreken (sched_hist uit oudere publish versies heeft geen dt): nooit opundefined indexeren
+      const st = s.t[k] * 1000, en = st + ((s.dt || [])[k] || 900) * 1000, p = (s.p || [])[k] || 0;
       if (en <= t0 || st >= t1 || Math.abs(p) < 50) continue;
       const g = (s.grid || [])[k];
       const a = p > 50 ? (g != null && g > 50 ? "charge_grid" : "charge") : p < -50 ? (g != null && g < -50 ? "sell" : "discharge") : "hold";
