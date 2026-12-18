@@ -175,7 +175,9 @@ def _electric(browser, lang):
 
 def test_electric_goals_tab_shows_plan_why_and_tradeoff(browser):
     """The all-electric fixture (HeatMind harness L5): the Electric goals tab shows the battery now,
-    the reasons, the 7-day charts and the trade-off chart, in English and Dutch, without bad text."""
+    the reasons, the 7-day charts and the trade-off chart, in English and Dutch, without bad text.
+    The slot planning is the one section for the next 24 h: power-axis blocks, the what/why table
+    and the flexible appliances; the old separate why/flex lists are gone."""
     if "L5_battery" not in PROFILES:
         pytest.skip("no L5 fixture")
     for lang, words in (("en", ["Battery control", "Battery use", "Decision this hour", "Trade-off"]),
@@ -186,12 +188,16 @@ def test_electric_goals_tab_shows_plan_why_and_tradeoff(browser):
             for w in words:
                 assert w in txt, (lang, w)
             assert frame.locator("#eleccharts section").count() >= 3
-            assert frame.locator("#elecwhy li").count() >= 1
-            # 1.41.3: the slot planning — 24 h power-axis blocks (current plan + previous plans
-            # overlaid) and the step table under it
+            # the slot planning section: 24 h power-axis blocks (current plan + previous plans
+            # overlaid), the what/why step table and the flexible appliances under it
             assert frame.locator("#slotchart svg rect").count() >= 4
-            assert frame.locator("#slottab tr").count() >= 2
             assert "kW" in frame.locator("#slotchart").inner_text()
+            assert frame.locator("#slotsec #slottab tr").count() >= 2
+            assert frame.locator("#slotsec #flextab tr").count() >= 2
+            assert "washer" in frame.locator("#flextab").inner_text()
+            # the old separate lists are removed, no dead references left
+            assert frame.locator("#elecwhy").count() == 0
+            assert frame.locator("#elecflex").count() == 0
             assert frame.locator(".topt").count() == 15
             m = BAD_TEXT.search(txt)
             assert not m, txt[max(0, m.start() - 80):m.end() + 40]

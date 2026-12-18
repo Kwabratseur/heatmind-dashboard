@@ -324,6 +324,8 @@
     "verkoop": "sell",
     "Nog geen batterijplan: dat volgt bij de volgende vooruitblik (elk uur).": "No battery plan yet: it follows with the next outlook (hourly).",
     "Komende 24 uur: wat en waarom": "Next 24 hours: what and why",
+    "Slotplanning volgende 24 u": "Slot planning next 24 h",
+    "vorige planning": "previous plan",
     "Nog geen plan.": "No plan yet.",
     "Flexibele apparaten": "Flexible appliances",
     "goedkoopste start, zon telt als teruglevering": "cheapest start, solar counts at the feed-in price",
