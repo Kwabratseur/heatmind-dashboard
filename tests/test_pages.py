@@ -503,14 +503,15 @@ def test_heating_goals_supply_felt_and_comfort_cost(browser):
 def test_overview_quick_settings_and_savings(browser):
     if "L5_battery" not in PROFILES:
         pytest.skip("no L5 fixture")
-    for lang, words in (("en", ["Quick settings", "Comfort ↔ cost", "Trading level", "Car charge target", "Savings", "heating", "month"]),
-                        ("nl", ["Snel instellen", "Comfort ↔ kosten", "Mate van handel", "Laaddoel auto", "Besparing", "verwarming", "maand"])):
+    for lang, words in (("en", ["Quick settings", "Comfort ↔ cost", "Trading level", "Car charge target", "Savings", "heating", "7 days", "4 weeks", "3 months"]),
+                        ("nl", ["Snel instellen", "Comfort ↔ kosten", "Mate van handel", "Laaddoel auto", "Besparing", "verwarming", "7 dagen", "4 weken", "3 maanden"])):
         ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
         try:
             frame.wait_for_selector("#quick .hbox")
             txt = frame.locator("#quick").inner_text()
             for w in words:
                 assert w in txt, (lang, w, txt[:500])
+            assert frame.locator("#quick .schart svg").count() == 3
             assert not BAD_TEXT.search(txt)
             assert not problems, problems
         finally:

@@ -19,6 +19,7 @@
     "Snel instellen": "Quick settings", "Besparing": "Savings", "verwarming": "heating", "batterij": "battery", "auto": "car", "totaal": "total",
     "verwarming: plan t.o.v. normaal · batterij: gemeten · auto: t.o.v. meteen laden": "heating: plan vs. normal · battery: measured · car: vs. charging at once",
     "week": "week", "maand": "month",
+    "4 weken": "4 weeks", "3 maanden": "3 months", "nog geen historie": "no history yet",
     "Configureren → Extra entiteiten → Warmtepomp": "Configure → Extra entities → Heat pump", "Configureren → Sensoren": "Configure → Sensors",
     "Configureren → Kamers": "Configure → Rooms", "Configureren → Extra entiteiten → Weer & zon": "Configure → Extra entities → Weather & sun",
     "Configureren → Extra entiteiten → Energie": "Configure → Extra entities → Energy", "Configureren": "Configure",
