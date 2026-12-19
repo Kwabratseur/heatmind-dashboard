@@ -274,6 +274,7 @@
     "Besluit dit uur": "Decision this hour",
     "Waarom": "Why",
     "laden": "charge",
+    "laden (net)": "charging (grid)",
     "ontladen": "discharge",
     "vasthouden": "hold",
     "verkopen": "sell",
