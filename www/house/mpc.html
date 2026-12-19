@@ -305,7 +305,6 @@ table.learned{border-collapse:collapse;width:100%;font-size:13px}
 table.learned th{text-align:left;color:var(--mute);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--grid)}
 table.learned td{padding:6px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
 table.learned td.mute{color:var(--mute)}
-#slotsec h3{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:var(--fs-sm);font-weight:600;color:var(--mute);margin:14px 0 4px}
 #slotsec .legend i{height:10px;border-top:0;border-radius:2px}
 .lbar{display:inline-block;width:60px;height:7px;background:var(--grid);border-radius:4px;overflow:hidden;vertical-align:middle}
 .lbar i{display:block;height:7px}
@@ -354,12 +353,9 @@ table.learned td.mute{color:var(--mute)}
     <div id="elecflow" hidden></div>
     <div id="eleccharts"></div>
     <section id="slotsec">
-      <h2>Slotplanning volgende 24 u <span class="legend"><i style="background:#43A047"></i>laden <i style="background:#E2675A"></i>ontladen <i style="background:#B07CF0"></i>verkopen <i style="background:#8FA6C8;opacity:.45"></i>vorige planning</span></h2>
+      <h2>Slotplanning volgende 24 u <span class="legend"><i style="background:#43A047"></i>laden <i style="background:#2E7D32"></i>laden (net) <i style="background:#E2675A"></i>ontladen <i style="background:#B07CF0"></i>verkopen <i style="background:#8FA6C8;opacity:.45"></i>vorige planning</span></h2>
       <div id="slotchart"></div>
-      <h3>Komende 24 uur: wat en waarom</h3>
       <table id="slottab" class="learned"></table>
-      <h3>Flexibele apparaten <span class="legend">goedkoopste start, zon telt als teruglevering</span></h3>
-      <table id="flextab" class="learned"></table>
     </section>
   </div>
   <div id="outlook" hidden>
@@ -2303,7 +2299,7 @@ const BAT_MODE_TXT = { own_use: "Alleen zonne-overschot opslaan en het eigen ver
 function renderSlotPlan(B, P, O) {
   const host = $("#slotchart"); if (!host) return;
   host.innerHTML = "";
-  const tb = $("#slottab"), ft = $("#flextab");
+  const tb = $("#slottab");
   const sch = ((B || {}).cmd || {}).schedule || null;
   const hist = (B || {}).sched_hist || [];
   // Table headers: single Dutch words are unsafe as global i18n keys ("tijd" sits inside
@@ -2311,10 +2307,9 @@ function renderSlotPlan(B, P, O) {
   // T("laden") check as batReason detects an English page.
   const isEN = T("laden") !== "laden";
   const TH = isEN ? ["time", "action", "power", "price", "why"] : ["tijd", "actie", "vermogen", "prijs", "waarom"];
-  const FH = isEN ? ["appliance", "cheapest start", "price", "saves"] : ["apparaat", "goedkoopste start", "prijs", "bespaart"];
   const head = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
   if (sch || hist.length) {
-    const W = host.clientWidth || 600, H = 170, m = { l: 46, r: 8, t: 10, b: 20 };
+    const W = host.clientWidth || 600, H = 170, m = { l: 60, r: 8, t: 10, b: 20 };
     const now = Date.now();
     // window: now .. now+24 h, but if the schedule starts earlier (e.g. an old fixture) show its first 24 h
     let t0 = now;
@@ -2373,15 +2368,6 @@ function renderSlotPlan(B, P, O) {
       }
       tb.innerHTML = head(TH) + rows;
     }
-  }
-  // flexible appliances: cheapest start per appliance, as a compact block under the table
-  if (ft) {
-    const FW = O.flex_windows || [];
-    ft.innerHTML = FW.length ? head(FH) + FW.map(f => `<tr><td>${T(f.name)}</td>` +
-      `<td>${fmtD(f.start * 1000)} ${fmtT(f.start * 1000)}</td>` +
-      `<td>${CUR()} ${num(f.avg_price, 3)}/kWh</td>` +
-      `<td>${f.saving_eur > 0.005 ? CUR() + " " + num(f.saving_eur, 2) : "–"}</td></tr>`).join("")
-      : `<tr><td>${T("Volgt met de vooruitblik.")}</td></tr>`;
   }
 }
 function batReason(r) {
@@ -2579,11 +2565,22 @@ function renderElectric() {
     const kw = a => (a || []).map(w => w / 1000);
     const ld = P.load_h || [], ev = P.ev_h || [], dhw = P.dhw_h || [];
     const house = ld.map((w, i) => Math.max(0, w - (ev[i] || 0) - (dhw[i] || 0)) / 1000);
+    // flexible appliances as their own hourly kW lines (#UI): the engine publishes windows
+    // {name, start, hours, avg_price, cost_eur}; the window's kWh is cost_eur / avg_price
+    const FLEX_COL = [C("app"), C("sp"), C("plan")];
+    const flex = (O.flex_windows || []).map((f, j) => {
+      const kwh = f.avg_price ? (f.cost_eur || 0) / f.avg_price : 0, hrs = Math.max(1, f.hours || 1);
+      if (!(kwh > 0)) return null;
+      const i0f = Math.round((f.start - t[0] / 1000) / 3600);
+      return { name: T(f.name), color: FLEX_COL[j % FLEX_COL.length], step: true, width: 1.4, dash: "dash",
+        data: t.map((_, i) => (i >= i0f && i < i0f + hrs ? kwh / hrs : null)) };
+    }).filter(s => s && s.data.some(v => v != null));
     chart({ ...common, into: ch, title: T("Energie per uur: zon, verbruik, batterij en net (kW)"), unit: " kW", fmt: x => num(x, 1), series: [
       ...(P.pv_h ? [{ name: T("zonnestroom"), data: kw(P.pv_h), color: C("pv"), area: true, opacity: .15, width: 1.4 }] : []),
-      ...(ld.length ? [{ name: T("huis + warmtepomp"), data: house, color: C("heat"), width: 1.6 }] : []),
+      ...(ld.length ? [{ name: T("huis + warmtepomp"), data: house, color: C("heat") || "#E2675A", width: 1.6 }] : []),
       ...(dhw.some(v => v > 0) ? [{ name: T("tapwater"), data: kw(dhw), color: C("water"), width: 1.2 }] : []),
-      ...(ev.some(v => v > 0) ? [{ name: T("auto"), data: kw(ev), color: C("ev") || "#5B8DEF", width: 1.2 }] : []),
+      ...(ev.length ? [{ name: T("auto"), data: kw(ev), color: C("ev") || "#5B8DEF", width: 1.2 }] : []),
+      ...flex,
       { name: T("batterij (+ = laden)"), data: kw(P.plan_w), color: "#43A047", step: true, width: 2 },
       { name: T("net (+ = afname)"), data: kw(P.grid_w), color: C("base"), step: true, width: 1.2, dash: "dash" },
       ...(((B.compare || {}).load || {}).w ? [{ name: T("HAFO verbruik"), data: B.compare.load.w.map(v => v == null ? null : v / 1000), color: "#B07CF0", width: 1.4, dash: "dot" }] : [])] });
@@ -2649,7 +2646,7 @@ function renderElectric() {
     }));
   }
   // ---- slot planning: one section with the 24 h power-axis blocks (current plan + the 2 previous
-  // overlaid at low opacity), the what/why table for the next 24 h and the flexible appliances
+  // overlaid at low opacity) and the what/why table for the next 24 h
   try { renderSlotPlan(B, P, O); } catch (e) { console.warn("slotplan", e); }
 }
 function renderCooling() {
