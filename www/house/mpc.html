@@ -310,6 +310,11 @@ table.learned td.mute{color:var(--mute)}
 .scharts{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:4px}
 .schart{flex:1 1 300px;min-width:250px}
 .schart h3{font-size:var(--fs-sm);font-weight:600;color:var(--mute);margin:0 0 2px}
+.schart .tbl{font-size:var(--fs-xs);margin-top:2px}
+.schart .tbl th,.schart .tbl td{padding:3px 5px}
+.schart .tbl td:first-child{white-space:nowrap}
+.schart .tbl i.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.schart .tbl tr.tot td{border-top:1px solid var(--line)}
 .lbar{display:inline-block;width:60px;height:7px;background:var(--grid);border-radius:4px;overflow:hidden;vertical-align:middle}
 .lbar i{display:block;height:7px}
 .showerdays{display:flex;gap:3px;align-items:flex-end;height:44px;margin:8px 0 2px}
@@ -3236,7 +3241,7 @@ function savingsChart(rows, title) {
   const h = document.createElement("h3");
   h.textContent = title + (rows.length ? ` · ${CUR()} ${num(tot, 2)}` : "");
   box.append(h);
-  const W = 360, H = 172, m = { l: 40, r: 8, t: 14, b: 32 };
+  const W = 360, H = 160, m = { l: 40, r: 8, t: 14, b: 22 };
   const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}`, height: H }, box);
   if (!rows.length) {
     el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "ax" }, svg).textContent = T("nog geen historie");
@@ -3268,10 +3273,18 @@ function savingsChart(rows, title) {
         .appendChild(el("title", {}, null)).textContent = `${r.label} · ${T(name)}: ${CUR()} ${num(v, 2)}`;
       if (v > 0) up += v; else down += v;
     }
-    const t = (r.heat || 0) + (r.bat || 0) + (r.ev || 0);
-    el("text", { x: x + w / 2, y: H - 17, "text-anchor": "middle", class: "ax" }, svg).textContent = r.label;
-    el("text", { x: x + w / 2, y: H - 5, "text-anchor": "middle", class: "ax", "font-weight": 600 }, svg).textContent = num(t, 2);
+    el("text", { x: x + w / 2, y: H - 6, "text-anchor": "middle", class: "ax" }, svg).textContent = r.label;
   });
+  // details table directly under the bars: rows = posts (with their legend colour), columns = periods
+  const tbl = document.createElement("div");
+  tbl.className = "tblwrap";
+  tbl.innerHTML = `<table class="tbl"><thead><tr><th>${CUR()}</th>${rows.map(r => `<th>${r.label}</th>`).join("")}</tr></thead><tbody>` +
+    SEG.map(([k, col, name]) => `<tr><td><i class="sw" style="background:${col}"></i>${T(name)}</td>` +
+      rows.map(r => `<td>${num(r[k] || 0, 2)}</td>`).join("") + `</tr>`).join("") +
+    `<tr class="tot"><td><b>${T("totaal")}</b></td>` +
+      rows.map(r => `<td><b>${num((r.heat || 0) + (r.bat || 0) + (r.ev || 0), 2)}</b></td>`).join("") + `</tr>` +
+    `</tbody></table>`;
+  box.append(tbl);
   return box;
 }
 function renderQuick() {
