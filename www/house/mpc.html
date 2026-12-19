@@ -310,11 +310,6 @@ table.learned td.mute{color:var(--mute)}
 .scharts{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:4px}
 .schart{flex:1 1 300px;min-width:250px}
 .schart h3{font-size:var(--fs-sm);font-weight:600;color:var(--mute);margin:0 0 2px}
-.schart .tbl{font-size:var(--fs-xs);margin-top:2px}
-.schart .tbl th,.schart .tbl td{padding:3px 5px}
-.schart .tbl td:first-child{white-space:nowrap}
-.schart .tbl i.sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
-.schart .tbl tr.tot td{border-top:1px solid var(--line)}
 .lbar{display:inline-block;width:60px;height:7px;background:var(--grid);border-radius:4px;overflow:hidden;vertical-align:middle}
 .lbar i{display:block;height:7px}
 .showerdays{display:flex;gap:3px;align-items:flex-end;height:44px;margin:8px 0 2px}
@@ -3241,7 +3236,12 @@ function savingsChart(rows, title) {
   const h = document.createElement("h3");
   h.textContent = title + (rows.length ? ` · ${CUR()} ${num(tot, 2)}` : "");
   box.append(h);
-  const W = 360, H = 160, m = { l: 40, r: 8, t: 14, b: 22 };
+  // one SVG for chart + table: a shared x scale, so the table columns sit exactly under the
+  // bars at any width and the period labels appear once (the table header doubles as x axis)
+  const SEG = [["heat", C("plan") || "#FF8A3D", "verwarming"], ["bat", "#43A047", "batterij"], ["ev", "#5B8DEF", "auto"]];
+  const W = 480, m = { l: 118, r: 10, t: 14 }, chartB = 148, headY = 170, rowH = 17, row0Y = headY + 18;
+  const rowY = j => row0Y + rowH * j;
+  const H = rowY(SEG.length) + 8;
   const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}`, height: H }, box);
   if (!rows.length) {
     el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "ax" }, svg).textContent = T("nog geen historie");
@@ -3254,16 +3254,16 @@ function savingsChart(rows, title) {
     hi = Math.max(hi, p); lo = Math.min(lo, n);
   }
   const pad = (hi - lo) * 0.15 || 1; hi += pad; lo -= pad;
-  const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const y = v => m.t + (hi - v) / (hi - lo) * (chartB - m.t);
   for (const v of [hi - pad, 0, lo + pad]) {
     el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: C("grid") }, svg);
-    el("text", { x: m.l - 4, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(v, 1);
+    el("text", { x: m.l - 6, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(v, 1);
   }
   el("line", { x1: m.l, x2: W - m.r, y1: y(0), y2: y(0), stroke: C("base"), "stroke-width": 1.2 }, svg);
-  const SEG = [["heat", C("plan") || "#FF8A3D", "verwarming"], ["bat", "#43A047", "batterij"], ["ev", "#5B8DEF", "auto"]];
   const bw = (W - m.l - m.r) / rows.length;
+  const cx = i => m.l + (i + 0.5) * bw;
   rows.forEach((r, i) => {
-    const x = m.l + i * bw + bw * 0.18, w = bw * 0.64;
+    const w = Math.min(bw * 0.64, 60), x = cx(i) - w / 2;
     let up = 0, down = 0;
     for (const [k, col, name] of SEG) {
       const v = r[k] || 0;
@@ -3273,18 +3273,30 @@ function savingsChart(rows, title) {
         .appendChild(el("title", {}, null)).textContent = `${r.label} · ${T(name)}: ${CUR()} ${num(v, 2)}`;
       if (v > 0) up += v; else down += v;
     }
-    el("text", { x: x + w / 2, y: H - 6, "text-anchor": "middle", class: "ax" }, svg).textContent = r.label;
   });
-  // details table directly under the bars: rows = posts (with their legend colour), columns = periods
-  const tbl = document.createElement("div");
-  tbl.className = "tblwrap";
-  tbl.innerHTML = `<table class="tbl"><thead><tr><th>${CUR()}</th>${rows.map(r => `<th>${r.label}</th>`).join("")}</tr></thead><tbody>` +
-    SEG.map(([k, col, name]) => `<tr><td><i class="sw" style="background:${col}"></i>${T(name)}</td>` +
-      rows.map(r => `<td>${num(r[k] || 0, 2)}</td>`).join("") + `</tr>`).join("") +
-    `<tr class="tot"><td><b>${T("totaal")}</b></td>` +
-      rows.map(r => `<td><b>${num((r.heat || 0) + (r.bat || 0) + (r.ev || 0), 2)}</b></td>`).join("") + `</tr>` +
-    `</tbody></table>`;
-  box.append(tbl);
+  // table area inside the same SVG: header row = the single period labels, then one row per post
+  const txt = (x, yy, s, extra) => { const t = el("text", Object.assign({ x, y: yy, class: "ax" }, extra || {}), svg);
+    t.textContent = s; return t; };
+  el("line", { x1: 4, x2: W - 4, y1: chartB + 8, y2: chartB + 8, stroke: C("grid") }, svg);
+  txt(8, headY, CUR());
+  rows.forEach((r, i) => txt(cx(i), headY, r.label, { "text-anchor": "middle" }));
+  el("line", { x1: 4, x2: W - 4, y1: headY + 6, y2: headY + 6, stroke: C("grid") }, svg);
+  SEG.forEach(([k, col, name], j) => {
+    const yy = rowY(j);
+    el("rect", { x: 8, y: yy - 8.5, width: 9, height: 9, rx: 2, fill: col }, svg);
+    txt(22, yy, T(name));
+    rows.forEach((r, i) => {
+      const v = r[k] || 0;
+      txt(cx(i), yy, num(v, 2), { "text-anchor": "middle" })
+        .appendChild(el("title", {}, null)).textContent = `${r.label} · ${T(name)}: ${CUR()} ${num(v, 2)}`;
+    });
+    if (j < SEG.length - 1) el("line", { x1: 4, x2: W - 4, y1: yy + 5, y2: yy + 5, stroke: C("grid") }, svg);
+  });
+  const ty = rowY(SEG.length);
+  el("line", { x1: 4, x2: W - 4, y1: ty - 12, y2: ty - 12, stroke: C("base") }, svg);
+  txt(22, ty, T("totaal"), { "font-weight": 600 });
+  rows.forEach((r, i) => txt(cx(i), ty, num((r.heat || 0) + (r.bat || 0) + (r.ev || 0), 2),
+    { "text-anchor": "middle", "font-weight": 600 }));
   return box;
 }
 function renderQuick() {

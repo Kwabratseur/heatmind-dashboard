@@ -512,7 +512,9 @@ def test_overview_quick_settings_and_savings(browser):
             for w in words:
                 assert w in txt, (lang, w, txt[:500])
             assert frame.locator("#quick .schart svg").count() == 3
-            assert frame.locator("#quick .schart table").count() == 3
+            tot = "totaal" if lang == "nl" else "total"
+            for i in range(3):   # chart + table share one SVG: the total row lives in it
+                assert tot in (frame.locator("#quick .schart svg").nth(i).text_content() or "")
             assert not BAD_TEXT.search(txt)
             assert not problems, problems
         finally:
