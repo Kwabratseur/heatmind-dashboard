@@ -581,6 +581,7 @@
 "Interne warmte binnen aannemelijke grenzen": "Internal heat within plausible limits",
 "Interne warmte is wat mensen en apparaten in huis afgeven. Laat het warmtepomp- en laadpaalverbruik weg uit de sensor, of verhoog de grens (internal_gains_max) als de waarden echt kloppen.": "Internal heat is what people and appliances give off indoors. Leave the heat pump and EV charger out of the sensor, or raise the limit (internal_gains_max) if the values are really right.",
 "Koppel een sensor met een forecast-attribuut (bijv. HAEO) aan 'price'.": "Link a sensor with a forecast attribute (e.g. HAEO) to 'price'.",
+"Koppel een sensor met een forecast-attribuut aan 'price', of de dagprijzen aan de prijsvoorspeller.": "Link a sensor with a forecast attribute to 'price', or the day-ahead prices to the price model.",
 "Koppel een weather-entiteit met uurlijkse forecast aan 'weather'.": "Link a weather entity with an hourly forecast to 'weather'.",
 "Langer dan een minuut: de HA-host is druk of de vooruitblik is zwaar (minder outlook_members).": "Longer than a minute: the HA host is busy or the outlook is heavy (fewer outlook_members).",
 "MPC schrijft nu niet": "MPC is not writing now",
