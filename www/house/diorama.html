@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Diorama</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- HeatMind Diorama: the house, the plan and the choices as one swarm of grains. Data: mpc.json (every quarter) and live.json (every minute). -->
+<style>
+:root{color-scheme:dark;--inkt:#0f2b2d;--vel:rgba(13,38,40,.86);--lijn:rgba(246,236,220,.16);--room:#f8f0e2;--zacht:#b9cbc6;--koraal:#ff8a5c;--rand:16px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#1d4245;color:var(--room);font:400 16px/1.45 Figtree,Roboto,"Segoe UI",system-ui,sans-serif;overscroll-behavior:none}
+#doek{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#doek.sleep{cursor:grabbing}#doek.wijs{cursor:pointer}
+h1{font-weight:800;font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;letter-spacing:-.015em}
+h2{font-size:16px;font-weight:700;margin:0 0 8px}
+header{position:fixed;left:var(--rand);top:var(--rand);width:min(clamp(300px,24vw,420px),calc(100vw - 2*var(--rand)));pointer-events:none;text-shadow:0 0 3px rgba(10,30,32,.55),0 1px 12px rgba(10,30,32,.75),0 0 26px rgba(10,30,32,.5)}
+header p{margin:8px 0 0;max-width:46ch}#reden{font-weight:700}#reden:empty{display:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--koraal);outline-offset:2px}
+#labels{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;line-height:1.2;padding:3px 8px;border-radius:7px;background:rgba(13,38,40,.74);opacity:0;transition:opacity .25s;will-change:transform}
+.lab b{font-weight:700;margin-left:6px;font-variant-numeric:tabular-nums}.lab.zacht{background:none;color:var(--room);text-shadow:0 1px 6px #0d2628,0 0 2px #0d2628;padding:1px 4px}.lab.groot{font-size:17px;padding:5px 11px}.lab.klik{pointer-events:auto;cursor:pointer}.lab.klik:hover{background:var(--inkt)}
+#paneel{position:fixed;right:var(--rand);top:var(--rand);bottom:var(--rand);width:316px;background:var(--vel);border-radius:18px;padding:16px 18px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4b7472 transparent}
+#paneel section{border-top:1px solid var(--lijn);padding:14px 0}
+#cijfers{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-bottom:14px}#cijfers b{display:block;font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}#cijfers div+div b{color:var(--koraal)}#cijfers span{font-size:13px;color:var(--zacht);display:block;line-height:1.3}
+label{display:flex;justify-content:space-between;font-size:15px;margin-top:6px}output{font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;width:100%;height:32px;margin:0;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#3d6765}input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#3d6765}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:7px;background:var(--room)}input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:7px;background:var(--room)}
+.keuze{display:flex;flex-wrap:wrap;gap:6px}.keuze button{min-height:44px;padding:0 13px;border:0;border-radius:11px;background:#214b4c;font-weight:500;font-size:15px}.keuze button:hover{background:#2c5c5c}.keuze button[aria-pressed=true]{background:var(--room);color:var(--inkt);font-weight:700}
+#profielen{margin-bottom:8px}#schakel{margin-top:8px}
+.kamer{display:grid;grid-template-columns:14px 1fr auto auto;align-items:center;gap:7px;min-height:44px}.kamer>button:first-of-type{text-align:left;background:none;border:0;padding:10px 0;font-size:15px}.kamer>button:first-of-type:hover{text-decoration:underline}
+.kamer i{width:14px;height:14px;border-radius:4px}.kamer b{font-variant-numeric:tabular-nums}.stap{display:flex;align-items:center;font-size:15px}.stap button{width:36px;height:44px;border:0;background:none;font-size:22px;border-radius:10px}.stap button:hover{background:#2c5c5c}.stap span{width:40px;text-align:center;color:var(--zacht);font-variant-numeric:tabular-nums}.stap.vast{width:112px;color:var(--zacht);justify-content:center}
+.klein{font-size:13px;color:var(--zacht);margin:0;border-top:1px solid var(--lijn);padding-top:12px}.klein button{border:0;background:none;padding:12px 0;text-decoration:underline;color:var(--room);display:block;font-size:15px}
+#onder{position:fixed;left:var(--rand);right:calc(316px + 2*var(--rand));bottom:var(--rand);display:grid;gap:10px;justify-items:center;pointer-events:none}#onder>*{pointer-events:auto}
+#beeldregel{display:flex;gap:8px 22px;align-items:center;background:var(--vel);border-radius:14px;padding:4px 16px;max-width:100%;flex-wrap:wrap}#beeldregel:empty{display:none}#beeldregel label{margin:0;align-items:center;gap:10px;font-weight:500}#beeldregel input{width:clamp(90px,13vw,170px)}#beeldregel button{min-height:44px;border:0;background:none;padding:0 4px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#beelden{display:flex;gap:2px;background:var(--vel);border-radius:14px;padding:4px;max-width:100%;overflow-x:auto;scrollbar-width:none}#beelden button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:11px;background:none;font-weight:500}#beelden button:hover{background:#214b4c}#beelden button[aria-current=true]{background:var(--koraal);color:#2b120a;font-weight:700}
+#tijdbalk{display:grid;grid-template-columns:44px 58px 1fr;align-items:center;gap:8px;width:100%;background:var(--vel);border-radius:14px;padding:6px 14px 6px 6px}
+#speel{width:44px;height:44px;border:0;border-radius:11px;background:var(--room);color:var(--inkt);display:grid;place-items:center}#speel svg{width:20px;fill:currentColor}#klok{font-size:18px;font-weight:700;text-align:center;border:0;background:none;padding:0;min-height:44px;font-variant-numeric:tabular-nums}#melding[hidden]{display:none}#melding{z-index:9}
+#lijn{position:relative;height:46px}#lijndoek{position:absolute;inset:0;width:100%;height:100%}#lijn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;touch-action:none}#lijn:focus-within{outline:3px solid var(--koraal);outline-offset:2px;border-radius:6px}#lijn:not(:has(:focus-visible)){outline:0}
+#tip{position:fixed;left:0;top:0;pointer-events:none;background:var(--room);color:var(--inkt);border-radius:10px;padding:8px 12px;font-size:14px;line-height:1.35;max-width:270px;z-index:5}#tip b{display:block;font-size:15px}#tip[hidden]{display:none}
+#paneelknop{display:none;position:fixed;right:12px;top:12px;min-height:44px;padding:0 16px;border:0;border-radius:12px;background:var(--room);color:var(--inkt);font-weight:700;z-index:4}
+#leerpaneel p{margin:0 0 8px;font-size:15px}.meter{display:grid;grid-template-columns:1fr auto;font-size:15px;gap:2px 8px;margin-bottom:9px}.meter div{grid-column:1/-1;height:6px;border-radius:3px;background:#3d6765;position:relative}.meter div::before,.meter div::after{content:"";position:absolute;top:-4px;width:4px;height:14px;border-radius:2px}.meter div::before{left:var(--a);background:#7fa09c}.meter div::after{left:var(--b);background:var(--koraal)}
+.toets{display:flex;gap:9px;font-size:15px;margin:0;padding:5px 0}.toets svg{width:18px;flex:none;fill:none;stroke:#7fe0b8;stroke-width:3}
+.web{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#1d4245}
+@media(max-width:900px){
+  :root{--rand:12px}header{width:calc(100vw - 150px)}h1{font-size:25px;min-height:44px;display:flex;align-items:center}header p{font-size:15px;margin-top:5px}
+  #paneelknop{display:block}#paneel{left:0;right:0;top:auto;bottom:0;width:auto;height:min(56vh,460px);border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:3;visibility:hidden}
+  body.open #paneel{transform:none;visibility:visible}#onder{right:var(--rand);gap:6px}body.open #onder,body.open header p{display:none}
+  .lab{font-size:13px;padding:2px 6px}.lab.groot{font-size:15px}#beelden{justify-self:stretch}#beeldregel{padding:6px 14px;flex-wrap:nowrap;gap:16px}#beeldregel label{flex-direction:column;align-items:stretch;gap:0;font-size:14px;flex:1}#beeldregel input{width:100%}#beeldregel button,#beeldregel span{flex:none;max-width:44vw}}
+@media(max-height:620px) and (min-width:901px){header p{font-size:14px}}
+@media(max-width:520px){header{width:calc(100vw - 24px)}h1{padding-right:120px}header p{margin-top:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+select{font:inherit;font-size:15px;min-height:44px;color:inherit;background:#214b4c;border:0;border-radius:11px;padding:0 10px;max-width:100%}
+.kamer .vastgezet{color:var(--room);font-weight:700}
+.regel{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;font-size:15px}.regel>span:last-child{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.regel .stap span{color:var(--room);font-weight:700;width:58px}
+.aan{width:52px;height:30px;border:0;border-radius:15px;background:#3d6765;position:relative;flex:none}.aan::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:8px;background:var(--room);transition:transform .2s}.aan[aria-checked=true]{background:var(--koraal)}.aan[aria-checked=true]::after{transform:translateX(22px)}.aan:disabled,.stap button:disabled,.keuze button:disabled,select:disabled{opacity:.45;cursor:default}
+.keuze+.regel{margin-top:6px}#stand{font-size:14px;color:var(--zacht);margin:0 0 12px}#stand b{color:var(--room)}
+.toets svg.let{stroke:#ffc874}.toets small{display:block;color:var(--zacht);font-size:13px}.toets span{flex:1}
+#beeldregel .neem{background:var(--koraal);color:#2b120a;border-radius:11px;padding:0 14px;text-decoration:none}#beeldregel p{margin:0;padding:6px 0;font-size:15px}#beeldregel p b{font-weight:700}
+#cijfers[hidden]{display:none}#hmLang{position:static}
+@media(max-height:560px) and (min-width:901px){#uitleg{display:none}h1{font-size:24px}}
+</style>
+</head>
+<body id="diorama">
+<canvas id="doek"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<header>
+  <h1>Diorama</h1>
+  <p id="uitleg"></p>
+  <p id="reden" aria-live="polite"></p>
+</header>
+<button id="paneelknop" type="button" aria-expanded="false" aria-controls="paneel"></button>
+<aside id="paneel"></aside>
+<div id="onder">
+  <div id="beeldregel"></div>
+  <nav id="beelden"></nav>
+  <div id="tijdbalk">
+    <button id="speel" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="speelvorm" d="M7 4l13 8-13 8z"/></svg></button>
+    <button id="klok" type="button"></button>
+    <div id="lijn"><canvas id="lijndoek"></canvas><input id="s-tijd" type="range" min="0" max="47.99" step="0.01" value="12"></div>
+  </div>
+</div>
+<div id="tip" role="status" hidden></div>
+<div id="melding" class="web" role="status"></div>
+<script src="i18n_table.js?v=1"></script>
+<script src="diorama_3d.js?v=1"></script>
+<script src="diorama_data.js?v=1"></script>
+<script src="diorama_zwerm.js?v=1"></script>
+<script src="diorama_beelden.js?v=1"></script>
+<script src="diorama.js?v=1"></script>
+</body>
+</html>

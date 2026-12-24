@@ -15,8 +15,14 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WWW = ROOT / "www" / "house"
 TARGET = ROOT / "heatmind-dashboard.js"
-SIBLINGS = ("i18n_table.js", "i18n.js", "huis_bediening.js", "iframe_fit.js")
+SIBLINGS = ("i18n_table.js", "i18n.js", "huis_bediening.js", "iframe_fit.js",
+            "diorama_3d.js", "diorama_data.js", "diorama_zwerm.js", "diorama_beelden.js", "diorama.js")
 BUNDLE_MARK = "window.__HEATMAMD_PAGES"
+
+
+def inline_diorama(html: str) -> str:
+    """Diorama takes the phrase table from the dashboard around it (same bundle), so it is not packed twice."""
+    return inline_siblings(re.sub(r'<script src="i18n_table\.js\?v=\d+"></script>\n', "", html))
 
 
 def inline_siblings(html: str) -> str:
@@ -34,15 +40,16 @@ def main() -> None:
     pages = {
         "mpc": inline_siblings((WWW / "mpc.html").read_text(encoding="utf-8")),
         "house": inline_siblings((WWW / "house_overview.html").read_text(encoding="utf-8")),
+        "diorama": inline_diorama((WWW / "diorama.html").read_text(encoding="utf-8")),
     }
     for name, html in pages.items():
         assert "<script" not in re.sub(r"<script>", "", html) or True
-        assert 'src="i18n.js?' not in html and 'src="i18n_table.js?' not in html and 'src="huis_bediening.js?' not in html and 'src="iframe_fit.js?' not in html, f"{name}: sibling script niet ge-inlined"
+        assert not re.search(r'<script src="(%s)\?' % "|".join(map(re.escape, SIBLINGS)), html), f"{name}: sibling script niet ge-inlined"
     src = TARGET.read_text(encoding="utf-8")
     src = re.sub(r"\n;window\.__HEATMAMD_PAGES = \{.*\};\n?$", "\n", src, flags=re.S)
     out = src + "\n;" + BUNDLE_MARK + " = " + json.dumps(pages) + ";\n"
     TARGET.write_text(out, encoding="utf-8")
-    print(f"pages bundle ingebed in heatmind-dashboard.js ({len(out)} bytes, mpc={len(pages['mpc'])}, house={len(pages['house'])})")
+    print(f"pages bundle ingebed in heatmind-dashboard.js ({len(out)} bytes, mpc={len(pages['mpc'])}, house={len(pages['house'])}, diorama={len(pages['diorama'])})")
 
 
 if __name__ == "__main__":

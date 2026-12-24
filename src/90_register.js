@@ -38,6 +38,8 @@
           cards: [{ type: "custom:heatmind-page", page: "mpc" }] },
         { title: T("House", "Huis"), path: "house", icon: "mdi:home-floor-1", panel: true,
           cards: [{ type: "custom:heatmind-page", page: "house" }] },
+        { title: "Diorama", path: "diorama", icon: "mdi:cube-scan", panel: true,
+          cards: [{ type: "custom:heatmind-page", page: "diorama" }] },
       ];
       const ov = { title: T("Overview", "Overzicht"), path: "overview", icon: "mdi:home-thermometer", type: "sections", max_columns: 4, sections: overview };
       // default: the classic MPC page first, then the house, then the card overview; first: overview puts the cards first
@@ -95,7 +97,7 @@
     window.customStrategies.push({ type: "heatmind", strategyType: "dashboard", name: "HeatMind",
                                    description: "MPC page, house view and all HeatMind cards, built from your setup" });
   const cards = [
-    ["heatmind-page", "HeatMind — full page (house / control)", "The complete house view or control (MPC) page"],
+    ["heatmind-page", "HeatMind — full page (house / control / Diorama)", "The complete house view, the control (MPC) page or the 3D Diorama"],
     ["heatmind-control-card", "HeatMind — control", "HeatMind on/off, heating mode, presence, warmer/cooler, night setback, I'm away"],
     ["heatmind-goals-card", "HeatMind — comfort goals", "Profile, comfort class, air quality and the preference per room"],
     ["heatmind-plan-card", "HeatMind — plan", "What HeatMind does now: per room, cost and the next 36 h"],
