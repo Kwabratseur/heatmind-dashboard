@@ -10,7 +10,11 @@ import random
 import sys
 
 
-def build(out):
+EN = {'Woonkamer': 'Living room', 'Keuken': 'Kitchen', 'Hal': 'Hall', 'Slaapkamer': 'Bedroom', 'Werkkamer': 'Study',
+      'Badkamer': 'Bathroom', 'Logeerkamer': 'Guest room'}
+
+
+def build(out, english=False):
     R = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'pages', 'L5_battery') + os.sep; d=json.load(open(R+'mpc.json')); l=json.load(open(R+'live.json')); st=json.load(open(R+'states.json')); random.seed(4)
     S=900; tn=d['t_now']; t0=d['t_past0']; NP=d['n_past']; NF=d['n_future']
     hod=lambda t:((t+3600)%86400)/3600
@@ -31,7 +35,7 @@ def build(out):
         if c: q.update(sp=[s(t) for t in pt],sp_plan=[s(t) for t in ft],sp_base=[sp-(1 if hod(t)>22.5 or hod(t)<6.5 else 0) for t in ft],lower=[sp-1]*NF,upper=[sp+2]*NF); zs.append(q)
         else: q.update(level=f); us.append(q)
     d['zones']=zs; d['uncontrolled']=us
-    heat=lambda t,b=0:max(0,(1250-85*To(t))*(1.9 if (12<hod(t)<16 or 2.5<hod(t)<6) else .35) if not b else (1250-85*To(t))*(1.5 if 6<hod(t)<9 or 16<hod(t)<22 else .75))
+    heat=lambda t,b=0:max(0,(1250-85*To(t))*(1.45 if (12<hod(t)<16 or 2.5<hod(t)<6) else .72) if not b else (1250-85*To(t))*(1.2 if 6<hod(t)<9 or 16<hod(t)<22 else .84))
     pv=lambda t:4200*sun(t); rest=lambda t:260+190*math.exp(-((hod(t)-18.5)/1.8)**2)*4+140*math.exp(-((hod(t)-7.5)/1)**2)*3
     cop=lambda t:round(3.4+.09*(To(t)-3),2); ev=lambda t:7400 if tn<t and 1.5<hod(t)<5 and t<tn+86400 else 0
     soc=[];s=9.0;W=[]
@@ -68,11 +72,18 @@ def build(out):
     l['now_values']=nv; l['energy']=dict(l.get('energy') or {},flows=fx); d['energy']['flows']=fx
     co=lambda q:round(sum(a*p for a,p in zip(F[q],F['price']))/4e3,2); d['kpi'].update(cost_plan=co('P'),cost_base=co('P_base'))
     rows=[('Comfort',7.9,29,.1,1.2),('Balans',6.6,25.6,.2,3.1),('Zuinig',5.6,21.9,1.1,6.4),('Goedkoop',5.1,23.4,1.8,7.6),('Gezonde lucht',7.4,27.8,.3,2.4),('Zon',6.1,25,.6,4.8)]
+    kw=round(sum(F['P'])/4e3,1); f=co('P')/6.6; g=kw/25.6; rows=[(p,round(e*f,2),round(k*g,1),u,v) for p,e,k,u,v in rows]
     d['goals']['pareto']={'rows':[{'profile':p,'active':p=='Balans','energie':e,'kwh':k,'kh_onder':u,'kh_voorkeur':v} for p,e,k,u,v in rows]}
     for i,n,f,sp,c in names:
         if c: st['number.mpc_heating_voorkeur_'+i]={'state':str(sp if i in('woonkamer','badkamer') else 0),'attributes':{'min':0,'max':25,'step':.5}}
-    D = out; json.dump(d,open(D+'/mpc.json','w')); json.dump(l,open(D+'/live.json','w')); json.dump(st,open(D+'/states.json','w'))
+    if english:
+        for x in (zs, us, nodes, O['zones']):
+            for q in x: q['name'] = EN.get(q['name'], q['name'])
+    D = out; txt=json.dumps(d)
+    if english:
+        for a,b in EN.items(): txt=txt.replace(a,b)
+    open(D+'/mpc.json','w').write(txt); json.dump(l,open(D+'/live.json','w')); json.dump(st,open(D+'/states.json','w'))
 
 
 if __name__ == "__main__":
-    build(sys.argv[1])
+    build(sys.argv[1], english="en" in sys.argv[2:])

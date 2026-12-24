@@ -116,7 +116,7 @@
     if (Math.abs(bat) > .1) parts.push(`${L('de accu', 'the battery')} ${bat > 0 ? L('laadt met', 'charges at') : L('levert', 'supplies')} ${watt(Math.abs(bat))}`);
     if (m.hp) parts.push(-P[4] > .06 ? `${L('de warmtepomp gebruikt', 'the heat pump uses')} ${watt(-P[4])}` : L('de warmtepomp staat stil', 'the heat pump is idle'));
     if (P[1] > .1) parts.push(`${L('de zon levert', 'the sun supplies')} ${watt(P[1])}`);
-    let s = `${pre}: ${parts.slice(0, 2).join(L(' en ', ' and '))}.`; if (why && Math.abs(bat) > .1) return `${s} ${L('Accu', 'Battery')}: ${why}.`;
+    let s = `${pre}: ${parts.slice(0, 2).join(L(' en ', ' and '))}.`; if (why && Math.abs(bat) > .1) return `${s} ${L('Accu', 'Battery')} ${why}.`;
     if (p) { const ah = p.slice(h + 1, h + 11), mx = Math.max(...ah), mn = Math.min(...ah), c = p[h]; if (ah.length && mx > c * 1.25 && mx - c > .03) s += ` ${L('Stroom kost', 'Power costs')} ${eur(c)}, ${L('om', 'at')} ${clock(g, h + 1 + ah.indexOf(mx))} ${eur(mx)}.`; else if (ah.length && c > mn * 1.25 && c - mn > .03) s += ` ${L('Stroom kost', 'Power costs')} ${eur(c)}, ${L('om', 'at')} ${clock(g, h + 1 + ah.indexOf(mn))} ${L('nog maar', 'only')} ${eur(mn)}.`; }
     return s;
   }
@@ -259,14 +259,14 @@
   }
   function extras(dt) {
     const v = cur(), k = 1 - Math.exp(-7 * dt), G = v.glass ? v.glass(g) : null, S = v.sheet ? v.sheet(g) : null;
-    glass.forEach((o, r) => { const q = G && G[r], u = o.userData, on = q && Z.age > .5 ? q.o : 0; u.o += (on - u.o) * k; if (q) { o.position.lerp(v3.set(...q.p), k); o.scale.set(...q.s); u.f.material.color.set(q.c); } o.visible = u.o > .01; u.f.material.opacity = u.o * .07; u.l.material.opacity = u.o * .5; });
+    glass.forEach((o, r) => { const q = G && G[r], u = o.userData, on = q && Z.age > .5 && !intro ? q.o : 0; u.o += (on - u.o) * k; if (q) { o.position.lerp(v3.set(...q.p), k); o.scale.set(...q.s); u.f.material.color.set(q.c); } o.visible = u.o > .01; u.f.material.opacity = u.o * .07; u.l.material.opacity = u.o * .5; });
     sheet.visible = sheet.material.opacity > .01 || !!S; if (S) { sheet.position.lerp(v3.set(...S.p), Math.min(1, k * 2)); sheet.scale.lerp(v3.set(...S.s), k); } sheet.material.opacity += ((S && Z.age > .7 ? S.o : 0) - sheet.material.opacity) * k;
     silo.material.opacity += ((v.id === 'accu' && Z.age > .7 ? .09 : 0) - silo.material.opacity) * k; silo.visible = silo.material.opacity > .004;
   }
 
   // ---------- loop
   const free = () => { const W = innerWidth, Hh = innerHeight, wide = W > 900, open = document.body.classList.contains('open') && !wide, hd = document.querySelector('header').getBoundingClientRect();
-    stage.rig.pad = { l: wide && W > 1150 ? Math.min(cur().left || 0, W * .16) : 0, r: wide ? 348 : 0, b: open ? Math.min(Hh * .56, 460) + 6 : Hh - $('onder').getBoundingClientRect().top + 8, t: wide ? Math.min(cur().top || 24, Hh * .28) : open ? 60 : hd.bottom + 10 }; };
+    stage.rig.pad = { l: wide && W > 1050 ? Math.min(cur().left || 0, W * .14) : 0, r: wide ? 348 : 0, b: open ? Math.min(Hh * .56, 460) + 6 : Hh - $('onder').getBoundingClientRect().top + 8, t: wide ? Math.min(cur().top || 24, Hh * .28) : open ? 60 : hd.bottom + 10 }; };
   function resize() { const W = innerWidth, Hh = innerHeight, tall = W / Hh < .8; if (!W || !Hh) return; stage.size(W, Hh); if (g.tall !== tall) { g.tall = tall; dirty = true; } aim(); timeline(); }
   addEventListener('resize', resize);
   let prev = performance.now(), why = '', wt = 0, raf = 0, skip = 0;
