@@ -87,7 +87,7 @@ const hass = { language: "en", states: {
   "switch.mpc_heating_active": S("on", {}) } };
 (async () => {
   const v = await defs["ll-strategy-dashboard-heatmind"].generate({}, hass);
-  if (v.views.length !== 4) throw new Error("views " + v.views.length);
+  if (v.views.map(x => x.path).join() !== "mpc,house,diorama,overview,analysis") throw new Error("views " + v.views.map(x => x.path));
   for (const n of ["heatmind-plan-card", "heatmind-health-card", "heatmind-outlook-card", "heatmind-card"]) {
     const c = new defs[n](); c.setConfig({}); c.hass = hass;
     if (!/ha-card/.test(c.shadowRoot.innerHTML)) throw new Error(n + " did not render");

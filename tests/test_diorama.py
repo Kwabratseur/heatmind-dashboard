@@ -1,0 +1,289 @@
+"""Diorama (www/house/diorama.html) in a real browser: every view for each house profile, in Dutch and English.
+
+Fails on a JavaScript or console error, on a grain without a finite place, on NaN / undefined in a label or
+tooltip, on Dutch in the English page, on a battery account that does not match the planned charge, and on a
+control that does not reach Home Assistant (or a click in the scene that does).
+
+Run: python3 -m pytest tests/test_diorama.py   (needs playwright with chromium; skipped without it)
+"""
+import functools
+import http.server
+import json
+import os
+import re
+import shutil
+import sys
+import threading
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rich_house  # noqa: E402
+from test_pages import BAD_TEXT, FIX, PROFILES, ROOT, _Quiet, _site, playwright  # noqa: E402
+
+DUTCH = re.compile(r"\b(niet|verwarming|stroomprijs|warmtepomp|gemeten|gepland|vandaag|morgen|gisteren|buiten|accu|zolder"
+                   r"|huishouden|duurder|goedkoper|ondergrens|laadt|levert|leert|boven|begane|uur|geen|voor)\b", re.I)
+GL = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]   # no graphics card needed
+
+# walks through every view at three moments; returns what a user would read and what is broken
+WALK = """() => {
+  const A = HM_DIO.app, g = A.g, Z = A.Z, V = A.V, out = { views: [], bad: [], text: [] };
+  const look = name => {
+    A.tick(12, .1); let n = 0; for (let i = 0; i < Z.T.length; i++) if (!isFinite(Z.T[i]) || !isFinite(Z.X[i])) n++; if (n) out.bad.push(name + ': ' + n + ' values not finite');
+    const v = name === 'kamer' ? V.kamer : A.VIEWS.find(v => v.id === name);
+    for (const l of v.labels(g)) out.text.push('label: ' + l.a + ' ' + (l.b || ''));
+    for (let i = 0; i < V.N; i += 37) { const q = V.KIND.meaning(i), t = v.tip ? v.tip(g, q, i) : V.KIND.defTip(g, q); if (t) out.text.push('tip: ' + t.join(' ; ')); }
+    out.text.push('page: ' + document.body.innerText.replace(/\\n/g, ' ; '));
+  };
+  for (const v of A.VIEWS) { A.go(v.id); out.views.push(v.id); for (const t of [2.5, g.tn, 40]) { A.setT(t); look(v.id); } }
+  A.toNow();
+  for (let r = 0; r < g.NR; r++) { A.go('huis'); A.choose({ g: 'R', a: r }); look('kamer'); A.back(); }
+  A.go('huis'); for (const [e, cut] of [[0, 0], [1, 0], [.4, .6]]) { A.set({ e, cut }); look('huis'); }
+  A.show(); return out;
+}"""
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with playwright.sync_playwright() as p:
+        try:
+            b = p.chromium.launch(args=GL)
+        except Exception as err:
+            pytest.skip(f"chromium not available: {err}")
+        yield b
+        b.close()
+
+
+@pytest.fixture(scope="module")
+def rich(tmp_path_factory):
+    d = tmp_path_factory.mktemp("rich")
+    rich_house.build(str(d))
+    return str(d)
+
+
+class _Page:
+    def __init__(self, browser, profile, lang, extra=None, size=(1280, 900), page="diorama.html"):
+        self.root = _site(profile, page, lang)
+        if extra:
+            for f in ("mpc.json", "live.json"):
+                shutil.copy(os.path.join(extra, f), os.path.join(self.root, "local", "house", f))
+            host = os.path.join(self.root, "host.html")
+            with open(host) as fh:
+                h = fh.read()
+            with open(os.path.join(extra, "states.json")) as fh:
+                h = re.sub(r"const st = .*;\n", lambda m: "const st = " + fh.read() + ";\n", h, count=1)
+            with open(host, "w") as fh:
+                fh.write(h)
+        host = os.path.join(self.root, "host.html")
+        with open(host) as fh:
+            h = fh.read().replace("width:1280px;height:2400px", "display:block;width:100vw;height:100vh")
+        with open(host, "w") as fh:
+            fh.write(h)
+        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(_Quiet, directory=self.root))
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.ctx = browser.new_context(viewport={"width": size[0], "height": size[1]}, timezone_id="Europe/Amsterdam")
+        self.pg = self.ctx.new_page()
+        self.problems = []
+        self.pg.on("pageerror", lambda e: self.problems.append(f"JS error: {e}"))
+        self.pg.on("console", lambda m: self.problems.append(f"console: {m.text}") if m.type == "error" else None)
+        self.pg.on("response", lambda r: self.problems.append(f"HTTP {r.status} {r.url}") if r.status >= 400 and "favicon" not in r.url else None)
+        self.url = f"http://127.0.0.1:{self.srv.server_address[1]}"
+
+    def open(self):
+        self.pg.goto(self.url + "/host.html")
+        self.frame = next(f for f in self.pg.frames if "diorama" in f.url)
+        return self.ready()
+
+    def ready(self):
+        self.frame.wait_for_function("() => window.HM_DIO && HM_DIO.app", timeout=60000)
+        self.frame.evaluate("() => HM_DIO.app.stop()")       # the test draws; software rendering is slow
+        return self
+
+    def calls(self):
+        return self.pg.evaluate("() => window.calls.splice(0)")
+
+    def close(self):
+        self.ctx.close()
+        self.srv.shutdown()
+        shutil.rmtree(self.root, ignore_errors=True)
+
+
+def _check(res, problems, lang):
+    assert not problems, problems[:5]
+    assert not res["bad"], res["bad"][:5]
+    bad = [t for t in res["text"] if BAD_TEXT.search(t)]
+    assert not bad, bad[:5]
+    if lang == "en":
+        nl = sorted({m.group(0) + " in: " + t[max(0, m.start() - 40):m.end() + 40] for t in res["text"] for m in DUTCH.finditer(t)})
+        assert not nl, nl[:8]
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+@pytest.mark.parametrize("profile", PROFILES)
+def test_every_view(browser, profile, lang):
+    p = _Page(browser, profile, lang).open()
+    try:
+        res = p.frame.evaluate(WALK)
+        _check(res, p.problems, lang)
+        with open(os.path.join(FIX, profile, "mpc.json")) as fh:
+            battery = (json.load(fh).get("battery") or {}).get("cap_kwh")
+        assert ("accu" in res["views"]) == bool(battery)
+        assert {"huis", "plat", "tijd", "warmte", "leren"} <= set(res["views"])
+    finally:
+        p.close()
+
+
+@pytest.mark.parametrize("lang,size", [("nl", (1280, 900)), ("en", (412, 860))])
+def test_every_view_with_history(browser, rich, lang, size):
+    p = _Page(browser, "L5_battery", lang, extra=rich, size=size).open()
+    try:
+        res = p.frame.evaluate(WALK)
+        _check(res, p.problems, lang)
+        assert len(res["views"]) == 10, res["views"]
+        # a room's measured strand really is there
+        assert p.frame.evaluate("() => HM_DIO.app.g.learn[0].n") > 150
+    finally:
+        p.close()
+
+
+def test_battery_account_matches_the_plan(browser, rich):
+    """Grains in the silo x energy per grain = the charge at that hour; nothing appears or disappears."""
+    p = _Page(browser, "L5_battery", "nl", extra=rich).open()
+    try:
+        rows = p.frame.evaluate("""() => { const A = HM_DIO.app, g = A.g, D = g.led, out = [];
+          for (let t = 0.5; t < 47; t += 1.5) { let n = 0; for (let j = 0; j < D.n; j++) if (D.tin[j] <= t && D.tout[j] > t) n++; out.push([t, n * D.q, A.V.at(g.m.soc, t), D.q]); }
+          for (let j = 0; j < D.n; j++) if (D.tout[j] < D.tin[j]) out.push(['order', j]); return out; }""")
+        assert not [r for r in rows if r[0] == "order"], "a grain leaves before it came in"
+        for t, silo, soc, q in rows:
+            assert abs(silo - soc) < max(.25, 4 * q), f"hour {t}: {silo:.2f} kWh in the silo, {soc:.2f} kWh in the plan"
+    finally:
+        p.close()
+
+
+def test_controls_reach_home_assistant_and_the_scene_does_not(browser, rich):
+    p = _Page(browser, "L5_battery", "nl", extra=rich).open()
+    f = p.frame
+    try:
+        f.get_by_role("button", name="Zuinig", exact=True).click()
+        assert ["select", "select_option", {"entity_id": "select.mpc_heating_profiel", "option": "Zuinig"}] in p.calls()
+        f.get_by_role("button", name="Keuken warmer").click()
+        f.get_by_role("button", name="Keuken warmer").click()                      # two quick taps: one message
+        p.pg.wait_for_timeout(900)
+        c = [x for x in p.calls() if x[1] == "set_value"]
+        assert c == [["number", "set_value", {"entity_id": "number.mpc_heating_voorkeur_keuken", "value": c[0][2]["value"]}]]
+        f.get_by_role("switch", name="HeatMind regelt").click()
+        assert [x[1] for x in p.calls() if x[2].get("entity_id") == "switch.mpc_heating_active"] == ["turn_off"]
+        p.pg.wait_for_timeout(1700)
+        assert ["mpc_heating", "refresh", {}] in p.calls()                         # asks for a new plan by itself
+        # looking at a choice changes nothing; its button does
+        f.evaluate("() => { const A = HM_DIO.app; A.go('keuzes'); A.look(A.g.opts.findIndex(o => o.id === 'Goedkoop')); }")
+        assert p.calls() == []
+        f.get_by_role("button", name="Zet op Goedkoop").click()
+        assert ["select", "select_option", {"entity_id": "select.mpc_heating_profiel", "option": "Goedkoop"}] in p.calls()
+        assert not p.problems, p.problems
+    finally:
+        p.close()
+
+
+def test_a_new_plan_flows_in(browser, rich):
+    """poll() picks up a newer mpc.json without a reload."""
+    p = _Page(browser, "L5_battery", "nl", extra=rich).open()
+    path = os.path.join(p.root, "local", "house", "mpc.json")
+    try:
+        with open(path) as fh:
+            s = fh.read()
+        p.frame.evaluate("() => { window.same = 1; HM_DIO.app.go('accu'); }")
+        gen = p.frame.evaluate("() => HM_DIO.app.g.generated")
+        m = json.loads(s)
+        m["generated"] = "later"
+        m["future"]["P"] = [x * .5 for x in m["future"]["P"]]
+        with open(path, "w") as fh:
+            json.dump(m, fh)
+        p.frame.evaluate("async () => { const A = HM_DIO.app; for (let i = 0; i < 6; i++) await A.poll(); }")
+        assert p.frame.evaluate("() => HM_DIO.app.g.generated") == "later" != gen
+        _check(p.frame.evaluate(WALK), p.problems, "nl")
+        assert p.frame.evaluate("() => window.same") == 1
+    finally:
+        p.close()
+
+
+def test_from_the_bundle_through_the_card(browser, rich):
+    """The way HACS delivers it: one JavaScript file, the page card, the third button."""
+    p = _Page(browser, "L5_battery", "en", extra=rich)
+    shutil.copy(os.path.join(ROOT, "heatmind-dashboard.js"), os.path.join(p.root, "heatmind-dashboard.js"))
+    host = os.path.join(p.root, "host.html")
+    with open(host) as fh:
+        h = fh.read()
+    h = re.sub(r"<iframe.*?</iframe>", "", h)
+    h = h.replace("</body>", """<script src="heatmind-dashboard.js"></script><script>
+      const c = document.createElement("heatmind-page"); c.setConfig({ page: "mpc" }); c.hass = document.querySelector("home-assistant").hass; document.body.append(c);</script></body>""")
+    with open(host, "w") as fh:
+        fh.write(h)
+    # only the data may come from /local/house: the scripts must be in the bundle
+    for f in os.listdir(os.path.join(p.root, "local", "house")):
+        if f.startswith("diorama"):
+            os.remove(os.path.join(p.root, "local", "house", f))
+    try:
+        p.pg.goto(p.url + "/host.html")
+        p.pg.get_by_role("button", name="Diorama", exact=True).click()
+        assert p.pg.get_by_role("button", name="Diorama", exact=True).get_attribute("aria-pressed") == "true"
+        p.pg.wait_for_function("() => { const w = document.querySelector('heatmind-page iframe').contentWindow; return w.HM_DIO && w.HM_DIO.app; }", timeout=60000)
+        p.frame = p.pg.query_selector("heatmind-page iframe").content_frame()
+        p.ready()
+        _check(p.frame.evaluate(WALK), [x for x in p.problems if "diorama" in x.lower() or "JS error" in x], "en")
+    finally:
+        p.close()
+
+
+@pytest.mark.parametrize("part,value,draws", [("future", None, True), ("network", None, True), ("outlook", None, True),
+                                             ("energy", None, True), ("zones", [None], False)])
+def test_missing_parts_of_the_plan(browser, part, value, draws):
+    """A missing part is left out; a plan the page can't read gives a sentence, not an empty page."""
+    p = _Page(browser, "L4", "nl")
+    path = os.path.join(p.root, "local", "house", "mpc.json")
+    with open(path) as fh:
+        m = json.load(fh)
+    m[part] = value
+    with open(path, "w") as fh:
+        json.dump(m, fh)
+    try:
+        if draws:
+            _check(p.open().frame.evaluate(WALK), p.problems, "nl")
+        else:
+            p.pg.goto(p.url + "/host.html")
+            frame = next(f for f in p.pg.frames if "diorama" in f.url)
+            frame.get_by_text("Diorama kan dit plan niet tekenen").wait_for(timeout=30000)
+    finally:
+        p.close()
+
+
+def test_a_room_without_a_sensor_has_no_temperature(browser, rich, tmp_path):
+    """No reading anywhere: the room is drawn, without a number, a colour or a heat flow made up for it."""
+    shutil.copytree(rich, tmp_path, dirs_exist_ok=True)
+    with open(tmp_path / "mpc.json") as a, open(tmp_path / "live.json") as b:
+        m, live = json.load(a), json.load(b)
+    room = m["uncontrolled"][0]
+    for k, v in room.items():
+        if isinstance(v, list):
+            room[k] = [None] * len(v)
+    for n in m["network"]["nodes"]:
+        if n.get("zid") == room["id"]:
+            n["T"] = None
+    for e in m["network"]["edges"]:
+        e["flow"] = None
+    for part in (m, live):
+        part["now_values"].get("zones", {}).pop(room["id"], None)
+    (tmp_path / "mpc.json").write_text(json.dumps(m))
+    (tmp_path / "live.json").write_text(json.dumps(live))
+    p = _Page(browser, "L5_battery", "nl", extra=str(tmp_path)).open()
+    try:
+        _check(p.frame.evaluate(WALK), p.problems, "nl")
+        got = p.frame.evaluate("""name => { const a = HM_DIO.app, g = a.g, r = g.rooms.findIndex(q => q.name === name);
+          a.go('huis'); a.tick(60, .05);
+          const l = [...document.querySelectorAll('*')].filter(e => !e.children.length && e.parentElement && e.parentElement.textContent.startsWith(name)).map(e => e.parentElement.textContent);
+          return { l: [...new Set(l)], known: Array.from(g.m.kT[r]).some(Boolean) }; }""", room["name"])
+        assert not got["known"]
+        assert any(t.startswith(room["name"] + "–") for t in got["l"]), got
+        assert not any("20,0" in t for t in got["l"]), got
+    finally:
+        p.close()

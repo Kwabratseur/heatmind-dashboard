@@ -35,7 +35,7 @@ Every card appears in **Add card** (search "HeatMind") with a preview and a visu
 
 | Card | What it shows | Controls |
 |---|---|---|
-| `custom:heatmind-page` | the complete **house view** or **control (MPC)** page, unchanged | everything on the page |
+| `custom:heatmind-page` | the complete **house view**, the **control (MPC)** page or the 3D **Diorama** | everything on the page |
 | `custom:heatmind-control-card` | HeatMind on/off, heating mode, warmer/cooler, someone home, visitors, night setback, boiler | native switches, selects, numbers; "I'm away" / "Plan again" |
 | `custom:heatmind-goals-card` | profile, comfort class, comfort band, air quality, away drop, preference per room (optional: the own profile's weights) | native rows |
 | `custom:heatmind-plan-card` | in control or shadow, per room now vs setpoint, kWh and cost vs the normal schedule, price and heat pump for the next 36 h | "Plan again" |
@@ -146,7 +146,7 @@ no separate `www/` copy under `/config/www/` is needed anymore (this also fixes 
 which only serves the JS of a frontend repo). The card's `bron:` badge shows
 `ingebouwd in heatmind-dashboard.js · vX.Y.Z` when the bundle is used.
 
-- `custom:heatmind-page` with `page: house` or `page: mpc` embeds the full page in a Lovelace
+- `custom:heatmind-page` with `page: house`, `page: mpc` or `page: diorama` embeds the full page in a Lovelace
   card (see Use below); `view_*.yaml` remain as iframe examples for HACS 2.x (`/hacsfiles/...`).
 - `www/house/house_overview.html` — the house picture, **generated in JS from the config flow**:
   rooms/floors/entities come live from the `layout` attribute of `sensor.mpc_heating_status`
@@ -155,6 +155,32 @@ which only serves the JS of a frontend repo). The card's `bron:` badge shows
 - `www/house/mpc.html` — the rich MPC control page ("Regeling"): overview, per-zone detail,
   goals (incl. the presence card: away drop, prediction toggle, away timer), 7-day outlook,
   RC network, parameters, learning, health; presence chip + "Ik ben weg" button in the topbar.
+
+## Diorama
+
+The third button next to House and MPC: your house, the plan and the choices as one swarm of some 20,000 grains (half of
+that on a phone) that rearranges itself per view. Rooms, floors and devices come from your own HeatMind setup; what you don't have (battery,
+car, solar, hot water) is left out, and hours without a reading stay empty.
+
+| | |
+|---|---|
+| ![Diorama: the house taken apart](docs/images/diorama-house.jpg) | ![Diorama: the battery](docs/images/diorama-battery.jpg) |
+| **House:** warm and cool rooms, 48 hours on each back wall | **Battery:** where the energy came from and what it cost |
+
+- **House** — the building taken apart: temperature now on the floor, 48 hours on the back wall, heat and power flowing.
+- **Flat / Time** — every room and device as a chart, and the same plan as a city of 48-hour streets.
+- **Power** — each device with its own 24-hour clock around the power price.
+- **Battery** — a silo where every grain is a fixed piece of energy: gold came from the sun, any other colour is the price
+  paid. Point at a grain to see when it was charged and what it earns; seven days of planned charge stand around it. Which
+  energy leaves first can't be measured: the page assumes first in, first out.
+- **Heat / Week / Choices / Twin / Learning** — the thermal model with its flows, seven days ahead, the profiles HeatMind
+  worked out, the same house on the normal schedule, and predicted against measured.
+
+Drag to turn, scroll or pinch to zoom, tap a room to unfold it, let time run with the play button. A click in the scene
+never changes a setting; the controls beside it do. Needs a browser with WebGL (Safari 16.4 or newer).
+
+The files are `www/house/diorama*.js` and `diorama.html`; `diorama_3d.js` holds three.js (MIT) and the Figtree font (OFL),
+rebuilt with `tools/diorama_vendor/build.sh`.
 
 ## Full UI pages (reference copies)
 
@@ -175,7 +201,7 @@ together with the dashboard:
 
 ```yaml
 type: custom:heatmind-page
-page: mpc      # or: house
+page: mpc      # or: house, diorama
 ```
 
 Note: HACS auto-installs the JS resource (`heatmind-dashboard.js`) with the cards above;

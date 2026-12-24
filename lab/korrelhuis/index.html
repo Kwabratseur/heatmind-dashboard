@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Het korrelhuis</title>
+<meta name="claude:search" content="Interactieve 3D-speelomgeving van een slim verwarmd huis. Zo'n 23.000 korrels vormen een huis dat je kunt draaien, uit elkaar trekken en doorsnijden, en herschikken zich vloeiend tot dashboard, tijdstad, stroomklokken, warmtemodel, weekverwachting, keuzewolk en tweelinghuis. Je draait aan temperaturen, prijsgevoeligheid en scenario's en het plan rekent direct mee. Digital twin, energiedashboard, voorspellende regeling (MPC), fictieve gegevens.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="stijl.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="doek" aria-label="3D-weergave van het huis; sleep om te draaien, scroll of knijp om te zoomen"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<header>
+  <h1>Het korrelhuis</h1>
+  <p id="uitleg">De zwerm wordt geladen…</p>
+  <p id="reden" aria-live="polite"></p>
+</header>
+
+<button id="paneelknop" type="button" aria-expanded="false" aria-controls="paneel">Bediening</button>
+<aside id="paneel" aria-label="Bediening">
+  <div id="cijfers">
+    <div><b id="c-kost">–</b><span>stroom tot morgennacht</span></div>
+    <div><b id="c-spaar">–</b><span>goedkoper dan een gewone thermostaat</span></div>
+  </div>
+  <section id="leerpaneel" hidden></section>
+  <section>
+    <h2>Zo moet het voelen</h2>
+    <div class="keuze" id="profielen" role="group" aria-label="Profiel"></div>
+    <label for="s-comfort">Comfort telt <output id="o-comfort"></output></label><input id="s-comfort" type="range" min="0.2" max="3" step="0.1">
+    <label for="s-price">Prijs telt <output id="o-price"></output></label><input id="s-price" type="range" min="0" max="5" step="0.1">
+    <label for="s-offset">Hele huis <output id="o-offset"></output></label><input id="s-offset" type="range" min="-2" max="2" step="0.5">
+  </section>
+  <section><h2>Kamers</h2><div id="kamers"></div></section>
+  <section><h2>Wat als</h2><div class="keuze" id="watals" role="group" aria-label="Wat als"></div></section>
+  <section>
+    <h2>Apparaten</h2>
+    <label for="s-ev">Auto laadt vannacht <output id="o-ev"></output></label><input id="s-ev" type="range" min="0" max="40" step="2">
+    <label for="s-showers">Douchebeurten per avond <output id="o-showers"></output></label><input id="s-showers" type="range" min="0" max="5" step="1">
+    <div class="keuze" id="schakel" role="group" aria-label="Schakelaars"></div>
+  </section>
+  <p class="klein">Verzonnen huis, weer en prijzen. De planner rekent echt, hier in je browser. <button id="terug" type="button">Alles terugzetten</button></p>
+</aside>
+
+<div id="onder">
+  <div id="beeldregel"></div>
+  <nav id="beelden" aria-label="Beelden"></nav>
+  <div id="tijdbalk">
+    <button id="speel" type="button" aria-label="Tijd afspelen"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="speelvorm" d="M7 4l13 8-13 8z"/></svg></button>
+    <output id="klok" for="s-tijd">16:00</output>
+    <div id="lijn"><canvas id="lijndoek"></canvas><input id="s-tijd" type="range" min="0" max="47.99" step="0.01" value="12" aria-label="Tijd"></div>
+  </div>
+</div>
+<div id="tip" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

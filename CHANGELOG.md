@@ -5,6 +5,9 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.17.0
+- **Diorama**: a third page next to House and MPC (button, dashboard view `diorama`, card `page: diorama`). Your own rooms, devices and plan as a 3D swarm in ten views: house, flat, time, power, battery, heat, week, choices, twin and learning, with the main controls beside it. The battery view shows where every piece of stored energy came from, what it cost and what it earns. three.js and the font are inside the package, so nothing is loaded from the internet; the file grows from 0.9 to 1.3 MB.
+
 ## Unreleased (with HeatMind 1.41)
 - Electric tab: one combined chart for the last 48 hours with a shared time axis: the house's uses as stacked areas, the battery as bars with its plan dashed, the grid as a line (kW, left), and the battery charge, the planned charge and the floor (%, right). Hover for every value at that moment.
 - "Now" in the energy Sankey and the *Power now* card follow live.json (every minute) instead of the 15-minute cycle; bands under 2 % are left out.
