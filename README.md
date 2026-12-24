@@ -166,13 +166,20 @@ car, solar, hot water) is left out, and hours without a reading stay empty.
 |---|---|
 | ![Diorama: the house taken apart](docs/images/diorama-house.jpg) | ![Diorama: the battery](docs/images/diorama-battery.jpg) |
 | **House:** warm and cool rooms, 48 hours on each back wall | **Battery:** where the energy came from and what it cost |
+| ![Diorama: power and heat in one Sankey](docs/images/diorama-energy.jpg) | ![Diorama: the house cut through](docs/images/diorama-cut.jpg) |
+| **Energy:** from grid, sun and battery to the heat in each room | **Cut through:** every room open on the side you look from |
 
 - **House** — the building taken apart: temperature now on the floor, 48 hours on the back wall, heat and power flowing.
+  By day the sun lights the panels and the floors, with its power and heat in watts. *Take apart* shows what the rooms
+  exchange; *cut through* works from the side you look from, from above, or takes the same share off every room.
 - **Flat / Time** — every room and device as a chart, and the same plan as a city of 48-hour streets.
 - **Power** — each device with its own 24-hour clock around the power price.
 - **Battery** — a silo where every grain is a fixed piece of energy: gold came from the sun, any other colour is the price
   paid. Point at a grain to see when it was charged and what it earns; seven days of planned charge stand around it. Which
   energy leaves first can't be measured: the page assumes first in, first out.
+- **Energy** — one Sankey for power and heat, joined by the heat pump, in three layouts. Buying, selling, charging and
+  discharging always have their own place. The heat side is measured where HeatMind has a sensor and worked out with the
+  learned model elsewhere; what doesn't add up goes to or comes from the building's mass.
 - **Heat / Week / Choices / Twin / Learning** — the thermal model with its flows, seven days ahead, the profiles HeatMind
   worked out, the same house on the normal schedule, and predicted against measured.
 

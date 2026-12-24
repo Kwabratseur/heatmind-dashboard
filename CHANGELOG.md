@@ -5,6 +5,12 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.18.0
+- **Diorama, new view Energy**: power and heat in one 3D Sankey, joined by the heat pump, in three layouts to choose from: the classic one, a quarter turn (power lies flat, heat stands up behind it) and one that ends in your own rooms. Buying, selling, charging and discharging each have a fixed place, also when nothing flows.
+- **Diorama, the sun**: by day its light falls on the panels and through the windows on the floor of each room, with the power and the heat it brings in watts.
+- **Diorama, cut through**: the cut now starts on the side you look from and goes all the way through, and follows when you turn the house. Or cut from above, or take the same share off every room.
+- **Diorama, take apart**: more room between the rooms, with the heat between them, to the roof, to the ground and with the air visible, and the biggest flows in watts.
+
 ## v1.17.0
 - **Diorama**: a third page next to House and MPC (button, dashboard view `diorama`, card `page: diorama`). Your own rooms, devices and plan as a 3D swarm in ten views: house, flat, time, power, battery, heat, week, choices, twin and learning, with the main controls beside it. The battery view shows where every piece of stored energy came from, what it cost and what it earns. three.js and the font are inside the package, so nothing is loaded from the internet; the file grows from 0.9 to 1.3 MB.
 

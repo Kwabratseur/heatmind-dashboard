@@ -36,9 +36,10 @@ WALK = """() => {
     out.text.push('page: ' + document.body.innerText.replace(/\\n/g, ' ; '));
   };
   for (const v of A.VIEWS) { A.go(v.id); out.views.push(v.id); for (const t of [2.5, g.tn, 40]) { A.setT(t); look(v.id); } }
+  const E = V.energie; if (A.VIEWS.includes(E)) for (const k of Object.keys(E.KINDS)) { E.kind = k; A.go('energie'); for (const t of [2.5, g.tn, 18.4, 40]) { A.setT(t); look('energie'); } }
   A.toNow();
   for (let r = 0; r < g.NR; r++) { A.go('huis'); A.choose({ g: 'R', a: r }); look('kamer'); A.back(); }
-  A.go('huis'); for (const [e, cut] of [[0, 0], [1, 0], [.4, .6]]) { A.set({ e, cut }); look('huis'); }
+  A.go('huis'); for (const [e, cut, how] of [[0, 0, 'kant'], [1, 0, 'kant'], [.4, .6, 'kant'], [.4, .6, 'boven'], [1, .6, 'kamer']]) { A.set({ e, cut, how }); look('huis'); }
   A.show(); return out;
 }"""
 
@@ -139,7 +140,7 @@ def test_every_view_with_history(browser, rich, lang, size):
     try:
         res = p.frame.evaluate(WALK)
         _check(res, p.problems, lang)
-        assert len(res["views"]) == 10, res["views"]
+        assert len(res["views"]) == 11, res["views"]
         # a room's measured strand really is there
         assert p.frame.evaluate("() => HM_DIO.app.g.learn[0].n") > 150
     finally:
@@ -156,6 +157,113 @@ def test_battery_account_matches_the_plan(browser, rich):
         assert not [r for r in rows if r[0] == "order"], "a grain leaves before it came in"
         for t, silo, soc, q in rows:
             assert abs(silo - soc) < max(.25, 4 * q), f"hour {t}: {silo:.2f} kWh in the silo, {soc:.2f} kWh in the plan"
+    finally:
+        p.close()
+
+
+BANDS = """() => { const A = HM_DIO.app, g = A.g, E = A.V.energie, out = [];
+  for (const kind of Object.keys(E.KINDS)) for (const t of [2.5, g.tn, 18.4, 26, 33]) { E.kind = kind; A.go('energie'); if (t === g.tn) A.toNow(); else A.setT(t); const M = E.build(g), n = {}, l = {};
+    for (const q of Object.values(M.nodes)) n[q.id] = { W: q.W, in: 0, out: 0 };
+    for (const b of M.bands) if (b.a !== b.b) { if (n[b.a]) n[b.a].out += b.W; n[b.b].in += b.W; }
+    for (const q of E.labels(g)) l[q.id] = q.a + ' ' + q.b;
+    const P = A.V.power(g); out.push({ kind, t, n, l, P: P.map(x => x * 1000), why: E.why(g) }); }
+  return out; }"""
+
+
+def test_the_energy_sankey_adds_up(browser, rich):
+    """Nothing appears or disappears between the meters and the losses; buying, selling, charging and discharging
+    each have their own place, also when nothing flows."""
+    p = _Page(browser, "L5_battery", "nl", extra=rich).open()
+    try:
+        rows = p.frame.evaluate(BANDS)
+        assert len(rows) == 15
+        seen = set()
+        for r in rows:
+            n, P, who = r["n"], r["P"], f"{r['kind']} at {r['t']:.1f}"
+            for i, (put, take) in {0: ("s0", "u0"), 2: ("s2", "u2")}.items():
+                assert put in n and take in n, who
+                assert min(n[put]["W"], n[take]["W"]) == 0, who                    # one direction at a time
+                assert n[put]["W"] - n[take]["W"] == pytest.approx(P[i], abs=2), who
+                seen |= {k for k in (put, take) if n[k]["W"] > 50}
+            assert "Net in" in r["l"]["ns0"] and "Net uit" in r["l"]["nu0"], who
+            assert "ontlaadt" in r["l"]["ns2"] and "laadt" in r["l"]["nu2"], who
+            assert n["bus"]["in"] == pytest.approx(n["bus"]["out"], abs=30), who
+            slack = 12 * len(n)                                                    # bands of a few watts are not drawn
+            for k, v in n.items():
+                if k[0] == "o" or k == "huis" or k[0] == "l" and k not in ("lrad", "lint"):
+                    assert (v["out"] if k[0] == "l" else v["in"]) == pytest.approx(v["W"], abs=slack), (who, k)
+                if k == "huis" or k[0] == "r":
+                    if r["kind"] == "klassiek":
+                        assert v["in"] == pytest.approx(v["out"], abs=slack), (who, k)
+            assert sum(v["in"] for k, v in n.items() if k[0] == "o") == pytest.approx(
+                sum(v["out"] for k, v in n.items() if k[0] == "l"), abs=slack), who
+            assert "net" in r["why"] and "accu" in r["why"], who
+        assert seen == {"s0", "u0", "s2", "u2"}, "the example has no hour with each direction"
+    finally:
+        p.close()
+
+
+def test_the_sun_shines_on_roof_and_rooms(browser, rich):
+    """By day light falls on the panels and, in the opened house, on the floor of the rooms with sun; never at night."""
+    p = _Page(browser, "L5_battery", "nl", extra=rich).open()
+    try:
+        got = p.frame.evaluate("""() => { const A = HM_DIO.app, g = A.g, v = A.VIEWS.find(v => v.id === 'huis'), one = (t, e) => { A.go('huis'); A.set({ e, cut: 0 }); if (t === null) A.toNow(); else A.setT(t); A.tick(3, .05);
+            return { beams: v.beams(g).map(b => b.o), text: v.labels(g).map(l => l.a + ' ' + l.b), W: A.V.balance(g).R.map(r => r.sun) }; };
+          return { open: one(null, 1), shut: one(null, 0), night: one(2.5, 1), names: g.rooms.map(r => r.name) }; }""")
+        lit = [n for n, w in zip(got["names"], got["open"]["W"]) if w > 5]
+        assert sorted(lit) == ["Werkkamer", "Woonkamer"]
+        assert sum(o > .02 for o in got["open"]["beams"]) == 1 + len(lit)
+        assert sum(o > .02 for o in got["shut"]["beams"]) == 1
+        assert got["night"]["beams"] == [] and not any(w > 0 for w in got["night"]["W"])
+        assert any(t.startswith("Zon op het dak, stroom") for t in got["open"]["text"])
+        assert any(t.startswith("Zon door de ramen, warmte") for t in got["open"]["text"])
+    finally:
+        p.close()
+
+
+CUT = '''() => { const A = HM_DIO.app, g = A.g, out = []; A.go('huis');
+  const share = r => { const q = q0[r]; let n = 0, m = 0; for (let i = .5; i < 20; i++) for (let k = .5; k < 20; k++) { const x = q.x0 + (q.x1 - q.x0) * i / 20, z = q.z0 + (q.z1 - q.z0) * k / 20; m++; if (g.gone && g.gone(x, .1 + q.fl * 2.7, z, r)) n++; } return n / m; };
+  const q0 = A.V.ROOMS, roof = () => { let n = 0; for (let i = .5; i < 20; i++) for (let k = .5; k < 20; k++) if (g.gone(-4 + 8 * i / 20, A.V.WH + 1, -3.4 + 6.8 * k / 20)) n++; return n / 400; };
+  for (const how of ['kant', 'boven', 'kamer']) for (let s = 0; s < (how === 'boven' ? 1 : 4); s++) for (const cut of [0, .25, .5, 1]) {
+    A.set({ e: .3, cut, how }); A.stage.rig.g[0] = s * Math.PI / 2; A.stage.rig.x[0] = s * Math.PI / 2; A.tick(2, .02); A.tick(2, .02);
+    const near = [[0, 3.3], [4.3, 0], [0, -3.3], [-4.3, 0]].map(([x, z]) => !!g.gone && g.gone(x, .1, z)); out.push({ how, s, cut, side: g.side, near, rooms: q0.map((_, r) => share(r)), fl: q0.map(q => q.fl), roof: g.gone ? roof() : 0 }); }
+  return out; }'''
+
+
+def test_the_house_can_be_cut_from_every_side(browser, rich):
+    """The cut starts on the side you look from and reaches the other end; from above it takes the roof first;
+    'every room' takes the same share off each of them."""
+    p = _Page(browser, "L5_battery", "nl", extra=rich).open()
+    try:
+        for q in p.frame.evaluate(CUT):
+            who, rooms = f"{q['how']} side {q['s']} cut {q['cut']}", q["rooms"]
+            if q["cut"] == 0:
+                assert not any(rooms) and q["roof"] == 0, who
+                continue
+            if q["how"] == "boven":
+                assert q["roof"] == 1, who                                   # the storeys follow, the ground floor stays
+                assert [r == 1 for r in rooms] == [q["cut"] == 1 and f > 0 for f in q["fl"]], who
+                continue
+            assert q["side"] == q["s"], who
+            assert q["near"][q["s"]] and (q["cut"] == 1 or not q["near"][(q["s"] + 2) % 4] or q["how"] == "kamer"), who
+            if q["how"] == "kamer":
+                assert max(rooms) - min(rooms) < .06 and rooms[0] == pytest.approx(q["cut"] * .86, abs=.06), who
+            elif q["cut"] == 1:
+                assert min(rooms) > .85, who
+    finally:
+        p.close()
+
+
+def test_the_exchange_between_rooms_is_in_watts(browser, rich):
+    """Taken apart, the biggest flows between the rooms carry their power, and the rooms stand clear of each other."""
+    p = _Page(browser, "L5_battery", "en", extra=rich).open()
+    try:
+        got = p.frame.evaluate('''() => { const A = HM_DIO.app, g = A.g, v = A.VIEWS.find(v => v.id === 'huis'), at = e => { A.go('huis'); A.set({ e, cut: 0 }); A.toNow(); A.tick(3, .05); return v.labels(g).filter(l => /^t[uo]/.test(l.id)).map(l => l.a + '|' + l.b); };
+            const B = A.V.balance(g); return { open: at(1), shut: at(.2), near: B.near.map(q => Math.abs(q.w)), gaps: v.glass(g).length }; }''')
+        assert got["shut"] == []
+        between = [t for t in got["open"] if t.startswith("|")]
+        assert len(between) == min(7, sum(w >= 12 for w in got["near"])) and all(t.endswith("W") for t in between)
+        assert any(t.startswith("to the roof|") for t in got["open"])
     finally:
         p.close()
 
