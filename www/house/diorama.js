@@ -40,11 +40,12 @@
   addEventListener('pagehide', () => stage.dispose());
 
   // ---------- state: g holds the plan plus where you are looking
-  const g = { e: .42, cut: 0, cutz: 99, sel: null, pick: -1, calm, time: 0, night: 0, hx: 0, tall: false, lr: null, sky: '' };
+  const g = { e: .42, cut: 0, how: 'kant', side: 0, sel: null, pick: -1, calm, time: 0, night: 0, hx: 0, tall: false, lr: null, sky: '' };
   const take = (d, l) => { D = d; Object.assign(g, X.build(d, l)); };
   take(D, live); g.t = g.tn; let follow = true;                      // follow: the clock stands on now and moves with it
   const shape = () => JSON.stringify(g.rooms.map(r => [r.id, r.name, r.fl])) + g.cars, shape0 = shape();
   const V = X.views(E, g, small, L, TR), { nl, eur, watt, deg, clock, when, hour, isNow, temp } = V, ROOMS = g.rooms, H = X.H, NOW = X.NOW; X.ledger(g, V.NC);
+  { const k = store.get('hm_dio_energy'); if (V.energie.KINDS[k]) V.energie.kind = k; }
   const VIEWS = V.ALL.filter(v => !v.need || v.need(g)), HUIS = VIEWS.find(v => v.id === 'huis'), Z = new E.Swarm(V.N); stage.scene.add(Z.mesh);
   let view = HUIS, playing = false, dirty = true, tour = 0;
   const cur = () => g.kamer && g.sel && g.sel.g === 'R' ? V.kamer : view;
@@ -95,7 +96,7 @@
   }
 
   // ---------- building a view
-  function layout() { const v = cur(), q = V.sky(g, g.t); g.cutz = g.cut < .02 ? 99 : 3.95 - g.cut * 7.2; g.el = q.el; g.pm = q.pm; g.night = clamp((5 - q.el) / 10, 0, 1); v.lay(g, Z); setLabels(v.labels(g)); dirty = false; }
+  function layout() { const v = cur(), q = V.sky(g, g.t); g.el = q.el; g.pm = q.pm; g.night = clamp((5 - q.el) / 10, 0, 1); v.lay(g, Z); setLabels(v.labels(g)); dirty = false; }
   function go(v, o = {}) {
     view = v; g.kamer = !!o.kamer; if (!o.kamer && !o.keep) g.sel = null; if (v.id !== 'keuzes') g.pick = -1;
     Z.release(calm); dirty = true; layout(); ui(); aim(); store.set('hm_dio_view', v.id);
@@ -186,10 +187,12 @@
   let barKey = '';
   function bar() {
     const v = cur(), key = v.id + (g.sel ? g.sel.g + g.sel.a : '') + g.pick, R = $('beeldregel'); if (key === barKey) return; barKey = key;
-    if (v.id === 'huis') R.replaceChildren(slider(L('Uit elkaar', 'Take apart'), g.e, x => { g.e = x; dirty = true; aimSoft(); }), slider(L('Doorsnijden', 'Cut through'), g.cut, x => { g.cut = x; dirty = true; }), btn(L('Rondleiding', 'Tour'), startTour));
+    // where the cut comes from: the side you look from (turn the house and it follows), from above, or every room alike
+    const how = el('div', { class: 'keuze snij' }, ...[['kant', L('Mijn kant', 'My side'), L('Snijdt altijd aan de kant waar je kijkt', 'Always cuts on the side you look from')], ['boven', L('Van boven', 'From above'), ''], ['kamer', L('Elke kamer', 'Every room'), L('Snijdt van elke kamer evenveel weg', 'Cuts the same share off every room')]].map(([k, t, tip]) => { const b = btn(t, () => { g.how = k; dirty = true; how.querySelectorAll('button').forEach(q => q.setAttribute('aria-pressed', q === b)); }); b.title = tip; b.setAttribute('aria-pressed', g.how === k); return b; })); how.hidden = g.cut < .02;
+    if (v.id === 'huis') R.replaceChildren(how, slider(L('Uit elkaar', 'Take apart'), g.e, x => { g.e = x; dirty = true; aimSoft(); }), slider(L('Doorsnijden', 'Cut through'), g.cut, x => { g.cut = x; dirty = true; how.hidden = x < .02; }), btn(L('Rondleiding', 'Tour'), startTour));
     else if (v.id === 'keuzes' && g.pick >= 0) { const o = g.opts[g.pick], w = view.words(o), can = o.set === 'heat' ? ent(EN.profile) : ent(BE.trading) && ent(BE.safety);
       R.replaceChildren(el('p', {}, el('b', { text: w[0] }), ' ' + w.slice(1).join(', ')), o.active ? el('span', { text: L('Zo staat het nu', 'This is the current setting') }) : can ? btn(o.set === 'heat' ? L(`Zet op ${w[0]}`, `Switch to ${w[0]}`) : L('Stel de accu zo in', 'Set the battery like this'), () => adopt(o), 'neem') : el('span', { text: L('Instellen kan binnen Home Assistant', 'Can be set inside Home Assistant') }), btn(L('Sluiten', 'Close'), back)); }
-    else if (v.id === 'energie') R.replaceChildren(el('div', { class: 'keuze' }, ...Object.entries(v.KINDS).map(([k, q]) => { const b = btn(q.name, () => { v.kind = k; barKey = ''; dirty = true; ui(); aim(); }); b.setAttribute('aria-pressed', v.kind === k); return b; })));
+    else if (v.id === 'energie') R.replaceChildren(el('div', { class: 'keuze' }, ...Object.entries(v.KINDS).map(([k, q]) => { const b = btn(q.name, () => { v.kind = k; store.set('hm_dio_energy', k); barKey = ''; dirty = true; ui(); aim(); }); b.setAttribute('aria-pressed', v.kind === k); return b; })));
     else if (g.sel) R.replaceChildren(btn(L('Terug', 'Back'), back)); else R.replaceChildren();
   }
   // a click in the scene only looks; a setting changes with this button
@@ -283,6 +286,7 @@
   function tick(now, fixed) {
     const real = now - prev, dt = fixed || Math.min(.05, real / 1000); prev = now; g.time += dt; idle += dt; const v = cur();
     if (playing) { const t = g.t + dt * 1.9; if (t >= H - .02) { if (tour) setT(NOW); else toNow(); } else setT(t); }
+    if (v.id === 'huis' && V.facing(g, stage.rig.x[0])) dirty = true;
     if (dirty || v.live && !calm) layout();
     V.streams(Z, v.paths ? v.paths(g) : [], g.time, calm); V.weatherGrains(Z, g, g.time, !!v.house); if (v.id === 'huis') V.fan(Z, g, dt);
     Z.step(dt, calm ? 40 : 1 + Math.min(1.5, Math.max(0, Z.age - .9) * 1.4));
