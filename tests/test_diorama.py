@@ -203,6 +203,27 @@ def test_the_energy_sankey_adds_up(browser, rich):
         p.close()
 
 
+def test_the_heating_water_is_not_unexplained(browser, rich):
+    """The heat pump stands still and the pump still brings warm water round: HeatMind names that heat, the page shows
+    it as warm water in the pipes. While the heat pump makes the heat, it is heating and nothing is counted twice."""
+    p = _Page(browser, "L5_battery", "nl", extra=rich).open()
+    try:
+        out = p.frame.evaluate("""() => {
+          const g = HM_DIO.app.g, heat = HM_DIO.heat, S = {}, sum = (B, k) => B.R.reduce((s, v) => s + v[k], 0);
+          g.rooms.forEach((r, i) => { r.inputs = { ...r.inputs, radiator: 0, "storing (Kalman)": 40, verwarmingswater: i ? 100 : 500 }; }); g.now.cop = 4;
+          const n = g.NR || g.rooms.length;
+          for (const [name, el] of [["off", 0], ["on", 2]]) { const B = heat(g, true, g.tn, el), left = B.R.map(v => ["rad", "buf", "sun", "int", "odd", "wall", "roof", "vent", "ground", "store", "near"].reduce((s, k) => s + v[k], 0)); S[name] = { rad: sum(B, "rad"), buf: sum(B, "buf"), pipe: B.hp.pipe, q: B.hp.q, left: Math.max(...left.map(Math.abs)) }; }
+          return { ...S, n };
+        }""")
+        water = 500 + 100 * (out["n"] - 1)
+        assert out["off"]["buf"] == pytest.approx(water) and out["off"]["rad"] == 0 and out["off"]["pipe"] == 0
+        assert out["on"]["rad"] == pytest.approx(water) and out["on"]["buf"] == pytest.approx(0)
+        assert out["on"]["pipe"] == pytest.approx(out["on"]["q"] - water) and out["on"]["q"] == pytest.approx(8000)
+        assert out["off"]["left"] < 1e-6 and out["on"]["left"] < 1e-6
+    finally:
+        p.close()
+
+
 def test_the_sun_shines_on_roof_and_rooms(browser, rich):
     """By day light falls on the panels and, in the opened house, on the floor of the rooms with sun; never at night."""
     p = _Page(browser, "L5_battery", "nl", extra=rich).open()

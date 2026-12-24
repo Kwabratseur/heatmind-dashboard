@@ -5,6 +5,9 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.19.0
+- **Heat from the heating water has its own place** in the Energy view of the Diorama, in the Sankey of the house and in the network per room. When the heat pump stands still, the pump goes on bringing the warm water round; that heat used to be called *unexplained* or *thermal mass*. Needs HeatMind 1.50 or newer; with an older version nothing changes.
+
 ## v1.18.0
 - **Diorama, new view Energy**: power and heat in one 3D Sankey, joined by the heat pump, in three layouts to choose from: the classic one, a quarter turn (power lies flat, heat stands up behind it) and one that ends in your own rooms. Buying, selling, charging and discharging each have a fixed place, also when nothing flows.
 - **Diorama, the sun**: by day its light falls on the panels and through the windows on the floor of each room, with the power and the heat it brings in watts.
