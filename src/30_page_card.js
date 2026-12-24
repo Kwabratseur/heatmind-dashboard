@@ -127,10 +127,12 @@
             <button data-page="diorama" aria-pressed="${this._page === "diorama"}" style="font:inherit;font-size:12px;padding:3px 10px;border-radius:12px;border:1px solid #3B4955;background:#22303B;color:#9DB0BF;cursor:pointer">Diorama</button>
           </span>
         </div>
-        <div class="hm-body" style="display:flex"><iframe allow="clipboard-write" style="width:100%;border:0;height:calc(100dvh - 150px);min-height:70vh" title="${this._title}"></iframe></div>
+        <div class="hm-body" style="display:flex"><iframe allow="clipboard-write; fullscreen" allowfullscreen style="width:100%;border:0;height:calc(100dvh - 150px);min-height:70vh" title="${this._title}"></iframe></div>
       </ha-card>`;
       this.querySelectorAll(".hm-toggle button").forEach(b =>
         b.addEventListener("click", () => this._show(b.dataset.page)));
+      const frame = this.querySelector("iframe");      // the ? button with the tour and the questions
+      frame.addEventListener("load", () => { try { window.HM_TOUR.attach(frame.contentDocument, this._page); } catch (e) { /* another origin */ } });
       await this._show(this._page);
     }
     connectedCallback() { this._render(); }

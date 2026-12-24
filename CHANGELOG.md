@@ -5,8 +5,14 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.20.0
+- **Guided tour on every page** (Diorama, MPC and House, in Dutch and English). The question mark at the top opens it. Each step points at the real control and does what it describes, or asks you to do it. Below the tour are questions such as *What did the energy in my battery cost?*, which take you straight to the answer. The first visit offers the tour once.
+- **Diorama on a phone**: turning is easier. A swipe works wherever it starts, also on the name of a room, and the house stays under your finger. A swipe across the screen turns it more than half way round, and it runs on for a moment when you let go. Two fingers zoom, move and twist. Two buttons at the thumb turn it a quarter; hold one to keep turning.
+- **Diorama, only the house**: one button hides everything around it and fills the screen where the browser allows that. A phone on its side has a layout of its own.
+- **Fixed**: the battery view of the Diorama never showed the learned efficiency of the battery; now it does.
+
 ## v1.19.0
-- **Heat from the heating water has its own place** in the Energy view of the Diorama, in the Sankey of the house and in the network per room. When the heat pump stands still, the pump goes on bringing the warm water round; that heat used to be called *unexplained* or *thermal mass*. Needs HeatMind 1.50 or newer; with an older version nothing changes.
+- **Heat from the heating water has its own place** in the Energy view of the Diorama, in the Sankey of the house and in the network per room. When the heat pump stands still, the pump goes on bringing the warm water round; that heat used to be called *unexplained* or *thermal mass*. Needs HeatMind 1.49 or newer; with an older version nothing changes.
 
 ## v1.18.0
 - **Diorama, new view Energy**: power and heat in one 3D Sankey, joined by the heat pump, in three layouts to choose from: the classic one, a quarter turn (power lies flat, heat stands up behind it) and one that ends in your own rooms. Buying, selling, charging and discharging each have a fixed place, also when nothing flows.

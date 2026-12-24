@@ -358,6 +358,7 @@ def test_from_the_bundle_through_the_card(browser, rich):
         assert p.pg.get_by_role("button", name="Diorama", exact=True).get_attribute("aria-pressed") == "true"
         p.pg.wait_for_function("() => { const w = document.querySelector('heatmind-page iframe').contentWindow; return w.HM_DIO && w.HM_DIO.app; }", timeout=60000)
         p.frame = p.pg.query_selector("heatmind-page iframe").content_frame()
+        p.frame.wait_for_selector("#hm-help, #hulpknop", state="attached")           # the card brings the guided tour along
         p.ready()
         _check(p.frame.evaluate(WALK), [x for x in p.problems if "diorama" in x.lower() or "JS error" in x], "en")
     finally:

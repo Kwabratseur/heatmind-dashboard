@@ -19,7 +19,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--koraal);outline-offset:2px}
 #labels{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 .lab{position:absolute;left:0;top:0;white-space:nowrap;font-size:14px;line-height:1.2;padding:3px 8px;border-radius:7px;background:rgba(13,38,40,.74);opacity:0;transition:opacity .25s;will-change:transform}
-.lab b{font-weight:700;margin-left:6px;font-variant-numeric:tabular-nums}.lab.zacht{background:none;color:var(--room);text-shadow:0 1px 6px #0d2628,0 0 2px #0d2628;padding:1px 4px}.lab.groot{font-size:17px;padding:5px 11px}.lab.klik{pointer-events:auto;cursor:pointer}.lab.klik:hover{background:var(--inkt)}
+.lab b{font-weight:700;margin-left:6px;font-variant-numeric:tabular-nums}.lab.zacht{background:none;color:var(--room);text-shadow:0 1px 6px #0d2628,0 0 2px #0d2628;padding:1px 4px}.lab.groot{font-size:17px;padding:5px 11px}.lab.op{background:var(--inkt)}
 #paneel{position:fixed;right:var(--rand);top:var(--rand);bottom:var(--rand);width:316px;background:var(--vel);border-radius:18px;padding:16px 18px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4b7472 transparent}
 #paneel section{border-top:1px solid var(--lijn);padding:14px 0}
 #cijfers{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding-bottom:14px}#cijfers b{display:block;font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}#cijfers div+div b{color:var(--koraal)}#cijfers span{font-size:13px;color:var(--zacht);display:block;line-height:1.3}
@@ -43,13 +43,22 @@ input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;m
 #leerpaneel p{margin:0 0 8px;font-size:15px}.meter{display:grid;grid-template-columns:1fr auto;font-size:15px;gap:2px 8px;margin-bottom:9px}.meter div{grid-column:1/-1;height:6px;border-radius:3px;background:#3d6765;position:relative}.meter div::before,.meter div::after{content:"";position:absolute;top:-4px;width:4px;height:14px;border-radius:2px}.meter div::before{left:var(--a);background:#7fa09c}.meter div::after{left:var(--b);background:var(--koraal)}
 .toets{display:flex;gap:9px;font-size:15px;margin:0;padding:5px 0}.toets svg{width:18px;flex:none;fill:none;stroke:#7fe0b8;stroke-width:3}
 .web{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#1d4245}
+#ruimknop,#hulpknop,#draai button{border:0;border-radius:12px;background:var(--vel);color:var(--room);display:grid;place-items:center;width:44px;height:44px;padding:0}#ruimknop svg,#draai svg{width:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#ruimknop,#hulpknop{position:fixed;top:var(--rand);right:calc(316px + 2*var(--rand));z-index:4}#hulpknop{right:calc(368px + 2*var(--rand));font:700 20px/1 inherit;font-size:20px;font-weight:700}#hulpknop[hidden]{display:none}body.rond #uitleg,body.rond #reden{visibility:hidden}body.rond.reden #reden{visibility:visible}body.ruim #ruimknop{right:var(--rand)}
+#draai{display:none;position:absolute;left:0;right:0;bottom:calc(100% + 8px);justify-content:space-between;pointer-events:none!important}#draai button{width:48px;height:48px;border-radius:24px;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#draai button:active{background:var(--koraal);color:#2b120a}
+@media(pointer:coarse),(max-width:900px){#draai{display:flex}#onder:has(.snij:not([hidden])) #draai{bottom:calc(100% + 72px)}}
+#ruimknop .in,body.ruim #ruimknop .uit{display:none}body.ruim #ruimknop .in{display:block}
+body.ruim header,body.ruim #hulpknop,body.ruim #paneel,body.ruim #paneelknop,body.ruim #beeldregel,body.ruim #beelden{display:none}body.ruim #onder{right:var(--rand)}
 @media(max-width:900px){
   :root{--rand:12px}header{width:calc(100vw - 150px)}h1{font-size:25px;min-height:44px;display:flex;align-items:center}header p{font-size:15px;margin-top:5px}
+  #uitleg{display:none}body.lees #uitleg{display:block}body.lees #reden{-webkit-line-clamp:9}#reden{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}h1{pointer-events:auto;cursor:pointer;width:fit-content}
+  #ruimknop{right:calc(var(--rand) + 116px);top:12px}#hulpknop{right:calc(var(--rand) + 168px);top:12px}body.rond #uitleg{display:none!important}#paneelknop{width:108px;padding:0!important}body.open #ruimknop,body.open #hulpknop,body.open #draai{display:none}
   #paneelknop{display:block}#paneel{left:0;right:0;top:auto;bottom:0;width:auto;height:min(56vh,460px);border-radius:18px 18px 0 0;transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:3;visibility:hidden}
   body.open #paneel{transform:none;visibility:visible}#onder{right:var(--rand);gap:6px}body.open #onder,body.open header p{display:none}
   .lab{font-size:13px;padding:2px 6px}.lab.groot{font-size:15px}#beelden{justify-self:stretch}#beeldregel{padding:6px 14px;flex-wrap:nowrap;gap:16px}#beeldregel label{flex-direction:column;align-items:stretch;gap:0;font-size:14px;flex:1}#beeldregel input{width:100%}#beeldregel button,#beeldregel span{flex:none;max-width:44vw}}
+@media(max-height:480px) and (max-width:950px){#onder{grid-template-columns:auto minmax(0,1fr)}#tijdbalk{grid-column:1/-1;padding:0 14px 0 4px}#beeldregel:empty~#beelden{grid-column:1/-1}#beeldregel{padding:2px 12px}#beeldregel input{width:96px;height:26px}header{width:46vw!important}header p{font-size:14px}h1{font-size:22px}#onder:has(.snij:not([hidden])) #draai{bottom:calc(100% + 8px)}#onder #beeldregel .snij{left:56px;transform:none}}
 @media(max-height:620px) and (min-width:901px){header p{font-size:14px}}
-@media(max-width:520px){header{width:calc(100vw - 24px)}h1{padding-right:120px}header p{margin-top:4px}}
+@media(max-width:520px){header{width:calc(100vw - 24px)}h1{padding-right:0}header p{margin-top:4px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 select{font:inherit;font-size:15px;min-height:44px;color:inherit;background:#214b4c;border:0;border-radius:11px;padding:0 10px;max-width:100%}
 .kamer .vastgezet{color:var(--room);font-weight:700}
@@ -71,9 +80,12 @@ select{font:inherit;font-size:15px;min-height:44px;color:inherit;background:#214
   <p id="uitleg"></p>
   <p id="reden" aria-live="polite"></p>
 </header>
+<button id="hulpknop" type="button" hidden>?</button>
+<button id="ruimknop" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="uit" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="in" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
 <button id="paneelknop" type="button" aria-expanded="false" aria-controls="paneel"></button>
 <aside id="paneel"></aside>
 <div id="onder">
+  <div id="draai"><button id="draai-l" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11c1-4 4-6 8-6s8 3 8 7-4 7-8 7M4 11l-1-5M4 11l5-1"/></svg></button><button id="draai-r" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11c-1-4-4-6-8-6s-8 3-8 7 4 7 8 7M20 11l1-5M20 11l-5-1"/></svg></button></div>
   <div id="beeldregel"></div>
   <nav id="beelden"></nav>
   <div id="tijdbalk">

@@ -86,7 +86,7 @@ class Swarm {
 
 // camera op veren; slepen verandert het doel, een beeldwissel ook
 class Rig {
-  constructor() { this.cam = new THREE.PerspectiveCamera(30, 1, .5, 400); this.x = [.5, .5, 60, 0, 2, 0]; this.v = [0, 0, 0, 0, 0, 0]; this.g = [.5, .5, 40, 0, 2, 0]; this.pad = { r: 0, b: 0, t: 0, l: 0 }; this.off = [0, 0]; }
+  constructor() { this.cam = new THREE.PerspectiveCamera(30, 1, .5, 400); this.x = [.5, .5, 60, 0, 2, 0]; this.v = [0, 0, 0, 0, 0, 0]; this.g = [.5, .5, 40, 0, 2, 0]; this.pad = { r: 0, b: 0, t: 0, l: 0 }; this.off = [0, 0]; this.spin = 0; }
   aim(c, W, H) {
     // kleinste afstand waarbij alle hoekpunten van het beeld binnen de vrije ruimte vallen, netjes in het midden
     const k = Math.tan(15 * Math.PI / 180) * .96, tw = k * Math.max(200, W - this.pad.r - this.pad.l) / H, th = k * Math.max(180, H - this.pad.b - this.pad.t) / H;
@@ -98,13 +98,18 @@ class Rig {
       const r = q.map(a => a[0] / (d + a[2])), u = q.map(a => a[1] / (d + a[2])), mr = (Math.min(...r) + Math.max(...r)) / 2 * d, mu = (Math.min(...u) + Math.max(...u)) / 2 * d;
       t[0] += mr * cy - mu * sy * sp; t[1] += mu * cp; t[2] += -mr * sy - mu * cy * sp;
     }
-    this.g = [c.yaw, c.pitch, d, ...t]; this.base = d;
+    this.g = [c.yaw, c.pitch, d, ...t]; this.base = d; this.spin = 0;
     let dy = this.g[0] - this.x[0]; dy -= Math.round(dy / 6.28318) * 6.28318; this.x[0] = this.g[0] - dy;   // kortste kant op draaien
   }
-  drag(dx, dy) { this.g[0] -= dx * .006; this.g[1] = Math.max(-.05, Math.min(1.5, this.g[1] + dy * .005)); }
+  // a hand on the house: goal and picture move together, so the house stays under the finger
+  both(j, d) { this.g[j] += d; this.x[j] += d; this.v[j] = 0; }
+  drag(dx, dy, f = 1) { this.both(0, -dx * .006 * f); this.both(1, Math.max(-.05, Math.min(1.5, this.g[1] + dy * .005)) - this.g[1]); }
+  // a quarter turn further, counted from the side the view starts on
+  quarter(dir, home) { const q = Math.PI / 2, k = (this.g[0] - home) / q; this.spin = 0; this.g[0] = home + q * (dir > 0 ? Math.floor(k + 1.02) : Math.ceil(k - 1.02)); }
   pan(dx, dy) { const s = this.x[2] * .0009, y = this.x[0]; this.g[3] -= Math.cos(y) * dx * s; this.g[5] += Math.sin(y) * dx * s; this.g[4] = Math.max(-4, Math.min(14, this.g[4] + dy * s)); }
-  zoom(f) { this.g[2] = Math.max(6, Math.min(this.base * 2, this.g[2] * f)); }
+  zoom(f, now) { const d = Math.max(6, Math.min(this.base * 2, this.g[2] * f)); if (now) this.x[2] *= d / this.g[2]; this.g[2] = d; }
   step(dt, W, H, stiff) {
+    if (this.spin) { this.both(0, this.spin * dt); this.spin *= Math.exp(-3.2 * dt); if (Math.abs(this.spin) < .03) this.spin = 0; }
     const w = 3.6 * stiff, e = Math.exp(-w * dt);
     for (let j = 0; j < 6; j++) { const a = this.x[j] - this.g[j], q = (this.v[j] + w * a) * dt; this.x[j] = this.g[j] + (a + q) * e; this.v[j] = (this.v[j] - w * q) * e; }
     const [y, p, d, tx, ty, tz] = this.x, c = this.cam, k = 1 - Math.exp(-5 * dt);
@@ -134,7 +139,7 @@ class Stage {
   }
   size(W, H) { this.W = W; this.H = H; const pr = Math.min(devicePixelRatio || 1, [2, 1.5, 1.15, .9][this.q]); this.r.setPixelRatio(pr); this.r.setSize(W, H, false); this.comp.setPixelRatio(pr); this.comp.setSize(W, H); }
   // past de kwaliteit aan als de beelden niet snel genoeg komen
-  watch(ms) { this.slow = this.slow * .96 + ms * .04; if (this.slow > 27 && this.q < 3) { this.q++; this.slow = 14; this.bloom.enabled = this.q < 2; if (this.q === 3) this.key.shadow.autoUpdate = false, this.key.castShadow = false; this.size(this.W, this.H); } }
+  watch(ms) { this.slow = this.slow * .94 + ms * .06; if (this.slow > 27 && this.q < 3) { this.q++; this.slow = 14; this.bloom.enabled = this.q < 2; if (this.q === 3) this.key.shadow.autoUpdate = false, this.key.castShadow = false; this.size(this.W, this.H); } }
   draw() { this.comp.render(); }
   dispose() { try { this.r.dispose(); this.r.forceContextLoss(); } catch (e) { /* page is going away */ } }
 }
