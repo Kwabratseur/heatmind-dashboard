@@ -93,6 +93,12 @@ const hass = { language: "en", states: {
     if (!/ha-card/.test(c.shadowRoot.innerHTML)) throw new Error(n + " did not render");
     if (/\[object Object\]/.test(c.shadowRoot.innerHTML)) throw new Error(n + " renders [object Object]");
   }
+  // a cold snap that is coming: does HeatMind act on it already, or only from the anticipation time on
+  const snap = (reacts, ahead_h, sw) => { const c = new defs["heatmind-outlook-card"](), cold = { strength: 1, min_p10: -4, at_h: 74, drop_k: 8, ...(reacts == null ? {} : { reacts }) };
+    c.setConfig({}); c.hass = { ...hass, states: { ...hass.states, "sensor.mpc_heating_status": S("active", { outlook: { cold_snap: cold, ahead_h } }),
+      "switch.mpc_heating_anticipate_cold_snap": S(sw || "on", {}) } }; return c.shadowRoot.innerHTML; };
+  for (const [html, want] of [[snap(null), /plans further ahead/], [snap(true, 120), /plans further ahead/], [snap(false, 24), /reacts from 24 hours before it/],
+    [snap(false, 0), /does not react ahead/], [snap(false, 24, "off"), /does not react ahead/]]) if (!want.test(html)) throw new Error("outlook card misses " + want);
   console.log("ok");
 })().catch(e => { console.error(e.stack || e); process.exit(1); });
 """

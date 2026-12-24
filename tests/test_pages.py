@@ -162,6 +162,53 @@ def test_goals_page_sends_calls_home_assistant_accepts(browser):
         shutil.rmtree(root, ignore_errors=True)
 
 
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_the_anticipation_slider(browser, lang):
+    """How many hours before it comes HeatMind reacts: a slider that sets the number, and what is coming. The page
+    of an older HeatMind, without the number, has no slider."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
+    try:
+        frame.wait_for_selector("#views button.tab")
+        frame.locator("#views button.tab").nth(3).click()
+        frame.wait_for_timeout(500)
+        assert not frame.locator("#aheadbox").count()
+        frame.evaluate("""() => {
+          parent.document.querySelector("home-assistant").hass.states["number.mpc_heating_anticipation_hours"] =
+            { state: "24", attributes: { min: 0, max: 120, step: 6, unit_of_measurement: "h" } };
+          D.snap = { strength: .8, min_p10: -4.2, at_h: 74, drop_k: 7.2, now: 3, reacts: false };
+          D.outlook = { ...D.outlook, ahead_h: 24, battery: { ...D.outlook.battery, cold: { from_t: Date.now() / 1000 + 40 * 3600, to_t: 0, kwh: 11.6 } } };
+          renderGoals();
+        }""")
+        frame.wait_for_timeout(300)
+        box = frame.locator("#aheadbox")
+        text = box.inner_text()
+        for w in {"nl": ("Hoe ver vooruit", "24 uur", "Er komt kou aan: het kan -4,2 °C worden rond", "houdt daarvoor 12 kWh extra vast vanaf"),
+                  "en": ("How far ahead", "24 h", "Cold is coming: it can be -4.2 °C around", "keeps 12 kWh extra for it from")}[lang]:
+            assert w in text.replace("−", "-"), (w, text)
+        assert not BAD_TEXT.search(text), text
+        slider = box.locator("input[type=range]")
+        assert (slider.get_attribute("min"), slider.get_attribute("max"), slider.get_attribute("step")) == ("0", "120", "6")
+        slider.focus()
+        slider.press("ArrowLeft")
+        frame.wait_for_timeout(200)
+        call = frame.page.evaluate("() => window.calls").pop()
+        assert call == ["number", "set_value", {"entity_id": "number.mpc_heating_anticipation_hours", "value": 18}], call
+        # the 7-day page says the same: it is coming, and when HeatMind starts to react
+        note = frame.evaluate("""() => coldLater(D.snap)""")
+        assert "HeatMind reageert vanaf 24 uur van tevoren" in note, note
+        frame.locator("#views button.tab").nth(2).click()
+        frame.wait_for_timeout(500)
+        note = frame.locator("#snapnote").inner_text()
+        assert {"nl": "vanaf 24 uur van tevoren", "en": "reacts from 24 hours before it"}[lang] in note, note
+        assert not problems, problems
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def _electric(browser, lang):
     ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
     frame.wait_for_selector("#views button.tab")

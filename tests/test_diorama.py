@@ -304,6 +304,16 @@ def test_controls_reach_home_assistant_and_the_scene_does_not(browser, rich):
         assert [x[1] for x in p.calls() if x[2].get("entity_id") == "switch.mpc_heating_active"] == ["turn_off"]
         p.pg.wait_for_timeout(1700)
         assert ["mpc_heating", "refresh", {}] in p.calls()                         # asks for a new plan by itself
+        # how far ahead HeatMind reacts: a control as soon as Home Assistant has the number
+        assert not f.get_by_role("button", name="Vooruitzien lager").count()
+        p.pg.evaluate("""() => { document.querySelector('home-assistant').hass.states['number.mpc_heating_anticipation_hours'] =
+          { state: '24', attributes: { min: 0, max: 120, step: 6 } }; }""")
+        f.get_by_role("button", name="Vooruitzien lager").click()
+        f.get_by_role("button", name="Vooruitzien lager").click()
+        p.pg.wait_for_timeout(900)
+        assert ["number", "set_value", {"entity_id": "number.mpc_heating_anticipation_hours", "value": 12}] in p.calls()
+        p.pg.wait_for_timeout(1700)
+        p.calls()
         # looking at a choice changes nothing; its button does
         f.evaluate("() => { const A = HM_DIO.app; A.go('keuzes'); A.look(A.g.opts.findIndex(o => o.id === 'Goedkoop')); }")
         assert p.calls() == []

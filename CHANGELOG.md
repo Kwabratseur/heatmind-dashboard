@@ -5,6 +5,10 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.21.0
+- **How far ahead**: a slider under *Anticipation* on the Thermal goals tab, and a control in the panel of the Diorama, for how many hours before it comes HeatMind reacts to cold, heat and expensive days in the 7-day outlook. Below it: which cold is coming and from when the battery keeps extra for it. Needs HeatMind 1.51.
+- The messages about a coming cold snap, heatwave, expensive or mild stretch say when HeatMind starts to react, instead of always that the plan already does.
+
 ## v1.20.1
 - **Fixed, Diorama on a computer or tablet without a fast graphics card**: it lowers its quality when the picture cannot keep up, but pictures that took longer than 0.4 s did not count. The slowest devices therefore kept drawing at full quality, and the browser could stop drawing altogether. They now get a lighter picture within a few seconds, and the rest of the page stays quick.
 - **Fixed**: Diorama went on drawing while another tab of HeatMind Lab was open.

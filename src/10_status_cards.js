@@ -177,8 +177,12 @@
       if (cs.strength > 0) {
         parts.push(`<div class="row"><ha-icon icon="mdi:snowflake-alert" style="color:var(--info-color,#039be5)"></ha-icon><div class="txt">` +
           `<div class="ttl">${this.T("Cold snap ahead", "Koufront op komst")}</div><div class="det">` +
-          this.T(`Outside can drop to ${this.n(cs.min_p10, 1)} °C around ${at(cs.at_h)} (${this.n(cs.drop_k, 1)} K colder). HeatMind plans further ahead and preheats.`,
-                 `Buiten kan het zakken tot ${this.n(cs.min_p10, 1)} °C rond ${at(cs.at_h)} (${this.n(cs.drop_k, 1)} K kouder). HeatMind plant verder vooruit en verwarmt voor.`) +
+          this.T(`Outside can drop to ${this.n(cs.min_p10, 1)} °C around ${at(cs.at_h)} (${this.n(cs.drop_k, 1)} K colder). `,
+                 `Buiten kan het zakken tot ${this.n(cs.min_p10, 1)} °C rond ${at(cs.at_h)} (${this.n(cs.drop_k, 1)} K kouder). `) +
+          (cs.reacts !== false ? this.T("HeatMind plans further ahead and preheats.", "HeatMind plant verder vooruit en verwarmt voor.")
+            : o.ahead_h > 0 && (HM.st(h, "switch.mpc_heating_anticipate_cold_snap") || {}).state !== "off"
+              ? this.T(`HeatMind reacts from ${this.n(o.ahead_h, 0)} hours before it.`, `HeatMind reageert vanaf ${this.n(o.ahead_h, 0)} uur van tevoren.`)
+              : this.T("HeatMind does not react ahead of it.", "HeatMind reageert er niet van tevoren op.")) +
           `</div></div></div>`);
       } else {
         parts.push(`<div class="row"><ha-icon icon="mdi:weather-partly-cloudy" style="color:var(--success-color,#43a047)"></ha-icon><div class="txt">` +
