@@ -15,9 +15,9 @@
     // ---------- colours and words
     const hexmix = (a, b, f) => '#' + [1, 3, 5].map(j => Math.round(parseInt(a.slice(j, j + 2), 16) * (1 - f) + parseInt(b.slice(j, j + 2), 16) * f).toString(16).padStart(2, '0')).join('');
     const STOPS = [[13, '#2f7fd0'], [16, '#74b1e2'], [18.6, '#f2e8d8'], [20.6, '#f4a274'], [22.5, '#e2502d'], [27, '#a52222']], TL = [];
-    const tempHex = T => { let k = 1; while (k < STOPS.length - 1 && T > STOPS[k][0]) k++; const [a, ca] = STOPS[k - 1], [b, cb] = STOPS[k]; return hexmix(ca, cb, clamp((T - a) / (b - a), 0, 1)); };
+    const tempHex = T => { if (!num(T)) return '#5f8583'; let k = 1; while (k < STOPS.length - 1 && T > STOPS[k][0]) k++; const [a, ca] = STOPS[k - 1], [b, cb] = STOPS[k]; return hexmix(ca, cb, clamp((T - a) / (b - a), 0, 1)); };
     for (let k = 0; k <= 160; k++) TL.push(lin(tempHex(10 + k * .12)));
-    const tc = T => TL[clamp(Math.round((T - 10) / .12), 0, 160)] || TL[0];
+    const tc = T => !num(T) ? DIM : TL[clamp(Math.round((T - 10) / .12), 0, 160)] || TL[0];
     const OL = []; for (let k = 0; k <= 60; k++) OL.push(lin(tempHex(13 + k / 60 * 10.5))); const oc = T => OL[clamp(Math.round((T + 10) / 38 * 60), 0, 60)] || OL[0];   // outdoor air: -10 to 28
     const PH = ['#8fd3c0', '#f6e6bd', '#f0b45f', '#dc5a34'], PL = []; let pr = g0.pr;
     const pf = p => clamp((p - pr[0]) / (pr[1] - pr[0]), 0, 1), priceHex = p => { const f = p <= 0 ? 0 : 1 + pf(p) * 1.999, k = Math.min(2, Math.floor(f)); return hexmix(PH[k], PH[k + 1], p <= 0 ? 0 : f - k); };
@@ -29,7 +29,8 @@
     const date = (g, h) => new Date((g.T0 + h * 3600) * 1000), hod = (g, h) => date(g, Math.floor(h)).getHours(), clock = (g, h) => { const d = date(g, h); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
     const day0 = d => { const q = new Date(d); q.setHours(12, 0, 0, 0); return Math.round(q / 864e5); }, dayWord = (g, d) => { const n = day0(d) - day0(date(g, g.tn)); return n === 0 ? L('vandaag', 'today') : n === 1 ? L('morgen', 'tomorrow') : n === -1 ? L('gisteren', 'yesterday') : d.toLocaleDateString(LOC, { weekday: 'long' }); };
     const when = (g, h) => `${dayWord(g, date(g, h))} ${clock(g, h)}`, isNow = g => Math.abs(g.t - g.tn) < .03, hour = g => Math.min(H - 1, Math.floor(g.t));
-    const temp = (g, r) => isNow(g) && num(g.now.T[r]) ? g.now.T[r] : at(g.m.T[r], g.t), socOf = g => isNow(g) && num(g.now.soc) ? g.now.soc : at(g.m.soc, g.t);
+    // a room without a reading (and without a plan) has no temperature: no number, no colour, no heat flow
+    const tempIn = (g, m, r) => m.kT[r][hour(g)] ? at(m.T[r], g.t) : null, temp = (g, r) => isNow(g) && num(g.now.T[r]) ? g.now.T[r] : tempIn(g, g.m, r), socOf = g => isNow(g) && num(g.now.soc) ? g.now.soc : at(g.m.soc, g.t);
     // power per device: + goes into the house, - is used; right now from the meters, otherwise from the plan
     const power = g => { const f = g.now.flows, h = hour(g), m = g.m, k = x => x == null ? 0 : x / 1000; if (f && isNow(g)) return [k(f.grid), k(f.solar), -k(f.battery), -k(f.car), -k(f.heat_pump), 0, -k(f.rest)]; return [m.grid ? m.grid[h] : 0, m.pv ? m.pv[h] : 0, m.bat ? -m.bat[h] : 0, m.ev ? -m.ev[h] : 0, m.hp ? -m.hp[h] : 0, 0, m.rest ? -m.rest[h] : 0]; };
     const evPct = g => { const e = g.D.ev_charge || {}, s = num((g.D.now_values || {}).ev_soc) ? g.D.now_values.ev_soc : e.soc; if (!num(s)) return null; const k = (e.speed || {}).kwh_per_pct || .7; let q = s; if (g.m.ev) for (let h = NOW; h < Math.floor(g.t); h++) q += Math.max(0, g.m.ev[h]) * .9 / k; return Math.min(e.target_pct || 100, Math.max(s, q)); };
@@ -116,7 +117,7 @@
     function rooms(Z, g, m, o = {}) {
       const { S = 1, ox = 0, oy = 0, oz = 0, e = 0, cut = 99, half = -1 } = o, n = half < 0 ? KR : KR >> 1, nw = Math.round(n * .5), nf = n - nw, hh = hour(g), sp = (g.tr[1] - g.tr[0]) / nw, on1 = m.hp && m.hp[hh] > .06;
       for (let r = 0; r < NR; r++) {
-        const q = ROOMS[r], [cx, cy, cz] = rc(r, e), w = q.x1 - q.x0 - .2, d = q.z1 - q.z0 - .2, T = m === g.m ? temp(g, r) : at(m.T[r], g.t), u = on1 ? m.dem[r][hh] : 0;
+        const q = ROOMS[r], [cx, cy, cz] = rc(r, e), w = q.x1 - q.x0 - .2, d = q.z1 - q.z0 - .2, T = m === g.m ? temp(g, r) : tempIn(g, m, r), u = on1 ? m.dem[r][hh] : 0;
         const nx = Math.max(1, Math.round(Math.sqrt(nf * H * w / d))), nz = Math.max(1, Math.floor(nf * H / nx)), wz = -d / 2, wh = 1.45, z0 = (q.z0 + q.z1) / 2, lit = g.sel && g.sel.g === 'R' && g.sel.a === r ? .1 : 0;
         for (let h = 0; h < H; h++) {
           const th = m.T[r][h], wish = m.P[r] ? m.P[r][h] : null, now = h === hh, kn = m.kT[r][h];
@@ -215,7 +216,7 @@
     }
     const path = (a, b, n, c, o = {}) => ({ a, b, n: Math.max(0, Math.round(n)), c, up: .6, v: .22, w: .22, s: .13, ...o }), swap = (a, b, x, n, c, o) => x >= 0 ? path(a, b, n, c, o) : path(b, a, n, c, o);
     // heat between rooms and to outside: measured flow right now, otherwise the learned model (W/K times the difference)
-    const flowAB = (g, e) => isNow(g) && e.flow !== null ? e.flow : e.ua * (at(g.m.T[e.i], g.t) - at(g.m.T[e.j], g.t)), flowOut = (g, r) => isNow(g) && g.out[r].flow !== null ? g.out[r].flow : g.out[r].ua * (at(g.m.T[r], g.t) - at(g.w.To, g.t));
+    const dT = (ua, a, b) => num(a) && num(b) ? ua * (a - b) : 0, flowAB = (g, e) => isNow(g) && e.flow !== null ? e.flow : dT(e.ua, tempIn(g, g.m, e.i), tempIn(g, g.m, e.j)), flowOut = (g, r) => isNow(g) && g.out[r].flow !== null ? g.out[r].flow : dT(g.out[r].ua, tempIn(g, g.m, r), at(g.w.To, g.t));
     function heatPaths(g, pos, out, src, k = 1, o = {}) {
       const hh = hour(g), P = [], now = isNow(g), To = at(g.w.To, g.t);
       for (const e of g.edges) { const W = flowAB(g, e); P.push(swap(pos(e.i), pos(e.j), W, 2 + Math.abs(W) / 1.8 * k, tc(Math.max(temp(g, e.i), temp(g, e.j)) + .6), { s: .12, ...o })); }
@@ -439,7 +440,7 @@
         [[g.m, -1.35], [g.base, 1.35]].forEach(([m, x], q) => { const c = past0(g, m) * 100, n = Math.min(half, Math.round(Math.abs(c))); for (let k = 0; k < half; k++) { const i = BC + q * half + k, l = (k / 100) | 0, j = k % 100, px = x + (j % 10 - 4.5) * .17, pz = 4 + (((j / 10) | 0) - 4.5) * .17; if (k >= n) Z.hide(i, px, 6, pz); else Z.set(i, px, .04 + l * .24, pz, .15, .19, .15, c < 0 ? CC[2] : WARM, l === Math.floor(n / 100) ? .35 : .05, .8 + .25 * hash(k)); } });
       },
       who: l => l ? 'HeatMind' : L('Normaal schema', 'Normal schedule'),
-      tip(g, q) { const l = g.hx < 0, m = l ? g.m : g.base; if (q.g === 'C') return [this.who(l), `${eur(past0(g, m))} ${L('verwarming vanaf nu', 'of heating from now on')}`, L('een munt is een cent', 'a coin is a cent')]; if (q.g === 'R') return [`${ROOMS[q.a].name}, ${this.who(l)}`, `${nl(m.T[q.a][q.h])} °C, ${when(g, q.h)}`]; },
+      tip(g, q) { const l = g.hx < 0, m = l ? g.m : g.base; if (q.g === 'C') return [this.who(l), `${eur(past0(g, m))} ${L('verwarming vanaf nu', 'of heating from now on')}`, L('een munt is een cent', 'a coin is a cent')]; if (q.g === 'R') return [`${ROOMS[q.a].name}, ${this.who(l)}`, m.kT[q.a][q.h] ? `${nl(m.T[q.a][q.h])} °C, ${when(g, q.h)}` : L('geen meting', 'no reading')]; },
       labels(g) { const h = hour(g), y = TOP * .74 + 2.6, top = m => .7 + Math.abs(past0(g, m)) * .24, lb = (id, m, x, l) => ({ id, p: [x, y, -1.5], a: this.who(l), b: m.hp ? watt(m.hp[h]) : '', big: 1 }); return [lb('t1', g.m, -6.6, 1), lb('t2', g.base, 6.6, 0), { id: 't3', p: [-1.35, top(g.m), 4], a: '', b: eur(past0(g, g.m)), big: 1 }, { id: 't4', p: [1.35, top(g.base), 4], a: '', b: eur(past0(g, g.base)), big: 1 }]; },
     };
     // ---------- predicted against measured, 48 hours, one room

@@ -255,3 +255,35 @@ def test_missing_parts_of_the_plan(browser, part, value, draws):
             frame.get_by_text("Diorama kan dit plan niet tekenen").wait_for(timeout=30000)
     finally:
         p.close()
+
+
+def test_a_room_without_a_sensor_has_no_temperature(browser, rich, tmp_path):
+    """No reading anywhere: the room is drawn, without a number, a colour or a heat flow made up for it."""
+    shutil.copytree(rich, tmp_path, dirs_exist_ok=True)
+    with open(tmp_path / "mpc.json") as a, open(tmp_path / "live.json") as b:
+        m, live = json.load(a), json.load(b)
+    room = m["uncontrolled"][0]
+    for k, v in room.items():
+        if isinstance(v, list):
+            room[k] = [None] * len(v)
+    for n in m["network"]["nodes"]:
+        if n.get("zid") == room["id"]:
+            n["T"] = None
+    for e in m["network"]["edges"]:
+        e["flow"] = None
+    for part in (m, live):
+        part["now_values"].get("zones", {}).pop(room["id"], None)
+    (tmp_path / "mpc.json").write_text(json.dumps(m))
+    (tmp_path / "live.json").write_text(json.dumps(live))
+    p = _Page(browser, "L5_battery", "nl", extra=str(tmp_path)).open()
+    try:
+        _check(p.frame.evaluate(WALK), p.problems, "nl")
+        got = p.frame.evaluate("""name => { const a = HM_DIO.app, g = a.g, r = g.rooms.findIndex(q => q.name === name);
+          a.go('huis'); a.tick(60, .05);
+          const l = [...document.querySelectorAll('*')].filter(e => !e.children.length && e.parentElement && e.parentElement.textContent.startsWith(name)).map(e => e.parentElement.textContent);
+          return { l: [...new Set(l)], known: Array.from(g.m.kT[r]).some(Boolean) }; }""", room["name"])
+        assert not got["known"]
+        assert any(t.startswith(room["name"] + "–") for t in got["l"]), got
+        assert not any("20,0" in t for t in got["l"]), got
+    finally:
+        p.close()

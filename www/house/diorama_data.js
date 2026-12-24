@@ -129,7 +129,7 @@
       g.now.T.push(cur); g.now.sp.push(num(live1.sp) ? live1.sp : ctrl ? (nv.sp || [])[r] ?? null : null);
       m.T.push(T.v); m.kT.push(T.k); m.P.push(sp && sp.v); m.lo.push(lo && lo.v.map((x, h) => lo.k[h] ? x : null)); m.hi.push(hi && hi.v.map((x, h) => hi.k[h] ? x : null));
       b.T.push(B.v); b.kT.push(B.k); b.P.push(sb && sb.v); b.lo.push(null); b.hi.push(null);
-      m.dem.push(T.v.map((t, h) => sp ? clamp((sp.v[h] - t) / .8, 0, 1) : 0)); b.dem.push(B.v.map((t, h) => sb ? clamp((sb.v[h] - t) / .8, 0, 1) : 0));
+      m.dem.push(T.v.map((t, h) => sp && T.k[h] ? clamp((sp.v[h] - t) / .8, 0, 1) : 0)); b.dem.push(B.v.map((t, h) => sb && B.k[h] ? clamp((sb.v[h] - t) / .8, 0, 1) : 0));
     });
 
     // devices, all per hour in kW (tank in °C, battery content in kWh)
