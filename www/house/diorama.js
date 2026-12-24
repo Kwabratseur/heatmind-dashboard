@@ -320,7 +320,7 @@
   addEventListener('resize', resize);
   let prev = performance.now(), why = '', wt = 0, raf = 0, skip = 0;
   function tick(now, fixed) {
-    const real = now - prev, dt = fixed || Math.min(.1, real / 1000); prev = now; g.time += dt; idle += dt; const v = cur();
+    const real = now - prev, dt = fixed || Math.min(.1, real / 1000); prev = now; g.time += dt; idle += fixed || Math.min(2, real / 1000); const v = cur();
     if (playing) { const t = g.t + dt * 1.9; if (t >= H - .02) { if (tour) setT(NOW); else toNow(); } else setT(t); }
     if (v.id === 'huis' && V.facing(g, stage.rig.x[0])) dirty = true;
     if (dirty || v.live && !calm) layout();
@@ -333,7 +333,16 @@
     if (hover && !pts.size && Z.age > 1) tipAt(...hover); else if (Z.age < .3) $('tip').hidden = true;
   }
   // after two minutes without a touch the picture calms down to a few frames per second, for tablets on the wall
-  function frame(now) { raf = requestAnimationFrame(frame); if (document.hidden) { prev = now; return; } if (idle > 120 && !playing && Z.age > 3 && (skip = (skip + 1) % 5)) return; const real = now - prev; tick(now); placeLabels(stage.W, stage.H, Math.min(.05, real / 1000)); stage.draw(); if (real < 400 && Z.age > 1 && idle < 120) stage.watch(real); }
+  const unseen = () => { if (document.hidden) return true; try { return !!frameElement && getComputedStyle(frameElement).visibility === 'hidden'; } catch (e) { return false; } };      // also on another tab of HeatMind Lab
+  let rest = 0;
+  function frame(now) {
+    raf = requestAnimationFrame(frame); if (unseen()) { prev = now; return; }
+    if (idle > 120 && !playing && Z.age > 3 && (skip = (skip + 1) % 5)) return;
+    if (now < rest && !pts.size) return;
+    const real = now - prev, cost = now - Math.max(prev, rest); tick(now); placeLabels(stage.W, stage.H, Math.min(.05, real / 1000)); stage.draw();
+    if (idle < 120 && (Z.age > 1 || cost >= 400)) stage.watch(cost);
+    rest = stage.q > 3 && cost > 120 ? now + cost + Math.min(3000, 2 * cost) : 0;        // too heavy even so: leave the rest of the page as much time as the picture takes
+  }
 
   // ---------- keeping up: live.json every 20 s, a new plan flows into place
   const weather = () => { const h = hass(), w = h && h.states && Object.keys(h.states).find(k => k.startsWith('weather.')); g.sky = w ? h.states[w].state : ''; };

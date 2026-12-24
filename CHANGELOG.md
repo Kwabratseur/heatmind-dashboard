@@ -5,6 +5,10 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.20.1
+- **Fixed, Diorama on a computer or tablet without a fast graphics card**: it lowers its quality when the picture cannot keep up, but pictures that took longer than 0.4 s did not count. The slowest devices therefore kept drawing at full quality, and the browser could stop drawing altogether. They now get a lighter picture within a few seconds, and the rest of the page stays quick.
+- **Fixed**: Diorama went on drawing while another tab of HeatMind Lab was open.
+
 ## v1.20.0
 - **Guided tour on every page** (Diorama, MPC and House, in Dutch and English). The question mark at the top opens it. Each step points at the real control and does what it describes, or asks you to do it. Below the tour are questions such as *What did the energy in my battery cost?*, which take you straight to the answer. The first visit offers the tour once.
 - **Diorama on a phone**: turning is easier. A swipe works wherever it starts, also on the name of a room, and the house stays under your finger. A swipe across the screen turns it more than half way round, and it runs on for a moment when you let go. Two fingers zoom, move and twist. Two buttons at the thumb turn it a quarter; hold one to keep turning.
