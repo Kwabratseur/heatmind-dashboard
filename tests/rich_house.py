@@ -7,6 +7,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 
 
@@ -70,7 +71,7 @@ def build(out, english=False):
     fx={'grid':round(rest(tn)+heat(tn)-pv(tn)+wp[-1]),'solar':round(pv(tn)),'battery':round(wp[-1]),'house':round(rest(tn)+heat(tn)),'heat_pump':round(heat(tn)),'car':0,'rest':round(rest(tn))}
     nv=d['now_values']; nv.update(t_out=round(To(tn),1),price=price(tn),price_live=price(tn),hp_power_w=round(heat(tn)),bat_soc=b['soc_pct'],tank=round(49+4*math.sin(tn/9e3),1),T=[z['T'][-1] for z in zs],sp=[z['sp'][-1] for z in zs],zones={z['id']:{'t':z['T'][-1],'sp':z['sp'][-1]} for z in zs})
     l['now_values']=nv; l['energy']=dict(l.get('energy') or {},flows=fx); d['energy']['flows']=fx
-    co=lambda q:round(sum(a*p for a,p in zip(F[q],F['price']))/4e3,2); d['kpi'].update(cost_plan=co('P'),cost_base=co('P_base'))
+    co=lambda q:round(sum(a*p for a,p in zip(F[q],F['price']))/4e3,2); d['kpi'].update(cost_plan=co('P'),cost_base=co('P_base'),kwh_plan=round(sum(F['P'])/4e3,1),kwh_base=round(sum(F['P_base'])/4e3,1))
     rows=[('Comfort',7.9,29,.1,1.2),('Balans',6.6,25.6,.2,3.1),('Zuinig',5.6,21.9,1.1,6.4),('Goedkoop',5.1,23.4,1.8,7.6),('Gezonde lucht',7.4,27.8,.3,2.4),('Zon',6.1,25,.6,4.8)]
     kw=round(sum(F['P'])/4e3,1); f=co('P')/6.6; g=kw/25.6; rows=[(p,round(e*f,2),round(k*g,1),u,v) for p,e,k,u,v in rows]
     d['goals']['pareto']={'rows':[{'profile':p,'active':p=='Balans','energie':e,'kwh':k,'kh_onder':u,'kh_voorkeur':v} for p,e,k,u,v in rows]}
@@ -81,7 +82,7 @@ def build(out, english=False):
             for q in x: q['name'] = EN.get(q['name'], q['name'])
     D = out; txt=json.dumps(d)
     if english:
-        for a,b in EN.items(): txt=txt.replace(a,b)
+        for a,b in EN.items(): txt=re.sub(r'\b'+a+r'\b',b,txt)
     open(D+'/mpc.json','w').write(txt); json.dump(l,open(D+'/live.json','w')); json.dump(st,open(D+'/states.json','w'))
 
 

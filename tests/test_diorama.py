@@ -233,3 +233,25 @@ def test_from_the_bundle_through_the_card(browser, rich):
         _check(p.frame.evaluate(WALK), [x for x in p.problems if "diorama" in x.lower() or "JS error" in x], "en")
     finally:
         p.close()
+
+
+@pytest.mark.parametrize("part,value,draws", [("future", None, True), ("network", None, True), ("outlook", None, True),
+                                             ("energy", None, True), ("zones", [None], False)])
+def test_missing_parts_of_the_plan(browser, part, value, draws):
+    """A missing part is left out; a plan the page can't read gives a sentence, not an empty page."""
+    p = _Page(browser, "L4", "nl")
+    path = os.path.join(p.root, "local", "house", "mpc.json")
+    with open(path) as fh:
+        m = json.load(fh)
+    m[part] = value
+    with open(path, "w") as fh:
+        json.dump(m, fh)
+    try:
+        if draws:
+            _check(p.open().frame.evaluate(WALK), p.problems, "nl")
+        else:
+            p.pg.goto(p.url + "/host.html")
+            frame = next(f for f in p.pg.frames if "diorama" in f.url)
+            frame.get_by_text("Diorama kan dit plan niet tekenen").wait_for(timeout=30000)
+    finally:
+        p.close()

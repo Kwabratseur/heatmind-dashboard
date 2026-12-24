@@ -300,4 +300,6 @@
   const last = VIEWS.find(v => v.id === store.get('hm_dio_view'));
   if (calm || last) go(last || HUIS); else { ui(); intro = setTimeout(() => { intro = 0; go(HUIS); }, 700); } dirty = false; raf = requestAnimationFrame(frame);
   X.app = { g, Z, stage, V, VIEWS, go: id => { stopTour(); go(VIEWS.find(v => v.id === id)); }, choose, look, back, setT, toNow, startTour, poll, take: (d, l) => { take(d, l); V.setPrices(g.pr); X.ledger(g, V.NC); dirty = true; }, tick: (n, dt = .033) => { for (let i = 0; i < n; i++) tick(prev + 33, dt); }, stop: () => cancelAnimationFrame(raf), show: () => { placeLabels(stage.W, stage.H, .5); stage.draw(); }, set: o => { Object.assign(g, o); dirty = true; barKey = ''; bar(); aim(); } };
-})();
+})().catch(e => {                                          // say what went wrong instead of an empty page
+  const m = document.getElementById('melding'); m.hidden = false; m.textContent = (document.documentElement.lang === 'nl' ? 'Diorama kan dit plan niet tekenen. De andere pagina’s werken gewoon. Fout: ' : 'Diorama cannot draw this plan. The other pages keep working. Error: ') + (e && e.message || e); console.error(e);
+});

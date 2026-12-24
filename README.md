@@ -158,9 +158,14 @@ which only serves the JS of a frontend repo). The card's `bron:` badge shows
 
 ## Diorama
 
-The third button next to House and MPC: your house, the plan and the choices as one swarm of about 14,000 grains that
-rearranges itself per view. Rooms, floors and devices come from your own HeatMind setup; what you don't have (battery,
+The third button next to House and MPC: your house, the plan and the choices as one swarm of some 20,000 grains (half of
+that on a phone) that rearranges itself per view. Rooms, floors and devices come from your own HeatMind setup; what you don't have (battery,
 car, solar, hot water) is left out, and hours without a reading stay empty.
+
+| | |
+|---|---|
+| ![Diorama: the house taken apart](docs/images/diorama-house.jpg) | ![Diorama: the battery](docs/images/diorama-battery.jpg) |
+| **House:** warm and cool rooms, 48 hours on each back wall | **Battery:** where the energy came from and what it cost |
 
 - **House** — the building taken apart: temperature now on the floor, 48 hours on the back wall, heat and power flowing.
 - **Flat / Time** — every room and device as a chart, and the same plan as a city of 48-hour streets.
