@@ -752,7 +752,7 @@
     "Per vooruitkijktijd: gemiddeld verschil gemeten − voorspeld (kWh/dag, rood = meer verbruikt dan voorspeld), bandfactor en aantal vergeleken dagen. Hover voor details.": "Per lead time: mean difference measured − forecast (kWh/day, red = used more than forecast), band factor and number of days compared. Hover for details.",
     "kWh spreiding per week": "kWh spread per week", "weerverwachting voor 7 dagen": "weather forecast for 7 days", "gemeten": "measured",
     "voorspeld 1–7 d eerder (donker = korter vooruit)": "forecast 1–7 d earlier (darker = shorter lead)",
-    "kWh/dag, verwarming zonder tapwater": "kWh/day, heating without hot water", "intern": "internal", "weer": "weather", "zon": "sun"});
+    "kWh/dag, verwarming zonder tapwater": "kWh/day, heating without hot water", "intern": "internal", "verwarmingswater": "heating water", "weer": "weather", "zon": "sun"});
   Object.assign(TPL, {"modelfout {} W": "model error {} W", "modelfout {}–{} W": "model error {}–{} W",
     "tapwater verschoven: € {} deze week": "hot water shifted: € {} this week", "{} dag(en) zonder weerverwachting": "{} day(s) without weather forecast",
     "{} d vooruit: {} kWh": "{} d ahead: {} kWh", "gemeten {} kWh": "measured {} kWh"});

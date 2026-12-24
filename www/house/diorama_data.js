@@ -209,6 +209,7 @@
       const n = q.inputs, t = T0r[r], v = { rad: 0, buf: 0, sun: 0, int: 0, odd: 0, wall: 0, roof: 0, vent: 0, ground: 0, store: 0, near: 0 };
       v.sun = now && num(n.zon) ? Math.max(0, n.zon) : g.sunAt(r, HH, pv);
       const fix = num(n["constant (b)"]) ? n["constant (b)"] : 0, dev = num(n.intern) ? n.intern * rest0 : 0; v.int = Math.max(0, dev + fix); v.odd = Math.min(0, dev + fix) + (now && num(n["storing (Kalman)"]) ? n["storing (Kalman)"] : 0);
+      if (now && num(n.verwarmingswater)) v.buf = Math.max(0, n.verwarmingswater);      // the water still gives heat while the heat pump stands still
       v.wall = -flow(g.out[r], t, To); v.roof = -g.up.filter(e => e.r === r).reduce((s, e) => s + flow(e, t, attic), 0);
       if (num(n.ventilatie)) { const dn = (num(g.now.To) ? g.now.To : To) - (num(g.now.T[r]) ? g.now.T[r] : 20); v.vent = now || Math.abs(dn) < 1 || t === null ? n.ventilatie : n.ventilatie / dn * (To - t) * (g.Qv && g.Qv.v[NOW] > 1 ? clamp(g.Qv.v[HH] / g.Qv.v[NOW], 0, 6) : 1); }
       if (q.fl === low) v.ground = -(now ? g.ground.flow : g.ground.ua * (tm - To)) / base;
@@ -218,7 +219,8 @@
     const cop = now && num(g.now.cop) && g.now.cop > 1 ? g.now.cop : m.cop && g.K.cop[HH] ? m.cop[HH] : null, water = !!(g.dhw && g.dhw.k[HH] && g.dhw.v[HH] > .5), sum = k => R.reduce((s, v) => s + v[k], 0), hp = { el: Math.max(0, el || 0) * 1000, cop, water: 0, pipe: 0, air: 0, q: 0, any: !!m.hp };
     if (!now && hp.any) { const q = water ? 0 : hp.el > 60 ? hp.el * (cop || 3) : 0, n = sum("need"); R.forEach((v, r) => { v.rad = q * (n > 1 ? v.need / n : g.rooms[r].ctrl ? 1 / Math.max(1, g.rooms.filter(x => x.ctrl).length) : 0); }); }
     const given = sum("rad"); hp.q = hp.any && cop ? hp.el * cop : given;
-    if (hp.any && cop) { if (hp.el < 60) hp.q = 0; if (given > hp.q) R.forEach(v => { v.buf = v.rad * (1 - hp.q / given); v.rad -= v.buf; }); else hp[water ? "water" : "pipe"] = hp.q - given; }      // radiators can give more than the heat pump makes: warm water from earlier
+    if (hp.any && cop) { if (hp.el < 60) hp.q = 0; if (given > hp.q) R.forEach(v => { const w = v.rad * (1 - hp.q / given); v.buf += w; v.rad -= w; }); else hp[water ? "water" : "pipe"] = hp.q - given;
+      const left = sum("buf"), f = left > 0 ? Math.min(1, hp.pipe / left) : 0; if (f) { hp.pipe -= left * f; R.forEach(v => { v.rad += v.buf * f; v.buf *= 1 - f; }); } }      // radiators can give more than the heat pump makes: warm water from earlier
     hp.air = hp.any ? Math.max(0, hp.q - hp.el) : 0;
     // between the rooms, and what stays behind
     const near = g.edges.map(e => { const w = flow(e, T0r[e.i], T0r[e.j]); R[e.i].near -= w; R[e.j].near += w; return { i: e.i, j: e.j, w }; });

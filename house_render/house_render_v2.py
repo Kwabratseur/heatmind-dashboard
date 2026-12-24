@@ -708,7 +708,8 @@ def sankey_data(snap):
     hf = snap.get("hf", {})
     opslag = hf.get("storage", 0)
     bronnen = [
-        ("Heat pump", hf.get("gain_heating", 0), "#FF8A3D"),
+        ("Heat pump", hf.get("gain_heating", 0) - (hf.get("gain_water") or 0), "#FF8A3D"),
+        ("Heating water (stored heat)", hf.get("gain_water") or 0, "#C9764F"),
         ("Internal electricity", hf.get("gain_electric", 0), "#7FB0C4"),
         ("Sun through windows", hf.get("gain_solar", 0), "#F7C948"),
         ("Persons", hf.get("gain_people", 0), "#C9A0DC"),

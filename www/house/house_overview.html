@@ -122,7 +122,7 @@ async function sankeyLiveTick() {
   const hf = j.hf, t = j.t ? new Date(j.t * 1000) : new Date();
   const p2 = x => String(x).padStart(2, '0');
   const sto = hf.storage || 0;
-  SANKEY_D.bronnen = [['Heat pump', hf.gain_heating || 0, '#FF8A3D'], ['Internal electricity', hf.gain_electric || 0, '#7FB0C4'],
+  SANKEY_D.bronnen = [['Heat pump', (hf.gain_heating || 0) - (hf.gain_water || 0), '#FF8A3D'], ...(hf.gain_water > .5 ? [['Heating water (stored heat)', hf.gain_water, '#C9764F']] : []), ['Internal electricity', hf.gain_electric || 0, '#7FB0C4'],
                       ['Sun through windows', hf.gain_solar || 0, '#F7C948'], ['Persons', hf.gain_people || 0, '#C9A0DC']];
   if (sto < 0) SANKEY_D.bronnen.push(['Thermal mass (discharge)', -sto, '#8A97A3']);
   SANKEY_D.takken = [['Windows & doors', hf.windows || 0, '#E0705F'], ['Ventilation', hf.vent || 0, '#5FA8C7'],
@@ -188,10 +188,11 @@ async function sankeyLive() {               // rebuild bronnen/takken live uit m
   const coolS = H && H.states['sensor.mpc_cooling'];
   if (coolS) { const c = parseFloat((coolS.attributes || {}).cool_w); if (!isNaN(c) && c >= 50) coolW = c; }
   const ge = inp('intern'), gs = inp('zon');
-  const gains = gh + ge + gs + gp;
+  const gw = dhwOn || !inp('radiator') && hpW > 0 ? 0 : inp('verwarmingswater');   // heat the water still gives while the heat pump stands still
+  const gains = gh + gw + ge + gs + gp;
   const losses = walls + roof + floor + vent + coolW;
   const sto = gains - losses;               // thermische massa = balans-residu
-  const bronnen = [['Heat pump', gh, '#FF8A3D'], ['Internal electricity', ge, '#7FB0C4'],
+  const bronnen = [['Heat pump', gh, '#FF8A3D'], ...(gw > .5 ? [['Heating water (stored heat)', gw, '#C9764F']] : []), ['Internal electricity', ge, '#7FB0C4'],
                    ['Sun through windows', gs, '#F7C948'], ['Persons', gp, '#C9A0DC']];
   if (sto < 0) bronnen.push(['Thermal mass (discharge)', -sto, '#8A97A3']);
   const takken = [['Windows & doors', 0, '#E0705F'], ['Ventilation', vent, '#5FA8C7'],
@@ -385,7 +386,7 @@ function bindKamerHover(r) {
     const n = netNode(naam), inp = (n && n.inputs) || {};
     const row = (l, v, u) => v == null || isNaN(v) ? '' : `<div class="r"><span>${l}</span><span>${Math.round(v)} ${u}</span></div>`;
     tip.innerHTML = `<b>${naam}</b><div class="r"><span>temperature</span><span>${T == null || isNaN(T) ? '–' : Number(T).toFixed(1)} °C</span></div>`
-      + (n ? row('verlies naar buiten', roomLoss(n.id), 'W') + row('radiator', inp.radiator, 'W') + row('zon', inp.zon, 'W')
+      + (n ? row('verlies naar buiten', roomLoss(n.id), 'W') + row('radiator', inp.radiator, 'W') + (inp.verwarmingswater ? row('verwarmingswater', inp.verwarmingswater, 'W') : '') + row('zon', inp.zon, 'W')
            + row('interne warmte', inp.intern, 'W') + row('ventilatie', inp.ventilatie, 'W') + row('storing (Kalman)', inp['storing (Kalman)'], 'W') : '');
     tip.style.display = 'block';
     tip.style.left = Math.min(e.clientX + 16, innerWidth - 270) + 'px';
