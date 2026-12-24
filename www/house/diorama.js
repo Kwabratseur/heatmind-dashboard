@@ -54,6 +54,11 @@
     const o = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1), f = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })), l = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: '#fff6e6', transparent: true, opacity: 0 }));
     o.add(f, l); o.userData = { f, l, o: 0 }; stage.scene.add(o); return o;
   });
+  // light: a bundle from the sun to a lit patch; its shape follows the sun, its strength the watts
+  const beamPool = []; function beam(k) {
+    if (beamPool[k]) return beamPool[k]; const o = new THREE.BoxGeometry(1, 1, 1), p = o.attributes.position, col = new Float32Array(p.count * 3), at = []; for (let i = 0; i < p.count; i++) { const up = p.getY(i) > 0, x = p.getX(i) > 0 ? 1 : 0, z = p.getZ(i) > 0 ? 1 : 0, c = up ? 1 : .38; at.push([up, [0, 1, 3, 2][x + 2 * z]]); col.set([c, c * .86, c * .56], i * 3); }      // corners 0..3 go round
+    o.setAttribute('color', new p.constructor(col, 3));      // the 3D file holds only the parts the page needs
+    const m = new THREE.Mesh(o, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: 2 /* additive */, fog: false })); m.frustumCulled = false; m.userData = { set: false, at }; stage.scene.add(m); return beamPool[k] = m; }
   const veil = (geo, c) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0, depthWrite: false })); stage.scene.add(m); return m; };
   const sheet = veil(new THREE.BoxGeometry(1, 1, 1), '#fff3dc'), S0 = V.accu.silo, silo = veil(new THREE.CylinderGeometry(S0.R + .1, S0.R + .1, S0.H, 40, 1, true), '#d9fff2'); silo.position.set(0, .12 + S0.H / 2, S0.z);
 
@@ -111,6 +116,7 @@
     if (now && b.backup && b.backup.active) return `${pre}: ${L('stroomstoring, het huis draait op de accu', 'power cut, the house runs on the battery')}${num(b.backup.hours_left) ? `, ${L('nog ongeveer', 'about')} ${nl(b.backup.hours_left, 0)} ${L('uur', 'hours left')}` : ''}.`;
     if (now && D.reason) return `${pre}: ${TR(String(D.reason))}`;
     const parts = [], bat = -P[2], why = g.bw && h >= NOW ? V.accu.why(g, h) : '';
+    if (view.id === 'energie') { const w = V.energie.why(g); if (w) return `${pre}: ${w}.`; }
     if (view.id === 'accu') return `${pre}: ${why || (bat > .03 ? L('laadt ', 'charging ') + watt(bat) : bat < -.03 ? L('levert ', 'supplying ') + watt(-bat) : L('de accu rust', 'the battery rests'))}.`;
     if (P[3] < -.1) parts.push(`${L('de auto laadt met', 'the car charges at')} ${watt(-P[3])}`);
     if (Math.abs(bat) > .1) parts.push(`${L('de accu', 'the battery')} ${bat > 0 ? L('laadt met', 'charges at') : L('levert', 'supplies')} ${watt(Math.abs(bat))}`);
@@ -183,6 +189,7 @@
     if (v.id === 'huis') R.replaceChildren(slider(L('Uit elkaar', 'Take apart'), g.e, x => { g.e = x; dirty = true; aimSoft(); }), slider(L('Doorsnijden', 'Cut through'), g.cut, x => { g.cut = x; dirty = true; }), btn(L('Rondleiding', 'Tour'), startTour));
     else if (v.id === 'keuzes' && g.pick >= 0) { const o = g.opts[g.pick], w = view.words(o), can = o.set === 'heat' ? ent(EN.profile) : ent(BE.trading) && ent(BE.safety);
       R.replaceChildren(el('p', {}, el('b', { text: w[0] }), ' ' + w.slice(1).join(', ')), o.active ? el('span', { text: L('Zo staat het nu', 'This is the current setting') }) : can ? btn(o.set === 'heat' ? L(`Zet op ${w[0]}`, `Switch to ${w[0]}`) : L('Stel de accu zo in', 'Set the battery like this'), () => adopt(o), 'neem') : el('span', { text: L('Instellen kan binnen Home Assistant', 'Can be set inside Home Assistant') }), btn(L('Sluiten', 'Close'), back)); }
+    else if (v.id === 'energie') R.replaceChildren(el('div', { class: 'keuze' }, ...Object.entries(v.KINDS).map(([k, q]) => { const b = btn(q.name, () => { v.kind = k; barKey = ''; dirty = true; ui(); aim(); }); b.setAttribute('aria-pressed', v.kind === k); return b; })));
     else if (g.sel) R.replaceChildren(btn(L('Terug', 'Back'), back)); else R.replaceChildren();
   }
   // a click in the scene only looks; a setting changes with this button
@@ -205,7 +212,7 @@
   const pk = $('paneelknop'); pk.textContent = L('Bediening', 'Controls'); pk.onclick = () => { const o = document.body.classList.toggle('open'); pk.textContent = o ? L('Sluiten', 'Close') : L('Bediening', 'Controls'); pk.setAttribute('aria-expanded', o); resize(); };
 
   // ---------- tour: every view in turn while time runs
-  const TOUR = [['huis', 0, 0], ['huis', .75, 0], ['huis', .35, .55], ['tijd'], ['stroom'], ['accu'], ['warmte'], ['week'], ['keuzes'], ['tweeling'], ['leren'], ['huis', .42, 0]].filter(q => VIEWS.some(v => v.id === q[0]));
+  const TOUR = [['huis', 0, 0], ['huis', .75, 0], ['huis', .35, .55], ['tijd'], ['stroom'], ['accu'], ['warmte'], ['energie'], ['week'], ['keuzes'], ['tweeling'], ['leren'], ['huis', .42, 0]].filter(q => VIEWS.some(v => v.id === q[0]));
   function startTour() { if (tour) return stopTour(); setT(g.tn); play(true); let k = 0; const nxt = () => { const [id, e, c] = TOUR[k++]; if (e !== undefined) { g.e = e; g.cut = c; } const v = VIEWS.find(q => q.id === id); if (v === view && !g.sel) { dirty = true; barKey = ''; bar(); aim(); } else go(v); if (k === TOUR.length) { tour = 0; toNow(); } else tour = setTimeout(nxt, 6500); }; nxt(); }
   function stopTour() { if (tour) { clearTimeout(tour); tour = 0; play(false); } if (intro) { clearTimeout(intro); intro = 0; } }
 
@@ -219,7 +226,7 @@
   }
   function tipAt(x, y) {
     const { q, i } = target(x, y), v = cur(), T = $('tip'), t = q && (v.tip ? v.tip(g, q, i) : V.KIND.defTip(g, q));
-    cv.classList.toggle('wijs', !!t); Z.hiA = Z.hiB = -1; if (t && q.lo !== undefined && !v.tip) { Z.hiA = q.lo; Z.hiB = q.hi; } else if (t && v.id === 'accu') { Z.hiA = i; Z.hiB = i + 1; }
+    cv.classList.toggle('wijs', !!t); Z.hiA = Z.hiB = -1; if (t && q.lo !== undefined && !v.tip) { Z.hiA = q.lo; Z.hiB = q.hi; } else if (t && v.id === 'accu') { Z.hiA = i; Z.hiB = i + 1; } else if (t && v.span) [Z.hiA, Z.hiB] = v.span(i);
     if (!t) { T.hidden = true; return; }
     T.replaceChildren(...t.filter(Boolean).map((w, k) => el(k ? 'div' : 'b', { text: w }))); T.hidden = false;
     const w = T.offsetWidth, h = T.offsetHeight; T.style.transform = `translate(${Math.max(8, Math.min(stage.W - w - 8, x + 16))}px,${y + h + 26 > stage.H ? y - h - 12 : y + 18}px)`;
@@ -260,6 +267,9 @@
   function extras(dt) {
     const v = cur(), k = 1 - Math.exp(-7 * dt), G = v.glass ? v.glass(g) : null, S = v.sheet ? v.sheet(g) : null;
     glass.forEach((o, r) => { const q = G && G[r], u = o.userData, on = q && Z.age > .5 && !intro ? q.o : 0; u.o += (on - u.o) * k; if (q) { o.position.lerp(v3.set(...q.p), k); o.scale.set(...q.s); u.f.material.color.set(q.c); } o.visible = u.o > .01; u.f.material.opacity = u.o * .07; u.l.material.opacity = u.o * .5; });
+    const L0 = v.beams && Z.age > .5 && !intro ? v.beams(g) : [];
+    for (let j = 0; j < Math.max(L0.length, beamPool.length); j++) { const m = beam(j), q = L0[j]; if (q) { const p = m.geometry.attributes.position, a = p.array, k2 = m.userData.set ? Math.min(1, k * 1.5) : 1; m.userData.at.forEach(([up, c], i) => { const e = [[-1, -1], [1, -1], [1, 1], [-1, 1]][c], to = up ? [q.a[0] + e[0] * q.r * .7, q.a[1] - e[1] * q.r * .7, q.a[2]] : q.q[c]; for (let n = 0; n < 3; n++) a[i * 3 + n] += (to[n] - a[i * 3 + n]) * k2; }); m.userData.set = true; p.needsUpdate = true; } else if (m.material.opacity < .003) m.userData.set = false;
+      m.material.opacity += ((q ? q.o : 0) - m.material.opacity) * k; m.visible = m.material.opacity > .003; }
     sheet.visible = sheet.material.opacity > .01 || !!S; if (S) { sheet.position.lerp(v3.set(...S.p), Math.min(1, k * 2)); sheet.scale.lerp(v3.set(...S.s), k); } sheet.material.opacity += ((S && Z.age > .7 ? S.o : 0) - sheet.material.opacity) * k;
     silo.material.opacity += ((v.id === 'accu' && Z.age > .7 ? .09 : 0) - silo.material.opacity) * k; silo.visible = silo.material.opacity > .004;
   }

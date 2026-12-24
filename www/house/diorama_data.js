@@ -99,7 +99,7 @@
     const nv = Object.assign({}, D.now_values, (live || {}).now_values), nz = nv.zones || {};
     g.rooms = zs.map(({ z, ctrl }, i) => { const n = find(z); return { i, id: z.id, name: z.name, ctrl, level: n.level ?? n.floor ?? z.level ?? 0, C: num(n.C) ? n.C : 1.2, tau: n.tau_h, node: n.id, inputs: n.inputs || {}, UA: 0, rmse1: z.rmse_1h, rmse6: z.rmse_6h }; });
     const NR = g.NR = g.rooms.length, byNode = id => g.rooms.findIndex(r => r.node === id);
-    g.edges = []; g.out = g.rooms.map(() => ({ ua: 0, flow: null })); g.up = []; g.floor = [];
+    g.edges = []; g.out = g.rooms.map(() => ({ ua: 0, flow: null })); g.up = []; g.floor = []; g.ground = { ua: 0, flow: 0 };
     for (const e of net.edges || []) {
       const i = byNode(e.a), j = byNode(e.b), G = num(e.G) ? e.G : 0, f = num(e.flow) ? e.flow : null;
       if (i >= 0 && j >= 0) g.edges.push({ i, j, ua: G, flow: f });
@@ -108,7 +108,7 @@
         if (o === "out") { g.out[r].ua += G; if (fl !== null) g.out[r].flow = (g.out[r].flow || 0) + fl; }
         else if (typeof o === "string") g.up.push({ r, to: o, ua: G, flow: fl });
         else g.floor.push({ r, m: o, ua: G, flow: fl });
-      }
+      } else if (e.a === "out" || e.b === "out") { g.ground.ua += G; g.ground.flow += (f || 0) * (e.b === "out" ? 1 : -1); }      // through the ground floor
     }
     g.rooms.forEach((r, i) => { r.UA = g.out[i].ua; });
     g.mass = nodes.filter(n => String(n.zid || "").startsWith("mass")).map(n => ({ id: n.id, T: n.T, level: n.level ?? n.floor ?? 0, C: n.C, name: n.name }));
@@ -156,6 +156,11 @@
     put("grid", mix(hist("grid"), gridF)); g.K = K; K.bat = K.soc; K.price = g.w.kPrice;
     const pvx = m.pv ? Math.max(...m.pv) : 0; g.w.sun = m.pv && pvx > .02 ? m.pv.map(x => clamp(x / pvx, 0, 1)) : null;
 
+    // the sun through the windows: watts of heat per room for every kW the panels give (what HeatMind learned)
+    const sg = (D.learning || {}).solar_g || {}, gr = n => { const i = (sg.rooms || []).indexOf(n); return i >= 0 && num((sg.g || [])[i]) ? sg.g[i] : null; }, pvNow = num((F.pv || [])[0]) ? F.pv[0] : m.pv ? m.pv[NOW] * 1000 : 0;
+    g.sunAt = (r, h, kw) => { if (!(kw > 0)) return 0; const hr = new Date((T0 + h * HR) * 1000).getHours(), k = gr(g.rooms[r].name), z = g.rooms[r].inputs.zon; if (k !== null) return Math.max(0, k * kw * 1000 * ((sg.sol_ratio_h || [])[hr] ?? sg.sol_ratio ?? 1)); return num(z) && pvNow > 50 ? z / pvNow * kw * 1000 : 0; };
+    g.dhw = mean(P.dhw, F.dhw); g.Qv = mean(P.Qv, F.Qv);
+
     // money for heating from now on, with HeatMind and with the normal schedule
     const cum = a => { const c = new Array(H + 1).fill(0); let s = 0, j = 0; for (let h = NOW; h <= H; h++) { while (a && j < a.length && ft(j) < T0 + h * HR) { if (num(a[j])) s += a[j] / 1000 * step / HR * (num((F.price || [])[j]) ? F.price[j] : num(nv.price) ? nv.price : 0); j++; } c[h] = s; } return c; };
     m.cum = cum(F.P); b.cum = cum((F.P_base || []).some(num) ? F.P_base : F.P); g.hasBase = (F.P_base || []).some(num);
@@ -164,7 +169,7 @@
     const C = X.C; g.series = [m.grid, m.pv, m.bat, m.ev, m.hp, m.tank, m.rest, g.w.price]; g.known = [K.grid, K.pv, K.soc, K.ev, K.hp, K.tank, K.rest, K.price];
     g.cars = g.series.map((s, c) => s ? c : -1).filter(c => c >= 0);
     g.mx = g.series.map((s, c) => !s ? 1 : c === C.tank ? 60 : c === C.price ? Math.max(.05, ...s.slice(0, H)) : Math.max(.3, ...s.slice(0, H).map(Math.abs)));
-    g.now.tank = nv.tank; g.now.price = nv.price_live ?? nv.price; g.now.To = nv.t_out; g.now.flows = ((live || {}).energy || D.energy || {}).flows || null; g.now.hp = num(nv.hp_power_w) ? nv.hp_power_w / 1000 : null;
+    g.now.tank = nv.tank; g.now.price = nv.price_live ?? nv.price; g.now.To = nv.t_out; g.now.cop = nv.cop; g.now.flows = ((live || {}).energy || D.energy || {}).flows || null; g.now.hp = num(nv.hp_power_w) ? nv.hp_power_w / 1000 : null;
     const pr = g.w.price ? g.w.price.slice(0, H) : [.2]; let pl = Math.min(...pr), ph = Math.max(...pr); if (ph - pl < .06) { const c = (ph + pl) / 2; pl = c - .03; ph = c + .03; } g.pr = [pl, ph];
     const all = [...m.T, ...b.T].flat().filter(num); g.tr = [Math.min(13, Math.floor(Math.min(...all, 18)) - 1), Math.max(24, Math.ceil(Math.max(...all, 20)) + 1)];
 
@@ -191,8 +196,38 @@
     g.learn = zs.map(({ z }) => { const a = z.T || [], p = z.pred1 || []; const L = a.map((x, i) => ({ t: pt(i), m: x, p: p[i], ok: num(x) && num(p[i]), err: num(x) && num(p[i]) ? Math.abs(x - p[i]) : null })); return { L, n: L.filter(q => q.ok).length }; });
     return g;
   };
+  // ---------- where the heat in the house comes from and where it goes, in watts, per room.
+  // Right now these are HeatMind's own numbers; at other hours the learned model with the planned temperatures.
+  // What comes into a room and does not leave it stays in its air, floor and walls, so every room always closes.
+  X.KINDS = ["rad", "buf", "sun", "int", "odd", "wall", "roof", "vent", "ground", "store"];
+  X.heat = function (g, now, h, el) {                      // el: power of the heat pump (kW)
+    const m = g.m, HH = Math.min(H - 1, Math.floor(h)), pick = (a, r) => a[r][HH], T = r => m.kT[r][HH] ? now && num(g.now.T[r]) ? g.now.T[r] : pick(m.T, r) : null;
+    const To = now && num(g.now.To) ? g.now.To : g.w.To[HH], flow = (e, a, b) => now && num(e.flow) ? e.flow : num(a) && num(b) ? (e.ua || 0) * (a - b) : 0;
+    const pv = m.pv ? (now && g.now.flows && num(g.now.flows.solar) ? g.now.flows.solar / 1000 : m.pv[HH]) : 0, rest0 = m.rest && m.rest[NOW] > .02 ? clamp(m.rest[HH] / m.rest[NOW], .2, 5) : 1, low = Math.min(...g.rooms.map(r => r.fl)), T0r = g.rooms.map((_, r) => T(r));
+    const mass = q => (g.mass.find(d => d.id === q) || {}).T, base = g.rooms.filter(r => r.fl === low).length || 1, attic = num(g.attic) ? g.attic + (To - (num(g.now.To) ? g.now.To : To)) : To + 5, tm = g.mass[0] && num(g.mass[0].T) ? g.mass[0].T : 19;
+    const R = g.rooms.map((q, r) => {
+      const n = q.inputs, t = T0r[r], v = { rad: 0, buf: 0, sun: 0, int: 0, odd: 0, wall: 0, roof: 0, vent: 0, ground: 0, store: 0, near: 0 };
+      v.sun = now && num(n.zon) ? Math.max(0, n.zon) : g.sunAt(r, HH, pv);
+      const fix = num(n["constant (b)"]) ? n["constant (b)"] : 0, dev = num(n.intern) ? n.intern * rest0 : 0; v.int = Math.max(0, dev + fix); v.odd = Math.min(0, dev + fix) + (now && num(n["storing (Kalman)"]) ? n["storing (Kalman)"] : 0);
+      v.wall = -flow(g.out[r], t, To); v.roof = -g.up.filter(e => e.r === r).reduce((s, e) => s + flow(e, t, attic), 0);
+      if (num(n.ventilatie)) { const dn = (num(g.now.To) ? g.now.To : To) - (num(g.now.T[r]) ? g.now.T[r] : 20); v.vent = now || Math.abs(dn) < 1 || t === null ? n.ventilatie : n.ventilatie / dn * (To - t) * (g.Qv && g.Qv.v[NOW] > 1 ? clamp(g.Qv.v[HH] / g.Qv.v[NOW], 0, 6) : 1); }
+      if (q.fl === low) v.ground = -(now ? g.ground.flow : g.ground.ua * (tm - To)) / base;
+      v.rad = now ? Math.max(0, n.radiator || 0) : 0;
+      v.need = q.ctrl && t !== null ? Math.max(0, -(v.sun + v.int + v.wall + v.roof + v.vent + v.ground) + q.C * 1e6 * (m.T[r][Math.min(H, HH + 1)] - m.T[r][HH]) / HR) * (m.dem[r][HH] > .02 ? 1 : .35) : 0; return v; });
+    // the heat pump: what it draws, what it takes from the outside air, and what reaches the rooms
+    const cop = now && num(g.now.cop) && g.now.cop > 1 ? g.now.cop : m.cop && g.K.cop[HH] ? m.cop[HH] : null, water = !!(g.dhw && g.dhw.k[HH] && g.dhw.v[HH] > .5), sum = k => R.reduce((s, v) => s + v[k], 0), hp = { el: Math.max(0, el || 0) * 1000, cop, water: 0, pipe: 0, air: 0, q: 0, any: !!m.hp };
+    if (!now && hp.any) { const q = water ? 0 : hp.el > 60 ? hp.el * (cop || 3) : 0, n = sum("need"); R.forEach((v, r) => { v.rad = q * (n > 1 ? v.need / n : g.rooms[r].ctrl ? 1 / Math.max(1, g.rooms.filter(x => x.ctrl).length) : 0); }); }
+    const given = sum("rad"); hp.q = hp.any && cop ? hp.el * cop : given;
+    if (hp.any && cop) { if (hp.el < 60) hp.q = 0; if (given > hp.q) R.forEach(v => { v.buf = v.rad * (1 - hp.q / given); v.rad -= v.buf; }); else hp[water ? "water" : "pipe"] = hp.q - given; }      // radiators can give more than the heat pump makes: warm water from earlier
+    hp.air = hp.any ? Math.max(0, hp.q - hp.el) : 0;
+    // between the rooms, and what stays behind
+    const near = g.edges.map(e => { const w = flow(e, T0r[e.i], T0r[e.j]); R[e.i].near -= w; R[e.j].near += w; return { i: e.i, j: e.j, w }; });
+    R.forEach(v => { v.store = -(v.rad + v.buf + v.sun + v.int + v.odd + v.wall + v.roof + v.vent + v.ground + v.near); });
+    const tot = {}; for (const k of X.KINDS) tot[k] = { in: R.reduce((s, v) => s + Math.max(0, v[k]), 0), out: R.reduce((s, v) => s + Math.max(0, -v[k]), 0) };
+    return { R, hp, near, tot, pv, sun: tot.sun.in };
+  };
   // live.json: only what is true right now; the plan stays as it is
   X.live = function (g, live) { const nv = (live || {}).now_values || {}, nz = nv.zones || {}; g.live = live;
     g.rooms.forEach((r, i) => { const q = nz[r.id] || nz[r.name]; if (q && num(q.t)) g.now.T[i] = q.t; if (q && num(q.sp)) g.now.sp[i] = q.sp; });
-    if (num(nv.bat_soc) && g.cap) g.now.soc = nv.bat_soc / 100 * g.cap; if (num(nv.tank)) g.now.tank = nv.tank; if (num(nv.t_out)) g.now.To = nv.t_out; if (num(nv.hp_power_w)) g.now.hp = nv.hp_power_w / 1000; if (num(nv.price_live ?? nv.price)) g.now.price = nv.price_live ?? nv.price; if (live && live.energy) g.now.flows = live.energy.flows || g.now.flows; };
+    if (num(nv.bat_soc) && g.cap) g.now.soc = nv.bat_soc / 100 * g.cap; if (num(nv.tank)) g.now.tank = nv.tank; if (num(nv.t_out)) g.now.To = nv.t_out; if (num(nv.cop)) g.now.cop = nv.cop; if (num(nv.hp_power_w)) g.now.hp = nv.hp_power_w / 1000; if (num(nv.price_live ?? nv.price)) g.now.price = nv.price_live ?? nv.price; if (live && live.energy) g.now.flows = live.energy.flows || g.now.flows; };
 })();

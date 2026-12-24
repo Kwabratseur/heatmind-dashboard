@@ -112,13 +112,25 @@
     const rc = (r, e) => { const q = ROOMS[r], x = (q.x0 + q.x1) / 2, z = (q.z0 + q.z1) / 2; return [x * (1 + e * .85), .1 + q.fl * (2.7 + e * 2.4), z * (1 + e * .95)]; };
     const HUB = [5.4, .5, .3], DEV = { 0: [-9.6, 4.6, -7.4], 1: [2.6, WH + 1.3, 2.4], 2: [6.7, 1, -1], 3: [7.6, .8, 5.6], 4: [8.7, .9, -3.4], 5: [6.6, 1, 1.4] };
 
+    // ---------- the sun: one place in the sky, light through the windows onto the floors and on the panels
+    const SUNLIT = lin('#ffe9ae'), mixc = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+    const balance = g => { const n = isNow(g), h = n ? g.tn : g.t, el = Math.max(0, -power(g)[4]), key = [n, Math.floor(h), Math.round(el * 1000), Math.round(power(g)[1] * 1000), g.generated, g.now.T.join()].join('|'); if (g.hkey !== key) { g.hkey = key; g.heat = X.heat(g, n, h, el); } return g.heat; };
+    const disc = g => { const q = sky(g, g.t), f = clamp(q.f, 0, 1), up = Math.sin(Math.PI * f); return q.day ? [-13.5 + 27 * f, 5 + (TOP + g.e * LIFT * .9 - 2.6) * up, 1 + 2.4 * up] : [-13 + 26 * f, 4 + 8 * up, -12]; };      // in the south, where the panels look
+    // per room: the lit part of the floor. It lies away from the sun: in the morning to the west, in the evening to the east
+    function patches(g) {
+      const q = sky(g, g.t), B = balance(g); if (!q.day || !(B.sun > 5)) return null; const low = 1 - Math.sin(Math.PI * clamp(q.f, 0, 1));
+      return ROOMS.map((c, r) => { const W = B.R[r].sun; if (W < 5) return null; const w = c.x1 - c.x0 - .2, d = c.z1 - c.z0 - .2; return { W, I: clamp(Math.sqrt(W / 700), .15, 1), x: (.5 - q.f) * w * .55, z: -d * .08, a: w * .2, b: d * (.24 + .12 * low), k: (q.f - .5) * .9 }; });
+    }
+    const inPatch = (p, x, z) => Math.abs(z - p.z) < p.b && Math.abs(x - p.x - (z - p.z) * p.k) < p.a && Math.abs(x - p.x - (z - p.z) * p.k) > .06;      // with the shadow of a glazing bar
+    const sunny = g => g.m.pv ? clamp(power(g)[1] / g.mx[1], 0, 1) : 0;
+
     // ---------- rooms as a floor (temperature now) and a back wall (48 hours of temperature)
     const tl = (g, k, n) => g.tr[0] + (k + .5) * (g.tr[1] - g.tr[0]) / n;
     function rooms(Z, g, m, o = {}) {
-      const { S = 1, ox = 0, oy = 0, oz = 0, e = 0, cut = 99, half = -1 } = o, n = half < 0 ? KR : KR >> 1, nw = Math.round(n * .5), nf = n - nw, hh = hour(g), sp = (g.tr[1] - g.tr[0]) / nw, on1 = m.hp && m.hp[hh] > .06;
+      const { S = 1, ox = 0, oy = 0, oz = 0, e = 0, cut = 99, half = -1, sun = null } = o, n = half < 0 ? KR : KR >> 1, nw = Math.round(n * .5), nf = n - nw, hh = hour(g), sp = (g.tr[1] - g.tr[0]) / nw, on1 = m.hp && m.hp[hh] > .06;
       for (let r = 0; r < NR; r++) {
         const q = ROOMS[r], [cx, cy, cz] = rc(r, e), w = q.x1 - q.x0 - .2, d = q.z1 - q.z0 - .2, T = m === g.m ? temp(g, r) : tempIn(g, m, r), u = on1 ? m.dem[r][hh] : 0;
-        const nx = Math.max(1, Math.round(Math.sqrt(nf * H * w / d))), nz = Math.max(1, Math.floor(nf * H / nx)), wz = -d / 2, wh = 1.45, z0 = (q.z0 + q.z1) / 2, lit = g.sel && g.sel.g === 'R' && g.sel.a === r ? .1 : 0;
+        const nx = Math.max(1, Math.round(Math.sqrt(nf * H * w / d))), nz = Math.max(1, Math.floor(nf * H / nx)), wz = -d / 2, wh = 1.45, z0 = (q.z0 + q.z1) / 2, lit = g.sel && g.sel.g === 'R' && g.sel.a === r ? .1 : 0, sp1 = sun && sun[r];
         for (let h = 0; h < H; h++) {
           const th = m.T[r][h], wish = m.P[r] ? m.P[r][h] : null, now = h === hh, kn = m.kT[r][h];
           for (let j = 0; j < n; j++) {
@@ -131,7 +143,7 @@
             } else {
               const f = (j - nw) * H + h, ix = f % nx, iz = (f / nx) | 0, x = cx - w / 2 + (ix + .5) * w / nx, z = cz - d / 2 + (iz + .5) * d / nz, pipe = iz % 3 === 1 && u > .05;
               if (iz >= nz || z0 - d / 2 + (iz + .5) * d / nz > cut) Z.hide(i, x * S + ox, cy * S + oy, z * S + oz);
-              else Z.set(i, x * S + ox, (cy + .03) * S + oy, z * S + oz, w / nx * .95 * S, .14 * S, d / nz * .95 * S, tc(T + (pipe ? 1.6 * u : 0)), pipe ? .5 * u : lit, .93 + .07 * hash(f));
+              else { const lap = sp1 && inPatch(sp1, x - cx, z - cz); Z.set(i, x * S + ox, (cy + .03) * S + oy, z * S + oz, w / nx * .95 * S, .14 * S, d / nz * .95 * S, lap ? mixc(tc(T), SUNLIT, .45 + .5 * sp1.I) : tc(T + (pipe ? 1.6 * u : 0)), lap ? .25 + .75 * sp1.I : pipe ? .5 * u : lit, .93 + .07 * hash(f)); }
             }
           }
         }
@@ -196,8 +208,8 @@
     }
     // sun or moon at its real place; rain and snow only when the weather entity says so, and only for now
     function weatherGrains(Z, g, time, on) {
-      const n1 = Math.round(NW * .3), q = sky(g, g.t), sx = -13 + 26 * clamp(q.f, 0, 1), top = q.day ? 5 + 8 * clamp(Math.sin(Math.PI * q.f), 0, 1) : 4 + 8 * Math.sin(Math.PI * clamp(q.f, 0, 1)), wet = on && isNow(g) && !g.calm ? /snow|hail/.test(g.sky || '') ? 1 : /rain|pour/.test(g.sky || '') ? 2 : 0 : 0;
-      for (let k = 0; k < n1; k++) { const i = BW + k, y = 1 - 2 * (k + .5) / n1, r = Math.sqrt(1 - y * y), f = k * 2.39996, R = q.day ? 1.1 : .75; if (on) Z.set(i, sx + Math.cos(f) * r * R, top + y * R, -12 + Math.sin(f) * r * R, .3, .3, .3, q.day ? WARM : SNOW, q.day ? 1.6 : .7); else Z.hide(i, sx, top, -12); }
+      const n1 = Math.round(NW * .3), q = sky(g, g.t), [sx, top, sz] = disc(g), wet = on && isNow(g) && !g.calm ? /snow|hail/.test(g.sky || '') ? 1 : /rain|pour/.test(g.sky || '') ? 2 : 0 : 0;
+      for (let k = 0; k < n1; k++) { const i = BW + k, y = 1 - 2 * (k + .5) / n1, r = Math.sqrt(1 - y * y), f = k * 2.39996, R = q.day ? 1.1 : .75; if (on) Z.set(i, sx + Math.cos(f) * r * R, top + y * R, sz + Math.sin(f) * r * R, .3, .3, .3, q.day ? WARM : SNOW, q.day ? 1.6 : .7); else Z.hide(i, sx, top, sz); }
       for (let k = n1; k < NW; k++) { const i = BW + k, f = (hash(k) + time * (wet === 2 ? .8 : .09) * (.7 + .6 * hash(k + .2))) % 1, x = (hash(k + .7) - .5) * 27 + (wet === 1 ? Math.sin(time * .5 + k) * .5 : 0), z = (hash(k + .4) - .5) * 27, o = i * 11; if (!wet) { Z.hide(i, x, 12, z); continue; }
         const y = 13 - f * 13; if (y > Z.X[o + 1] + 5) { Z.set(i, x, y, z, 0, 0, 0, SNOW); Z.jump(i); } if (wet === 2) Z.set(i, x, y, z, .035, .5, .035, RAIN, .25, 1); else Z.set(i, x, y, z, .09, .09, .09, SNOW, .3, 1, time + k); }
     }
@@ -207,7 +219,7 @@
       for (let n = 0; n < NF; n++) {
         const p = (n / S) | 0, i = BF + n, q = paths[p]; if (!q || p >= P) { Z.hide(i, (hash(n) - .5) * 24, hash(n + .3) * 9, (hash(n + .6) - .5) * 18); continue; }
         const j = n % S, u = (j * .61803 + (calm ? 0 : time * q.v)) % 1, a = q.a, b = q.b, s = (hash(n) - .5) * q.w, s2 = (hash(n + .5) - .5) * q.w;
-        const y = a[1] + (b[1] - a[1]) * u + 4 * q.up * u * (1 - u) + s2, o = i * 11, x = a[0] + (b[0] - a[0]) * u + s, z = a[2] + (b[2] - a[2]) * u + s;
+        const o = i * 11; let x, y, z; if (q.f) { [x, y, z] = q.f(u); if (q.side) { const c = q.side(u), v = s2 / .3 * q.h; x += c[0] * v; y += c[1] * v; z += c[2] * v; if (c[1] > .5) z += q.w * .5; else y += .14; } else { y += s2 * 2 * q.h; z += q.w * .5; } } else { y = a[1] + (b[1] - a[1]) * u + 4 * q.up * u * (1 - u) + s2; x = a[0] + (b[0] - a[0]) * u + s; z = a[2] + (b[2] - a[2]) * u + s; }
         if (j >= Math.min(S, q.n)) { Z.hide(i, x, y, z); continue; }
         const sz = q.s * Math.min(1, Math.min(u, 1 - u) * 9);
         if (settled && u < .1 && Math.hypot(Z.X[o] - x, Z.X[o + 1] - y, Z.X[o + 2] - z) > 1.2) { Z.set(i, x, y, z, 0, 0, 0, q.c); Z.jump(i); }
@@ -259,15 +271,30 @@
       labels(g) { return PAN(g).map(([k, a], n) => { const [x, y] = this.cell(g, n), room = k === 'R'; return { id: 'p' + n, p: [x - 3, y + 1.75, .3], a: room ? ROOMS[a].name : CAR[a], b: g.tall ? '' : room ? deg(temp(g, a)) : carrierText(g, a, hour(g)).split(', ')[0], left: 1, pick: { g: k, a } }; }); },
     };
     const huis = {
-      id: 'huis', name: L('Huis', 'House'), house: 1, left: 170, text: L('Vloer: temperatuur nu. Achterwand: 48 uur temperatuur met de wens als witte lijn. Ring: de stroomprijs per uur. Tik een kamer aan om hem uit te vouwen.', 'Floor: temperature now. Back wall: 48 hours of temperature with the setpoint as a white line. Ring: the power price per hour. Tap a room to unfold it.'),
+      id: 'huis', name: L('Huis', 'House'), house: 1, left: 170, text: L('Vloer: temperatuur nu. Achterwand: 48 uur temperatuur met de wens als witte lijn. Ring: de stroomprijs per uur. Schijnt de zon, dan zie je haar stroom op het dak en haar warmte in elke kamer. Tik een kamer aan om hem uit te vouwen.', 'Floor: temperature now. Back wall: 48 hours of temperature with the setpoint as a white line. Ring: the power price per hour. When the sun shines you see its power on the roof and its heat in every room. Tap a room to unfold it.'),
       cam: g => ({ yaw: .52, pitch: .5, pts: [...circle(12, 0), ...box([-5, 5, 5, TOP + .1 + g.e * LIFT, -3, 3])] }),
-      lay(g, Z) { rooms(Z, g, g.m, { e: g.e, cut: g.cutz }); shell(Z, g, { e: g.e, cut: g.cutz }); garden(Z, g); devices(Z, g, g.m); timeRing(Z, g); },
+      open: g => clamp(Math.max(g.e * 5 - .4, g.cut * 6 - .1), 0, 1),
+      // the light itself: from the sun to the roof and, once the house is open, to the lit part of every floor
+      beams(g) {
+        const P = patches(g), s = sunny(g), A = disc(g), out = [], q = sky(g, g.t); if (!q.day) return out;
+        if (g.m.pv && s > .01 && g.cutz > 3.9) { const y = v => WH + .22 + v * 2.62 + g.e * LIFT, z = v => 3.95 - v * 3.95; out.push({ a: A, r: .8, q: [[-3.9, y(.12), z(.12)], [3.9, y(.12), z(.12)], [3.9, y(.88), z(.88)], [-3.9, y(.88), z(.88)]], o: .05 + .16 * s }); }
+        if (P) P.forEach((p, r) => { if (!p) return; const c = rc(r, g.e), at1 = (x, z) => [c[0] + p.x + x + z * p.k, c[1] + .12, c[2] + p.z + z]; if (ROOMS[r].z0 / 2 + ROOMS[r].z1 / 2 + p.z > g.cutz) return; out.push({ a: A, r: .5, q: [at1(-p.a, p.b), at1(p.a, p.b), at1(p.a, -p.b), at1(-p.a, -p.b)], o: this.open(g) * (.05 + .13 * p.I) }); });
+        return out; },
+      sunPaths(g) {
+        const P = patches(g), s = power(g)[1], A = disc(g), out = []; if (!sky(g, g.t).day) return out;
+        if (g.m.pv && s > .02 && g.cutz > 3.9) out.push(path(A, [0, WH + 1.7 + g.e * LIFT, 1.9], Math.min(110, 4 + s * 26), SUNLIT, { up: 0, w: 1.6, s: .12, v: .42, g: 1 }));
+        if (P && this.open(g) > .5) P.forEach((p, r) => { if (!p) return; const c = rc(r, g.e), f = [c[0] + p.x, c[1] + .15, c[2] + p.z], n = Math.min(70, 3 + p.W / 9);
+          out.push(path(A, f, n, SUNLIT, { up: 0, w: p.a * .9, s: .1, v: .42, g: 1 }), path(f, [c[0] + p.x * .4, c[1] + 2.1, c[2]], n * .8, tc(24.5), { up: 0, w: p.a * 1.7, s: .13, v: .3, g: .75 })); });      // light in, warmth up
+        return out; },
+      lay(g, Z) { rooms(Z, g, g.m, { e: g.e, cut: g.cutz, sun: patches(g) }); shell(Z, g, { e: g.e, cut: g.cutz }); garden(Z, g); devices(Z, g, g.m); timeRing(Z, g); },
       glass: g => ROOMS.map((q, r) => { const c = rc(r, g.e), h = 2.5; return { p: [c[0], c[1] + h / 2, c[2]], s: [q.x1 - q.x0 - .06, h, q.z1 - q.z0 - .06], o: Math.min(1, g.e * 4) * (g.cut < .02 ? 1 : .25), c: tempHex(temp(g, r)) }; }),
       paths(g) { const e = g.e, pos = r => { const c = rc(r, e); return [c[0], c[1] + 1, c[2]]; }, out = r => { const c = rc(r, e), s = c[0] < 0 ? -1 : 1; return [c[0] + s * (4.6 + e), c[1] + 2.1, c[2] - .5]; }, kit = Math.max(0, ROOMS.findIndex(q => q.kind === 'kitchen'));
-        return [...heatPaths(g, pos, out, [8.7, 1, -3.4], Math.min(1, .15 + e * 2.4)), ...elecPaths(g, c => c === 1 ? [2.6, WH + 1.3 + e * LIFT, 2.4] : c === 6 ? pos(kit) : DEV[c], HUB)]; },
+        return [...this.sunPaths(g), ...heatPaths(g, pos, out, [8.7, 1, -3.4], Math.min(1, .15 + e * 2.4)), ...elecPaths(g, c => c === 1 ? [2.6, WH + 1.3 + e * LIFT, 2.4] : c === 6 ? pos(kit) : DEV[c], HUB)]; },
       labels(g) { const m = g.m, h = hour(g), P = power(g), Q = ROOMS.map((q, r) => { const c = rc(r, g.e); return roomLabel(g, r, [c[0], c[1] + .25, c[2] + (q.z1 - q.z0) / 2 - .1]); }); if (g.e < .1 && g.cut < .02) Q.length = 0;
         const d = (c, p, t, a = CAR[c]) => g.series[c] && Q.push({ id: 'd' + c, p, a, b: t, pick: { g: 'C', a: c }, soft: 1 });
-        d(2, [6.8, 2.9, -1], m.soc ? `${nl(socOf(g) / g.cap * 100, 0)}%` : ''); d(4, [8.7, 2, -3.4], watt(-P[4])); d(5, [6.7, 2.6, 1.4], m.tank ? deg(isNow(g) && num(g.now.tank) ? g.now.tank : at(m.tank, g.t), 0) : ''); d(0, [-9.6, 7.4, -7.4], watt(Math.abs(P[0])), P[0] < -.005 ? L('Net, levert terug', 'Grid, exporting') : P[0] > .005 ? L('Net, koopt', 'Grid, buying') : CAR[0]); d(1, [0, TOP + .5 + g.e * LIFT, 0], watt(P[1]));
+        d(2, [6.8, 2.9, -1], m.soc ? `${nl(socOf(g) / g.cap * 100, 0)}%` : ''); d(4, [8.7, 2, -3.4], watt(-P[4])); d(5, [6.7, 2.6, 1.4], m.tank ? deg(isNow(g) && num(g.now.tank) ? g.now.tank : at(m.tank, g.t), 0) : ''); d(0, [-9.6, 7.4, -7.4], watt(Math.abs(P[0])), P[0] < -.005 ? L('Net, levert terug', 'Grid, exporting') : P[0] > .005 ? L('Net, koopt', 'Grid, buying') : CAR[0]); d(1, [0, TOP + .5 + g.e * LIFT, 0], watt(P[1]), P[1] > .005 ? L('Zon op het dak, stroom', 'Sun on the roof, power') : CAR[1]);
+        const S = patches(g); if (S && this.open(g) > .5) { const A = disc(g), tot = S.reduce((s, p) => s + (p ? p.W : 0), 0); Q.push({ id: 'zon', p: [A[0], A[1] - 1.7, A[2]], a: L('Zon door de ramen, warmte', 'Sun through the windows, heat'), b: watt(tot / 1000), soft: 1 });
+          S.forEach((p, r) => { if (!p || p.W < 25 || ROOMS[r].z1 > g.cutz) return; const c = rc(r, g.e); Q.push({ id: 'zr' + r, p: [c[0] + p.x, c[1] + .9, c[2] + p.z], a: L('zon', 'sun'), b: watt(p.W / 1000), soft: 1 }); }); }
         const pct = evPct(g); d(3, [7.6, 1.8, 6], P[3] < -.05 ? L('laadt ', 'charging ') + watt(-P[3]) : pct !== null ? nl(pct, 0) + '%' : '');
         if (g.attic !== null && isNow(g) && g.e > .1) Q.push({ id: 'da', p: [-3, WH + 1.2 + g.e * LIFT, 3], a: L('Zolder', 'Attic'), b: deg(g.attic), soft: 1 });
         if (g.w.price) { for (const q of [4, 20, 30, 42]) { const p = ringAt(q); Q.push({ id: 'q' + q, p: [p[0] * 1.06, pH(g, g.w.price[q]) * 1.95 + .5, p[2] * 1.06], a: clock(g, q), soft: 1 }); } const p = ringAt(h); Q.push({ id: 'qn', p: [p[0], pH(g, g.w.price[h]) * 1.95 + .6, p[2]], a: CAR[7], b: eur(g.w.price[h]), pick: { g: 'C', a: 7 } }); }
@@ -368,6 +395,7 @@
       id: 'warmte', name: L('Warmte', 'Heat'), left: 170, sky: ['#31585f', '#1b3237'], text: L('Zo ziet het rekenmodel het huis. Kamers zijn planeten met hun 48 uur rondom, de schijven zijn de vloeren en muren die warmte vasthouden, de baan eromheen is de buitenlucht. De stroompjes zijn watts volgens het model.', 'How the model sees the house. Rooms are planets carrying their 48 hours, the discs are the floors and walls that hold heat, the orbit is the outside air. The streams are watts according to the model.'),
       pos(r) { const c = rc(r, 0), one = ROOMS.filter(q => q.fl === ROOMS[r].fl).length === 1; return [one ? 0 : c[0] * 2.5, Y0 + 1.5 + ROOMS[r].fl * LV + (r % 2) * .5, one ? 0 : c[2] * 2.3]; }, rad: r => clamp(.95 * Math.cbrt(ROOMS[r].C / 1.2), .7, 1.5),
       disc: m => [0, Y0 - .35 + m.fl * LV, 0], topY: () => Y0 + FL * LV + 1,
+      sunAt(g) { return [-9 + 18 * clamp(sky(g, g.t).f, 0, 1), this.topY() + 1.2, -4]; },
       cam() { return { yaw: .35, pitch: .3, pts: [...circle(12.4, 1), ...box([-2, 2, this.topY() + 1, this.topY() + 1.6, -1, 1])] }; },
       lay(g, Z) {
         const m = g.m, hh = hour(g), spin = g.t / H * PI2;
@@ -382,10 +410,138 @@
       },
       paths(g) {
         const o = { w: .3, up: .35 }, now = isNow(g), P = heatPaths(g, r => this.pos(r), r => { const p = this.pos(r), d = Math.hypot(p[0], p[2]); return d < .1 ? [r % 2 ? 11.8 : -11.8, 1, 0] : [p[0] * 11.8 / d, 1, p[2] * 11.8 / d]; }, [0, -.6, 7.4], 1.25, o);
+        const B = balance(g); if (B.sun > 5) for (let r = 0; r < NR; r++) if (B.R[r].sun > 5) P.push(path(this.sunAt(g), this.pos(r), 3 + B.R[r].sun / 6, CC[1], { ...o, up: .2, v: .3, s: .13, g: 1 }));
         if (now) { for (const e of g.floor) { const d = g.mass.find(q => q.id === e.m), p = this.pos(e.r); if (d && e.flow) P.push(swap(p, [p[0] * .8, this.disc(d)[1], p[2] * .8], e.flow, 4 + Math.abs(e.flow) / 5, tc(temp(g, e.r)), { ...o, up: 0, s: .12 })); }
           for (const e of g.up) if (e.flow) P.push(swap(this.pos(e.r), e.to === 'attic' ? [0, this.topY(), 0] : [0, -1.5, 0], e.flow, 4 + Math.abs(e.flow) / 6, oc(num(g.attic) ? g.attic : 8), { ...o, s: .1 })); }
         return P; },
-      labels(g) { return [...ROOMS.map((q, r) => { const p = this.pos(r); return roomLabel(g, r, [p[0], p[1] + this.rad(r) + .45, p[2]]); }), ...(g.m.hp ? [{ id: 'whp', p: [0, .7, 7.4], a: CAR[4], b: watt(-power(g)[4]), pick: { g: 'C', a: 4 } }] : []), { id: 'wto', p: [-11.6, 1.9, 3], a: L('Buiten', 'Outside'), b: deg(isNow(g) && num(g.now.To) ? g.now.To : at(g.w.To, g.t)) }, ...(isNow(g) ? g.mass.map(d => ({ id: 'wm' + d.id, p: [6.2, this.disc(d)[1], 1.5], left: 1, a: TR(d.name || L('Vloer', 'Floor')), b: deg(d.T), soft: 1 })) : []), ...(isNow(g) && g.attic !== null ? [{ id: 'wat', p: [0, this.topY() + .5, 0], a: L('Zolder', 'Attic'), b: deg(g.attic), soft: 1 }] : [])]; },
+      labels(g) { return [...ROOMS.map((q, r) => { const p = this.pos(r); return roomLabel(g, r, [p[0], p[1] + this.rad(r) + .45, p[2]]); }), ...(g.m.hp ? [{ id: 'whp', p: [0, .7, 7.4], a: CAR[4], b: watt(-power(g)[4]), pick: { g: 'C', a: 4 } }] : []), ...(balance(g).sun > 5 ? [{ id: 'wzo', p: this.sunAt(g), a: L('Zon door de ramen', 'Sun through the windows'), b: watt(g.heat.sun / 1000) }] : []), { id: 'wto', p: [-11.6, 1.9, 3], a: L('Buiten', 'Outside'), b: deg(isNow(g) && num(g.now.To) ? g.now.To : at(g.w.To, g.t)) }, ...(isNow(g) ? g.mass.map(d => ({ id: 'wm' + d.id, p: [6.2, this.disc(d)[1], 1.5], left: 1, a: TR(d.name || L('Vloer', 'Floor')), b: deg(d.T), soft: 1 })) : []), ...(isNow(g) && g.attic !== null ? [{ id: 'wat', p: [0, this.topY() + .5, 0], a: L('Zolder', 'Attic'), b: deg(g.attic), soft: 1 }] : [])]; },
+    };
+    // ---------- power and heat as one Sankey: one scale, and the third dimension joins the two. Every band is as wide as its watts;
+    // where it turns, climbs or folds, power becomes heat: in the heat pump, in the panels and windows, in the devices
+    const KN = { rad: [L('Verwarming', 'Heating'), 0], buf: [L('Warm water in de leidingen', 'Warm water in the pipes'), 0], sun: [L('Zon door de ramen', 'Sun through the windows'), 0], int: [L('Mensen en apparaten', 'People and devices'), 0], odd: [L('Onverklaard', 'Unexplained'), L('Onverklaard', 'Unexplained')], wall: [L('Van buiten', 'From outside'), L('Gevel en ramen', 'Walls and windows')], roof: [L('Van het dak', 'From the roof'), L('Dak', 'Roof')],
+      vent: [L('Warme buitenlucht', 'Warm fresh air'), L('Ventilatie', 'Ventilation')], ground: [L('Uit de grond', 'From the ground'), L('Grond', 'Ground')], store: [L('Uit vloeren en muren', 'From floors and walls'), L('In vloeren en muren', 'Into floors and walls')] };
+    const KC1 = { rad: CC[4], buf: lin('#c9764f'), sun: CC[1], int: CC[6], odd: DIM, wall: lin('#8fb6c9'), roof: lin('#7f9aa8'), vent: lin('#bcd3d6'), ground: lin('#a08a6a'), store: lin('#c9a98a') };
+    const SRC = { 1: L('Zon op het dak', 'Sun on the roof'), 0: L('Van het net', 'From the grid'), 2: L('Uit de accu', 'From the battery') }, USE = { 0: L('Terug naar het net', 'Back to the grid'), 2: L('In de accu', 'Into the battery'), 3: CAR[3], 4: CAR[4], 6: CAR[6] };
+    const own = new Int16Array(N).fill(-1), STEPS = [1, 1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48], MIN = 6, UP = [0, 1, 0], XX = [1, 0, 0], ZZ = [0, 0, 1], add = (a, b, f = 1) => [a[0] + b[0] * f, a[1] + b[1] * f, a[2] + b[2] * f];
+    // the numbers of this moment
+    function watts(g) {
+      const B = balance(g), P = power(g).map(x => x * 1000), src = { 1: Math.max(0, P[1]), 0: Math.max(0, P[0]), 2: Math.max(0, P[2]) }, use = { 4: Math.max(0, -P[4]), 3: Math.max(0, -P[3]), 2: Math.max(0, -P[2]), 0: Math.max(0, -P[0]), 6: 0 };
+      use[6] = src[0] + src[1] + src[2] - use[4] - use[3] - use[2] - use[0]; if (use[6] < 0) { src[0] -= use[6]; use[6] = 0; }      // the household takes what is left over
+      const eT = src[0] + src[1] + src[2], hT = X.KINDS.reduce((s, k) => s + B.tot[k].in, 0) + B.hp.pipe + B.hp.water, step = STEPS.find(q => q * 1000 >= Math.max(eT, hT)) || Math.ceil(Math.max(eT, hT) / 1000);
+      const extra = [['pipe', B.hp.pipe, L('Leidingen', 'Pipes'), DIM], ['water', B.hp.water, L('Warm water', 'Hot water'), tc(24)]].filter(e => e[1] > MIN), rad = B.tot.rad.in + B.hp.pipe + B.hp.water;
+      return { B, src, use, eT, step, extra, heatIn: k => k === 'rad' ? rad : B.tot[k].in, day: sky(g, g.t).day };
+    }
+    // a board: stacks of nodes, each with a place, the direction its bands run in and the direction they are stacked in
+    function board(g, W, sc) {
+      const M = { ...W, sc, nodes: {}, bands: [], near: [], plates: [], disc: null };
+      M.stack = (list, p, o = {}) => { let q = p; const up = o.up || UP; for (const n of list) { Object.assign(n, { h: Math.max(.05, n.W * sc), p: q, up, dir: o.dir || XX, th: o.th || .9, i: 0, o: 0, back: 0, col: n.col || CREAM }); q = add(q, up, n.h + (n.gap ?? o.gap ?? .42)); M.nodes[n.id] = n; } return M; };
+      M.end = (n, side, w) => { const at1 = n[side] + w / 2; n[side] += w; return add(add(side === 'o' && n.po || n.p, n.up, at1), n.dir, side === 'o' ? .16 : -.16); };
+      M.band = (a, b, w0, col, o = {}) => { const A = M.nodes[a], C = M.nodes[b]; if (!C || !(w0 > 2) || !A && !o.from) return; const w = w0 * sc, side = o.side || 'i', p = A ? M.end(A, 'o', w) : o.from, q = M.end(C, side, w);
+        M.bands.push({ a, b, W: w0, w: Math.max(.035, w), p, q, up0: A ? A.up : o.up || C.up, up1: C.up, d0: A ? A.dir : o.dir || C.dir, d1: C.dir, col, own: o.own, fade: o.fade }); };
+      return M;
+    }
+    const elecIn = M => [1, 0, 2].filter(c => M.src[c] > MIN).map(c => ({ id: 's' + c, W: M.src[c], name: SRC[c], col: CC[c], c })), elecOut = (M, order) => order.filter(c => M.use[c] > MIN).map(c => ({ id: 'u' + c, W: M.use[c], name: USE[c], col: CC[c], c })), fuse = M => [{ id: 'bus', W: M.eT, name: L('Meterkast', 'Fuse box'), col: CREAM }];
+    const heatIn = (M, order) => order.filter(k => M.heatIn(k) > MIN).map(k => ({ id: 'l' + k, W: M.heatIn(k), name: k === 'rad' && M.B.hp.any ? L('Warmte uit de warmtepomp', 'Heat from the heat pump') : KN[k][0], col: KC1[k], k })), heatOut = (M, order) => [...M.extra.map(e => ({ id: 'o' + e[0], W: e[1], name: e[2], col: e[3], k: e[0] })), ...order.filter(k => M.B.tot[k].out > MIN).map(k => ({ id: 'o' + k, W: M.B.tot[k].out, name: KN[k][1], col: KC1[k], k }))];
+    const roomNodes = (g, M, gaps) => { const l = ROOMS.map((_, r) => { const v = M.B.R[r]; let i = 0, o = 0; for (const k of X.KINDS) { if (v[k] > 0) i += v[k]; else o -= v[k]; } for (const e of M.B.near) { const w = e.i === r ? -e.w : e.j === r ? e.w : 0; if (w > 0) i += w; else o -= w; } return { id: 'r' + r, W: Math.max(i, o), name: ROOMS[r].name, col: tc(temp(g, r)), r }; }).sort((a, b) => ROOMS[a.r].fl - ROOMS[b.r].fl || a.r - b.r), rest = gaps - l.reduce((s, n) => s + Math.max(.05, n.W * M.sc), 0); l.forEach(n => { n.gap = clamp(rest / Math.max(1, NR - 1), .14, .9); }); return l; };
+    // the bands every layout shares; o: where the outside air comes from, which grains the rooms may use, one house or separate rooms
+    function connect(g, M, o) {
+      const { B, nodes } = M, mine = o.own || ((k, r) => ['R', r]);
+      for (const c of [1, 0, 2]) M.band('s' + c, 'bus', M.src[c], CC[c], { own: ['C', c] });
+      for (const c of o.order) M.band('bus', 'u' + c, M.use[c], CC[c], { own: ['C', c] });
+      if (M.disc) { M.band('zon', 's1', M.src[1], SUNLIT, { from: M.disc, own: ['C', 7], side: 'i' }); M.band('zon', 'lsun', B.tot.sun.in, CC[1], { from: M.disc, own: ['C', 1] }); }
+      const hp = nodes.lrad; if (B.hp.any && hp) { M.band('u4', 'lrad', Math.min(B.hp.el, hp.W), CC[4], { own: ['C', 4] }); if (B.hp.air > MIN) M.band('lucht', 'lrad', Math.min(B.hp.air, hp.W), oc(at(g.w.To, g.t)), { from: o.air, dir: o.airDir, own: ['C', 5] }); }
+      if (nodes.lint) M.band('u6', 'lint', Math.min(M.use[6], B.tot.int.in), CC[6], { own: ['C', 6] });
+      for (const e of M.extra) M.band('lrad', 'o' + e[0], e[1], e[3], { own: ['D'] });
+      const L1 = Object.values(nodes).filter(n => n.id[0] === 'l').map(n => n.k), O1 = Object.values(nodes).filter(n => n.id[0] === 'o' && B.tot[n.k]).map(n => n.k), Rr = Object.values(nodes).filter(n => n.r !== undefined).map(n => n.r);
+      if (nodes.huis) { for (const k of L1) M.band('l' + k, 'huis', nodes['l' + k].W - (k === 'rad' ? B.hp.pipe + B.hp.water : 0), KC1[k], { own: ['C', { rad: 3, sun: 7, int: 0 }[k] ?? 6], fade: .5 }); for (const k of O1) M.band('huis', 'o' + k, nodes['o' + k].W, KC1[k], { own: ['R', O1.indexOf(k) % NR], fade: .5 }); return M; }
+      for (const k of L1) for (const r of Rr) if (B.R[r][k] > 2) M.band('l' + k, 'r' + r, B.R[r][k], KC1[k], { own: mine(k, r) });
+      for (const k of O1) for (const r of Rr) if (B.R[r][k] < -2) M.band('r' + r, 'o' + k, -B.R[r][k], mixc(tc(temp(g, r)), KC1[k], .45), { own: mine(k, r) });
+      M.near = B.near.filter(e => Math.abs(e.w) > 8).map(e => ({ a: e.w > 0 ? e.i : e.j, b: e.w > 0 ? e.j : e.i, W: Math.abs(e.w) })); return M;
+    }
+    const IN = ['store', 'odd', 'ground', 'vent', 'roof', 'wall', 'int', 'buf', 'rad', 'sun'], OUT = ['ground', 'store', 'odd', 'vent', 'wall', 'roof'], sunOn = (M, p) => { M.disc = M.day && (M.src[1] > MIN || M.B.sun > MIN) ? p : null; };
+    const KINDS1 = {
+      // A: two boards, power in front and heat behind it
+      lagen: { name: L('Lagen', 'Layers'), text: L('Vooraan loopt de stroom, erachter en hoger de warmte.', 'Power runs in front, heat behind and higher.'),
+        cam: t => t ? { yaw: .16, pitch: .2, pts: box([-7.6, 7.6, 0, 17, -3, 3]) } : { yaw: .24, pitch: .27, pts: [...box([-12.4, -.5, 0, 5.6, 3, 4.2]), ...box([.5, 14.4, 2, 8.6, -4.4, -3]), [-4, 9.4, -2]] },
+        make(g, W) { const t = g.tall, M = board(g, W, (t ? 5.4 : 4.4) / W.step / 1000), YW = t ? 9.2 : 2.6, order = [0, 2, 3, 6, 4];
+          M.stack(elecIn(M), [t ? -5.4 : -10.8, .25, 3.6]).stack(fuse(M), [t ? -1.4 : -6.6, .45, 3.6]).stack(elecOut(M, order), [t ? 2.8 : -1.6, .25, 3.6]);
+          M.stack(heatIn(M, IN), [t ? -5.2 : 1.4, YW, -3.6]).stack(roomNodes(g, M, t ? 6.8 : 6), [t ? .2 : 6.4, YW, -3.6]).stack(heatOut(M, OUT), [t ? 5 : 11.4, YW, -3.6]);
+          M.plates = t ? [[-6.1, 3.5, .13, 3.6, 1.7], [-5.9, 5.7, YW - .12, -3.6, 1.7]] : [[-13, -.9, .13, 3.6, 1.7], [.7, 12.1, YW - .12, -3.6, 1.7]]; sunOn(M, t ? [-3.6, 5.9, 3] : [-4.4, 8.6, -2.6]); M.rule = [t ? -6.6 : -12.4, .25, 3.6];
+          return connect(g, M, { order, air: t ? [-5.6, YW - 2.4, -11] : [-2.6, YW + 1.2, -10.5] }); } },
+      // B: power stands, heat lies: each band turns a quarter where it becomes heat
+      kwart: { name: L('Kwartslag', 'Quarter turn'), text: L('Stroom staat rechtop, warmte ligt plat. Wordt stroom warmte, dan draait de band een kwartslag.', 'Power stands upright, heat lies flat. Where power becomes heat, the band turns a quarter.'),
+        cam: t => t ? { yaw: -1.46, pitch: .9, pts: box([-9.9, 9, 0, 1, -4.9, 4.9]) } : { yaw: .16, pitch: .6, pts: [...box([-13, 14, 0, .6, -4.6, 4.8]), [-12.5, 5.4, 0], [-4, 6, -4]] },
+        make(g, W) { const t = g.tall, M = board(g, W, 4.4 / W.step / 1000), order = [4, 6, 3, 2, 0], y = .32, lie = { up: ZZ, th: .34, gap: .5 }, el = t ? { up: ZZ, th: .34 } : {}, mid = (l, gap) => -(l.reduce((s, n) => s + Math.max(.05, n.W * M.sc) + (n.gap ?? gap), 0) - (l[l.length - 1]?.gap ?? gap)) / 2;
+          const A = elecIn(M), U = elecOut(M, order), S = heatIn(M, ['sun', 'rad', 'buf', 'int', 'wall', 'roof', 'vent', 'ground', 'odd', 'store']), R1 = roomNodes(g, M, 8), O = heatOut(M, ['roof', 'wall', 'vent', 'store', 'odd', 'ground']);
+          M.stack(A, t ? [-9.2, y, mid(A, .42)] : [-12.4, .25, .4], el).stack(fuse(M), t ? [-6.6, y, -M.eT * M.sc / 2] : [-8.4, .25, .4], el).stack(U, t ? [-3.9, y, mid(U, .42)] : [-4.4, .25, .4], el).stack(S, [t ? .2 : .8, y, mid(S, .5)], lie).stack(R1, [t ? 4.1 : 6.2, y, mid(R1, .5)], lie).stack(O, [t ? 7.8 : 11.6, y, mid(O, .5)], lie);
+          M.plates = t ? [[-9.8, -3.3, .08, 0, 7], [-.4, 8.4, .08, 0, 9]] : [[-14, -3.8, .13, .4, 1.7], [.2, 12.2, .08, 0, 9.4]]; sunOn(M, t ? [-5.6, 1.6, -4.4] : [-4.6, 5.6, -6]); M.rule = t ? [-9.4, .2, 3] : [-13.7, .25, .4];
+          return connect(g, M, { order, air: t ? [-3.6, 1, 4.6] : [-3, 2.4, -9.5], airDir: XX }); } },
+      // C: the bands run through the rooms where they really are
+      huis: { name: L('Kamers', 'Rooms'), text: L('De banden lopen door de kamers op hun echte plek in het huis: links komt alles binnen, rechts gaat het naar buiten.', 'The bands run through the rooms at their real place in the house: everything comes in on the left and leaves on the right.'),
+        cam: t => t ? { yaw: .3, pitch: .26, pts: box([-7.6, 7.4, 0, 14.6, -3, 3]) } : { yaw: .3, pitch: .32, pts: [...box([-14, -5, 0, 5, 3.4, 4.6]), ...box([-5, 14.6, .6, 9, -3.4, 3.4])] },
+        house: t => t ? { S: .52, e: .42, ox: .6, oy: 9, oz: -1 } : { S: .78, e: .55, ox: 4.3, oy: .7, oz: 0 },
+        make(g, W) { const t = g.tall, M = board(g, W, (t ? 4.6 : 4.2) / W.step / 1000), order = [0, 2, 3, 6, 4], Q = this.house(t), y0 = t ? 8.6 : 1.6;
+          M.stack(elecIn(M), [t ? -5.4 : -13.2, .25, 4]).stack(fuse(M), [t ? -1.4 : -10.2, .45, 4]).stack(elecOut(M, order), [t ? 2.8 : -7, .25, 4]).stack(heatIn(M, IN), [t ? -5.8 : -4.2, y0, 0]).stack(heatOut(M, OUT), [t ? 5.6 : 12.4, y0, 0]);
+          roomNodes(g, M, 6).forEach(n => { const q = ROOMS[n.r], c = rc(n.r, Q.e), w = (q.x1 - q.x0 - .2) / 2, d = (q.z1 - q.z0) / 2; M.stack([n], [(c[0] - w) * Q.S + Q.ox, (c[1] + .3) * Q.S + Q.oy, (c[2] + d * .3) * Q.S + Q.oz], { th: .5 }); n.po = [(c[0] + w) * Q.S + Q.ox, n.p[1], n.p[2]]; });
+          M.plates = [[t ? -6.1 : -15, t ? 3.5 : -6.3, .13, 4, 1.7]]; sunOn(M, t ? [-3.6, 5.9, 3.4] : [-6.4, 7.9, 1]); M.rule = [t ? -6.6 : -14.4, .25, 4];
+          return connect(g, M, { order, air: t ? [-6.4, y0 - 2.2, -9] : [-7.4, y0 + 1.4, -8], own: k => [['C', { rad: 4, sun: 1, int: 6, buf: 5, roof: 3, vent: 7, ground: 0, odd: 0 }[k]], ['D']][k === 'wall' || k === 'store' ? 1 : 0] }); } },
+      // D: the Sankey of the house page, with the power behind it: it comes towards you and folds into the heat
+      klassiek: { name: L('Origineel', 'Original'), text: L('De Sankey van de huispagina: links wat het huis verwarmt, rechts waar het heen gaat. De stroom komt van achteren en vouwt om tot warmte.', 'The Sankey of the house page: on the left what heats the house, on the right where it goes. Power comes from behind and folds into heat.'),
+        cam: t => t ? { yaw: -.12, pitch: .66, pts: [...box([-7.2, 7.2, 0, 6.2, 0, 1]), ...box([-6, 4, 0, .6, -17, -16])] } : { yaw: -.62, pitch: .3, pts: [...box([-5.5, 13.8, 0, 6.4, -.5, .5]), ...box([-9, -8, 0, 5, -12.6, -12]), [-3.4, 8.4, -4.5]] },
+        make(g, W) { const t = g.tall, M = board(g, W, 4.4 / W.step / 1000), order = [4, 6, 3, 2, 0], net1 = k => M.B.tot[k].in - M.B.tot[k].out; M.B = { ...M.B, tot: { ...M.B.tot } }; for (const k of ['store', 'odd', 'wall', 'roof', 'vent', 'ground']) { const w = net1(k); M.B.tot[k] = { in: Math.max(0, w), out: Math.max(0, -w) }; }      // one house: only what is left after exchange between rooms
+          const S = heatIn(M, IN), O = heatOut(M, OUT), by = (a, b) => (a.k === 'store' ? 1 : 0) - (b.k === 'store' ? 1 : 0) || a.W - b.W; S.sort((a, b) => -by(a, b)).sort((a, b) => (a.k === 'store' ? 1 : 0) - (b.k === 'store' ? 1 : 0)); S.reverse(); O.sort(by); O.sort((a, b) => (b.k === 'store' ? 1 : 0) - (a.k === 'store' ? 1 : 0));
+          const inn = S.reduce((s, n) => s + n.W, 0) - M.B.hp.pipe - M.B.hp.water, el = t ? { up: XX, dir: ZZ, th: .34 } : { dir: ZZ }, X1 = t ? -5 : -4.6, x = t ? -5 : -8;
+          M.stack(elecIn(M), [x, .3, t ? -16.5 : -12.6], el).stack(fuse(M), [x, .3, t ? -12 : -8.8], el).stack(elecOut(M, order), [x, .3, t ? -7 : -4.6], el).stack(S, [X1, .3, 0], { gap: .5 }).stack([{ id: 'huis', W: inn, name: L('Huis', 'House'), col: CC[4] }], [t ? .3 : 2.6, .7, 0]).stack(O, [t ? 5.2 : 9.4, .3, 0], { gap: .4 });
+          M.plates = [[X1 - .7, (t ? 5.2 : 9.4) + .7, .18, 0, 1.7]]; M.plates.push(t ? [-5.6, 2.6, .1, -11.7, 11] : [x - .85, x + .85, .18, -8.6, 9.4]); sunOn(M, t ? [2.6, 3.4, -13] : [-3.4, 7.7, -4.5]); M.rule = t ? [6, .3, 0] : [11.4, .3, 0];
+          return connect(g, M, { order, air: t ? [-6.9, 1.6, -5] : [-9.4, 5.6, 3.4], airDir: t ? ZZ : XX }); } },
+    };
+    const energie = {
+      id: 'energie', name: L('Energie', 'Energy'), kind: 'lagen', KINDS: KINDS1, need: g => g.rooms.some(r => Object.keys(r.inputs).length) && EL.length > 1, sky: ['#2c5a62', '#16343a'], top: 176,
+      get text() { return L('Stroom en warmte in één beeld, op dezelfde schaal. ', 'Power and heat in one picture, on the same scale. ') + KINDS1[this.kind].text; },
+      cam(g) { return KINDS1[this.kind].cam(g.tall); },
+      build(g) { balance(g); const key = g.hkey + g.tall + this.kind; if (this.key !== key) { this.key = key; this.net = KINDS1[this.kind].make(g, watts(g)); } return this.net; },
+      // a smooth line that leaves and arrives in the direction of its nodes
+      line(b) { const k = Math.hypot(b.q[0] - b.p[0], b.q[1] - b.p[1], b.q[2] - b.p[2]) * .5, A = b.p, D1 = b.q, B1 = add(A, b.d0, k), C1 = add(D1, b.d1, -k); return u => { const v = 1 - u, a = v * v * v, c = 3 * v * v * u, d = 3 * v * u * u, e = u * u * u; return [0, 1, 2].map(j => a * A[j] + c * B1[j] + d * C1[j] + e * D1[j]); }; },
+      side(b, u) { const s = u * u * (3 - 2 * u), c = [0, 1, 2].map(j => b.up0[j] * (1 - s) + b.up1[j] * s), n = Math.hypot(...c) || 1; return c.map(v => v / n); },
+      lay(g, Z) {
+        const M = this.build(g), V1 = KINDS1[this.kind], pools = {}, ids = Object.keys(M.nodes), put = (k, w, f) => (pools[k] = pools[k] || []).push([w, f]); own.fill(-1);
+        M.bands.forEach((b, n) => { const f = this.line(b); let len = 0, a = f(0); for (let j = 1; j <= 12; j++) { const c = f(j / 12); len += Math.hypot(c[0] - a[0], c[1] - a[1], c[2] - a[2]); a = c; } b.L = len;
+          put(b.own.join(''), len * Math.max(.09, b.w), (i0, c) => { const rows = clamp(Math.round(Math.sqrt(c * b.w / len * .8)), 1, 40), cols = Math.max(2, Math.floor(c / rows)), t1 = b.w / rows;
+            for (let k = 0; k < cols; k++) { const p = f(k / cols), q = f((k + 1) / cols), dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], u = (k + .5) / cols, s = this.side(b, u), yaw = Math.atan2(-dz, dx), hor = Math.hypot(dx, dz), flat = Math.hypot(s[0], s[2]), dim = b.fade ? 1 - (1 - b.fade) * (b.a === 'huis' ? u : .5 * u) : 1;
+              for (let r = 0; r < rows; r++) { const i = i0 + k * rows + r, v = ((r + .5) / rows - .5) * b.w; own[i] = n; Z.set(i, (p[0] + q[0]) / 2 + s[0] * v, (p[1] + q[1]) / 2 + s[1] * v, (p[2] + q[2]) / 2 + s[2] * v, hor * 1.05 + .02, t1 * .95 * Math.abs(s[1]) + .15 * flat + Math.min(Math.abs(dy) * .9, .35) * (rows < 4 ? 1 : .5), t1 * .95 * flat + .15 * Math.abs(s[1]), b.col, .06, (.78 + .16 * hash(i)) * dim, yaw); } }
+            for (let j = cols * rows; j < c; j++) { const e = f(1); Z.hide(i0 + j, e[0], e[1], e[2]); } }); });
+        // the nodes: a bar across the bands, with the lying ones on their side
+        const bar = (n, o) => put(o, Math.max(.25, n.h * .5), (i0, c) => { const rows = Math.max(1, Math.min(c >> 1, Math.round(Math.sqrt(c * n.h / .7)))), per = Math.max(1, Math.floor(c / rows)), id = 1000 + ids.indexOf(n.id), yaw = Math.atan2(-n.dir[2], n.dir[0]), lie = n.up[1] < .5, cr = lie ? UP : [-n.dir[2], 0, n.dir[0]];
+          for (let j = 0; j < c; j++) { const r = (j / per) | 0, q = j % per; if (r >= rows) { Z.hide(i0 + j, ...n.p); continue; } own[i0 + j] = n.id ? id : -1; const p = add(add(n.po && r % 2 ? n.po : n.p, n.up, (r + .5) * n.h / rows), cr, ((q + .5) / per - .5) * n.th); Z.set(i0 + j, p[0], p[1], p[2], .3, lie ? n.th / per * .97 : n.h / rows * .97 * (n.po ? 1.9 : 1), lie ? n.h / rows * .97 : n.th / per * .97, n.col, .3, 1, yaw); } });
+        const inHouse = !!V1.house; for (const n of Object.values(M.nodes)) bar(n, n.r !== undefined && !inHouse ? 'R' + n.r : 'D');
+        for (const [x0, x1, y, z, d] of M.plates) put('D', 10, (i0, c) => { const nx = Math.max(1, Math.round(Math.sqrt(c * (x1 - x0) / d))), nz = Math.max(1, Math.floor(c / nx)); for (let j = 0; j < c; j++) { const a = j % nx, b = (j / nx) | 0; if (b >= nz) { Z.hide(i0 + j, x0, y, z); continue; } Z.set(i0 + j, x0 + (a + .5) * (x1 - x0) / nx, y - .06, z + ((b + .5) / nz - .5) * d, (x1 - x0) / nx * .98, .12, d / nz * .98, (a + b) % 2 ? PLATE : PLATE2, 0, .9); } });
+        const kw = this.unit(M); bar({ id: '', p: M.rule, up: UP, dir: XX, th: .5, h: M.sc * 1000 * kw, col: WHITE }, 'D');
+        if (M.disc) put('C7', .8, (i0, c) => { for (let k = 0; k < c; k++) { const y = 1 - 2 * (k + .5) / c, r = Math.sqrt(1 - y * y), f = k * 2.39996; Z.set(i0 + k, M.disc[0] + Math.cos(f) * r * .85, M.disc[1] + y * .85, M.disc[2] + Math.sin(f) * r * .85, .24, .24, .24, WARM, 1.5); } });
+        if (inHouse) rooms(Z, g, g.m, V1.house(g.tall));
+        const groups = [...(inHouse ? [] : ROOMS.map((_, r) => ['R' + r, iR(r, 0, 0), H * KR])), ...[0, 1, 2, 3, 4, 5, 6, 7].map(c => ['C' + c, BC + c * NC, NC]), ['D', BD, ND]];
+        for (const [k, i0, n] of groups) { const list = pools[k] || [], tot = list.reduce((s, q) => s + q[0], 0), end = i0 + n; let i = i0; list.forEach(([w, f], j) => { const c = Math.min(end - i, j === list.length - 1 ? end - i : Math.max(4, Math.floor(n * w / tot))); if (c > 0) f(i, c); i += c; }); for (; i < end; i++) Z.hide(i, 0, 1, 0); }
+      },
+      unit: M => M.step >= 24 ? 10 : M.step >= 12 ? 5 : M.step >= 3 ? 1 : .5,
+      paths(g) {
+        const M = this.build(g), out = [], big = [...M.bands].sort((a, b) => b.W - a.W).slice(0, small ? 26 : 56);
+        for (const b of big) { const f = this.line(b), lie = b.up1[1] < .5; out.push({ f, a: b.p, b: b.q, up: 0, n: Math.round(clamp(5 + b.W * M.sc * 24, 5, 110)), c: mixc(b.col, CREAM, .55), v: clamp(.12 + b.W / 9000, .12, .5) * 9 / Math.max(4, b.L || 6), w: lie ? .1 : .34, h: Math.max(.02, b.w * .42), side: u => this.side(b, u), s: clamp(b.w * .35, .04, .075), g: .5 }); }
+        for (const e of M.near) { const A = M.nodes['r' + e.a], C = M.nodes['r' + e.b]; if (!A || !C) continue; const p = add(A.p, A.up, A.h / 2), q = add(C.p, C.up, C.h / 2), lie = A.up[1] < .5; out.push({ f: u => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u + (lie ? 3.4 * u * (1 - u) : 0), p[2] + (q[2] - p[2]) * u - (lie ? 0 : .5 + 5 * u * (1 - u))], a: p, b: q, up: 0, n: Math.round(clamp(4 + e.W / 8, 4, 40)), c: tc(Math.max(temp(g, e.a), temp(g, e.b)) + .6), v: .25, w: 0, h: .05, s: .1, g: .7 }); }
+        return out; },
+      why(g) { const M = this.build(g), h = M.B.hp, p = []; if (h.any && h.el > 60 && h.q > h.el) p.push(`${watt(h.el / 1000)} ${L('stroom wordt', 'of power becomes')} ${watt(h.q / 1000)} ${L('warmte', 'of heat')}`); else if (h.any) p.push(L('de warmtepomp staat stil', 'the heat pump is idle')); if (M.B.sun > 20) p.push(`${L('de zon geeft', 'the sun gives')} ${M.src[1] > 20 ? watt(M.src[1] / 1000) + L(' stroom en ', ' of power and ') : ''}${watt(M.B.sun / 1000)} ${L('warmte', 'of heat')}`);
+        const st = M.B.tot.store.out - M.B.tot.store.in; if (Math.abs(st) > 60) p.push(st > 0 ? `${L('het huis zelf neemt', 'the house itself takes up')} ${watt(st / 1000)}${L(' op', '')}` : `${L('het huis zelf geeft', 'the house itself gives off')} ${watt(-st / 1000)}${L(' af', '')}`); return p.slice(0, 3).join(', '); },
+      name1(M, id) { const n = M.nodes[id]; return n ? n.name : id === 'zon' ? CAR[1] : L('Buitenlucht', 'Outside air'); },
+      tip(g, q, i) { const o = own[i], M = this.net; if (o < 0 || !M) return; const w = isNow(g) ? L('nu', 'now') : L('volgens het plan en het model', 'according to the plan and the model'); if (o >= 1000) { const n = Object.values(M.nodes)[o - 1000]; return n && (n.r !== undefined ? [`${n.name}, ${deg(temp(g, n.r))}`, `${L('erin en eruit', 'in and out')} ${watt(n.W / 1000)}`, w] : [n.name, watt(n.W / 1000), w]); }
+        const b = M.bands[o]; return b && [`${this.name1(M, b.a)} → ${this.name1(M, b.b)}`, watt(b.W / 1000), w]; },
+      span(i) { const o = own[i]; if (o < 0) return [-1, -1]; let a = i, b = i + 1; while (a > 0 && own[a - 1] === o) a--; while (b < N && own[b] === o) b++; return [a, b]; },
+      labels(g) {
+        const M = this.build(g), Q = [], big = n => n.W > M.step * 90 && !g.tall; const kw = this.unit(M);
+        for (const n of Object.values(M.nodes)) { const lie = n.up[1] < .5, top = add(n.p, n.up, lie ? n.h / 2 : n.h), t = n.id[0], b = watt(n.W / 1000), over = add(top, UP, lie ? .45 : .14), l = { id: 'n' + n.id, p: over, a: n.name, b, big: big(n) };
+          if (n.id === 'bus' || n.id === 'huis') { l.p = add(over, UP, .3); l.soft = n.id === 'bus' ? 1 : 0; } else if (t === 'u') l.pick = { g: 'C', a: n.c }; else if (t === 'r') { l.p = lie ? over : add(add(n.p, n.up, n.h / 2), [.1, 0, .5]); l.b = deg(temp(g, n.r)); l.big = 0; l.pick = { g: 'R', a: n.r }; } else if (t === 'o') { l.p = add(add(n.p, n.up, n.h / 2), n.dir, .3); l.left = 1; l.big = 0; }
+          Q.push(l); }
+        const air = M.bands.find(b => b.a === 'lucht'); if (air) Q.push({ id: 'nair', p: add(air.p, UP, .5), a: L('Buitenlucht', 'Outside air'), b: watt(air.W / 1000) });
+        if (M.disc) Q.push({ id: 'nzon', p: add(M.disc, UP, 1.2), a: CAR[1], b: '' });
+        Q.push({ id: 'nmaat', p: add(M.rule, UP, M.sc * 1000 * kw + .25), a: `${L('schaal', 'scale')} ${watt(kw)}`, soft: 1 });
+        return Q; },
     };
     // ---------- seven days as mountain ranges
     const wk = g => g.wp && g.wp[1] - g.wp[0] > .012 ? 'price' : 'heat';
@@ -487,7 +643,7 @@
         ...[14, 18, 22, 26].filter(q => q > lo && q < hi).map(q => ({ id: 'ky' + q, p: [-8.5, .2 + (q - lo) / (hi - lo) * 5.6, -2.6], a: q + '°', soft: 1 })), ...hourMarks(g, q => (q - 23.5) * W / H, -.1, 4.9)]; },
     };
     function cube(Z) { const s = Math.ceil(Math.cbrt(N)); for (let i = 0; i < N; i++) { const x = i % s, z = ((i / s) | 0) % s, y = (i / s / s) | 0, q = 7 / s; Z.set(i, (x - s / 2 + .5) * q, (y - s / 2 + .5) * q + 1, (z - s / 2 + .5) * q, q * .94, q * .94, q * .94, i < BC ? tc(16 + 6 * hash((i / KR / H) | 0)) : CREAM, 0, .9); } }
-    const ALL = [huis, plat, tijd, stroom, accu, warmte, week, keuzes, tweeling, leren];
-    return { N, NC: BD - BC, ALL, kamer, CAR, HX, KIND: { meaning, thing, defTip }, fan, streams, weatherGrains, cube, setPrices, sky, at, nl, eur, watt, deg, clock, when, hod, hour, isNow, temp, socOf, power, carrierText, reasonNl, tempHex, priceHex, evPct, num, accu };
+    const ALL = [huis, plat, tijd, stroom, accu, warmte, energie, week, keuzes, tweeling, leren];
+    return { N, NC: BD - BC, ALL, kamer, CAR, HX, KIND: { meaning, thing, defTip }, fan, streams, weatherGrains, cube, setPrices, sky, at, nl, eur, watt, deg, clock, when, hod, hour, isNow, temp, socOf, power, carrierText, reasonNl, tempHex, priceHex, evPct, num, accu, energie, balance };
   };
 })();
