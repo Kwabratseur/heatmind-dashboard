@@ -616,7 +616,7 @@ function chart(spec) {
   const T = spec.t, i0 = spec.i0, i1 = spec.i1;
   const x = i => m.l + (i - i0) / (i1 - i0) * (W - m.l - m.r);
   let lo = Infinity, hi = -Infinity;
-  for (const s of spec.series) for (const arr of s.band ? s.band : [s.data]) for (let i = i0; i <= i1; i++) { const v = arr[i]; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  for (const s of spec.series) for (const arr of s.band ? s.band : [s.data]) for (let i = i0; i <= i1; i++) { const v = arr && arr[i]; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
   // no data at all: with spec.zero lo became 0 while hi stayed -Infinity (NaN axis labels and lines)
   if (!isFinite(hi)) { lo = 0; hi = 1; }
   else if (spec.zero) lo = Math.min(lo, 0);
@@ -3755,7 +3755,7 @@ function header() {
   const vb = $("#views"); vb.innerHTML = "";
   [["overview", "Overzicht"], ["detail", "Per zone"], ["outlook", "7 dagen"], ["goals", "Doelen warmte"], ...((D.battery || (D.outlook || {}).battery || D.ev_charge) ? [["electric", "Doelen stroom"]] : []), ["network", "RC-netwerk"], ["params", "Parameters"], ["learn", "Leren"], ["health", "Gezondheid"]].forEach(([v, l]) => {
     const b = document.createElement("button");
-    b.className = "tab"; b.textContent = l; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", ui.view === v);
+    b.className = "tab"; b.dataset.view = v; b.textContent = l; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", ui.view === v);
     b.onclick = () => { ui.view = v; header(); render(); };
     vb.append(b);
   });

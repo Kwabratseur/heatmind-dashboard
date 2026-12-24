@@ -186,6 +186,20 @@ car, solar, hot water) is left out, and hours without a reading stay empty.
 Drag to turn, scroll or pinch to zoom, tap a room to unfold it, let time run with the play button. A click in the scene
 never changes a setting; the controls beside it do. Needs a browser with WebGL (Safari 16.4 or newer).
 
+**On a phone** a swipe turns the house wherever it starts; two fingers zoom, move and twist it. The two buttons at the
+sides turn it a quarter, or keep turning while you hold them. The button with the corners hides everything but the house.
+
+| | |
+|---|---|
+| ![Diorama: a step of the guided tour](docs/images/diorama-tour.jpg) | ![Diorama on a phone](docs/images/diorama-phone.jpg) |
+| **The tour** points at the real controls and lets you try them | **On a phone:** the house, only the house, and the battery |
+
+### Guided tour
+
+The question mark at the top of Diorama, MPC and House opens a short tour (about two minutes) and a list of questions,
+such as *Why is HeatMind doing this now?* or *What did the energy in my battery cost?* A question takes you to the place with the
+answer. The tour is offered once per browser, changes no settings and stops with Esc.
+
 The files are `www/house/diorama*.js` and `diorama.html`; `diorama_3d.js` holds three.js (MIT) and the Figtree font (OFL),
 rebuilt with `tools/diorama_vendor/build.sh`.
 
