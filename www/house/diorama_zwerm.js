@@ -123,7 +123,7 @@ class Stage {
   constructor(canvas, small) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.scene = new THREE.Scene(); this.rig = new Rig(); this.small = small; this.q = small ? 1 : 0; this.slow = 0;
+    this.scene = new THREE.Scene(); this.rig = new Rig(); this.small = small; this.q = small ? 1 : 0; this.slow = 0; this.late = 0;
     this.hemi = new THREE.HemisphereLight('#ffffff', '#6d5a4c', 1.2); this.key = new THREE.DirectionalLight('#fff', 2.6); this.key.castShadow = true;
     const s = this.key.shadow; s.mapSize.setScalar(small ? 1024 : 2048); s.bias = -.0006; s.normalBias = .05;
     Object.assign(s.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 90 });
@@ -137,9 +137,17 @@ class Stage {
     this.comp = new THREE.EffectComposer(r, this.rt); this.comp.addPass(new THREE.RenderPass(this.scene, this.rig.cam));
     this.bloom = new THREE.UnrealBloomPass(new THREE.Vector2(4, 4), .32, .55, .92); this.comp.addPass(this.bloom); this.comp.addPass(new THREE.OutputPass());
   }
-  size(W, H) { this.W = W; this.H = H; const pr = Math.min(devicePixelRatio || 1, [2, 1.5, 1.15, .9][this.q]); this.r.setPixelRatio(pr); this.r.setSize(W, H, false); this.comp.setPixelRatio(pr); this.comp.setSize(W, H); }
+  size(W, H) { this.W = W; this.H = H; const pr = Math.min(devicePixelRatio || 1, [2, 1.5, 1.15, .9, .6][this.q]); this.r.setPixelRatio(pr); this.r.setSize(W, H, false); this.comp.setPixelRatio(pr); this.comp.setSize(W, H); }
   // past de kwaliteit aan als de beelden niet snel genoeg komen
-  watch(ms) { this.slow = this.slow * .94 + ms * .06; if (this.slow > 27 && this.q < 3) { this.q++; this.slow = 14; this.bloom.enabled = this.q < 2; if (this.q === 3) this.key.shadow.autoUpdate = false, this.key.castShadow = false; this.size(this.W, this.H); } }
+  watch(ms) {
+    if (ms >= 400) { if (++this.late > 3 && this.q < 4) this.lower(4); return; }      // one late frame is a hiccup; four in a row is a computer without a graphics card
+    this.late = 0; this.slow = this.slow * .94 + ms * .06; if (this.slow > 27 && this.q < 3) this.lower(this.q + 1);
+  }
+  lower(q) {
+    this.q = q; this.slow = 14; this.late = 0; this.bloom.enabled = q < 2; if (q > 2) { this.key.shadow.autoUpdate = false; this.key.castShadow = false; }
+    if (q > 3) for (const t of [this.comp.renderTarget1, this.comp.renderTarget2]) { t.samples = 0; t.dispose(); }
+    this.size(this.W, this.H);
+  }
   draw() { this.comp.render(); }
   dispose() { try { this.r.dispose(); this.r.forceContextLoss(); } catch (e) { /* page is going away */ } }
 }

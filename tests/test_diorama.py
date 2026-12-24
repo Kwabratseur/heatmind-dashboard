@@ -417,3 +417,39 @@ def test_a_room_without_a_sensor_has_no_temperature(browser, rich, tmp_path):
         assert not any("20,0" in t for t in got["l"]), got
     finally:
         p.close()
+
+
+def test_a_slow_computer_gets_a_lighter_picture(browser, rich):
+    """One late frame is a hiccup; four in a row means there is no graphics card, and then full quality would stop the browser."""
+    p = _Page(browser, "L4", "en", rich, size=(700, 500)).open()
+    try:
+        res = p.frame.evaluate("""() => { const s = HM_DIO.app.stage, at = () => [s.q, s.key.castShadow, s.comp.renderTarget1.samples, s.r.getPixelRatio()], out = [at()];
+          s.watch(2000); for (let i = 0; i < 30; i++) s.watch(16); out.push(at());
+          for (let i = 0; i < 3; i++) s.watch(900); s.watch(16); out.push(at());
+          for (let i = 0; i < 4; i++) s.watch(900); out.push(at()); s.draw(); return out; }""")
+        assert res[0] == res[1] == res[2] and res[0][0] < 2 and res[0][1] is True
+        assert res[3] == [4, False, 0, .6]
+        assert not p.problems, p.problems[:3]
+    finally:
+        p.close()
+
+
+def test_no_drawing_behind_another_tab(browser, rich):
+    """HeatMind Lab hides a page with visibility: hidden; the browser goes on asking for frames then."""
+    p = _Page(browser, "L4", "en", rich, size=(500, 400))
+    try:
+        p.pg.goto(p.url + "/host.html")
+        p.frame = next(f for f in p.pg.frames if "diorama" in f.url)
+        p.frame.wait_for_function("() => window.HM_DIO && HM_DIO.app", timeout=60000)
+        count = "() => { const s = HM_DIO.app.stage; if (!s.n) { s.n = 1; const d = s.draw.bind(s); s.draw = () => { s.n++; d(); }; } return s.n; }"
+        p.frame.evaluate(count)
+        p.frame.wait_for_function("() => HM_DIO.app.stage.n > 2", timeout=30000)
+        p.pg.evaluate("() => { document.querySelector('iframe').style.visibility = 'hidden'; }")
+        p.pg.wait_for_timeout(1500)
+        before = p.frame.evaluate(count)
+        p.pg.wait_for_timeout(1500)
+        assert p.frame.evaluate(count) == before
+        p.pg.evaluate("() => { document.querySelector('iframe').style.visibility = ''; }")
+        p.frame.wait_for_function(f"() => HM_DIO.app.stage.n > {before}", timeout=30000)
+    finally:
+        p.close()
