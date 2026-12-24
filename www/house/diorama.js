@@ -80,7 +80,7 @@
   function placeLabels(W, Hh, dt) {
     const boxes = [], k = 1 - Math.exp(-9 * dt), show = Z.age > .75 || calm, top = document.querySelector('header').getBoundingClientRect(), under = $('onder').getBoundingClientRect(), R = W - stage.rig.pad.r;
     if (Z.age > .6) boxes.push([top.left, top.top, top.right, top.bottom]);
-    for (const [id, q] of [...pool].sort((a, b) => (b[1].l?.big ? 1 : 0) - (a[1].l?.big ? 1 : 0) || (a[1].l?.soft ? 1 : 0) - (b[1].l?.soft ? 1 : 0))) {
+    for (const [id, q] of [...pool].sort((a, b) => (b[1].l?.big ? 1 : 0) - (a[1].l?.big ? 1 : 0) || (a[1].l?.soft || 0) - (b[1].l?.soft || 0))) {
       const l = q.l; let on = !!l && show;
       if (l) {
         for (let j = 0; j < 3; j++) q.p[j] += (l.p[j] - q.p[j]) * (Z.age < .8 ? 1 : k);

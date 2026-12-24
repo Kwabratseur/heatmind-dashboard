@@ -318,8 +318,8 @@
       // the exchange in watts, between rooms and through roof and ground
       between(g) {
         if (g.e < .5) return []; const B = balance(g), Q = [], pos = r => { const c = rc(r, g.e); return [c[0], c[1] + 1, c[2]]; }, mid = (a, b) => a.map((v, i) => (v + b[i]) / 2 + (i === 1 ? .75 : 0));
-        [...B.near].filter(q => Math.abs(q.w) >= 12).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).slice(0, g.tall ? 3 : 7).forEach(q => Q.push({ id: 'tu' + q.i + '_' + q.j, p: mid(pos(q.i), pos(q.j)), a: '', b: watt(Math.abs(q.w) / 1000), soft: 1 }));
-        const s = k => B.tot[k].out - B.tot[k].in, top = Math.max(...ROOMS.map((_, r) => rc(r, g.e)[1])), one = (k, p, a, b) => { if (Math.abs(s(k)) >= 12) Q.push({ id: 'to' + k, p, a: s(k) > 0 ? a : b, b: watt(Math.abs(s(k)) / 1000), soft: 1 }); };
+        [...B.near].filter(q => Math.abs(q.w) >= 12).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).slice(0, g.tall ? 3 : 7).forEach(q => Q.push({ id: 'tu' + q.i + '_' + q.j, p: mid(pos(q.i), pos(q.j)), a: '', b: watt(Math.abs(q.w) / 1000), soft: .5 }));
+        const s = k => B.tot[k].out - B.tot[k].in, top = Math.max(...ROOMS.map((_, r) => rc(r, g.e)[1])), one = (k, p, a, b) => { if (Math.abs(s(k)) >= 12) Q.push({ id: 'to' + k, p, a: s(k) > 0 ? a : b, b: watt(Math.abs(s(k)) / 1000), soft: .6 }); };
         one('roof', [-1.4, (top + 2 + WH + g.e * LIFT) / 2, 1], L('naar het dak', 'to the roof'), L('van het dak', 'from the roof')); one('ground', [-1.4, .5, 1], L('naar de grond', 'to the ground'), L('uit de grond', 'from the ground')); return Q; },
       labels(g) { const m = g.m, h = hour(g), P = power(g), Q = ROOMS.map((q, r) => { const c = rc(r, g.e), [nx, nz] = SIDES[g.side || 0]; return roomLabel(g, r, [c[0] + nx * ((q.x1 - q.x0) / 2 - .1), c[1] + .25, c[2] + nz * ((q.z1 - q.z0) / 2 - .1)]); }); if (g.e < .1 && g.cut < .02) Q.length = 0;
         const d = (c, p, t, a = CAR[c]) => g.series[c] && Q.push({ id: 'd' + c, p, a, b: t, pick: { g: 'C', a: c }, soft: 1 });
@@ -678,6 +678,6 @@
     };
     function cube(Z) { const s = Math.ceil(Math.cbrt(N)); for (let i = 0; i < N; i++) { const x = i % s, z = ((i / s) | 0) % s, y = (i / s / s) | 0, q = 7 / s; Z.set(i, (x - s / 2 + .5) * q, (y - s / 2 + .5) * q + 1, (z - s / 2 + .5) * q, q * .94, q * .94, q * .94, i < BC ? tc(16 + 6 * hash((i / KR / H) | 0)) : CREAM, 0, .9); } }
     const ALL = [huis, plat, tijd, stroom, accu, warmte, energie, week, keuzes, tweeling, leren];
-    return { N, NC: BD - BC, ALL, kamer, CAR, HX, KIND: { meaning, thing, defTip }, fan, streams, weatherGrains, cube, setPrices, sky, at, nl, eur, watt, deg, clock, when, hod, hour, isNow, temp, socOf, power, carrierText, reasonNl, tempHex, priceHex, evPct, num, accu, energie, balance, facing };
+    return { N, NC: BD - BC, ALL, kamer, CAR, HX, KIND: { meaning, thing, defTip }, fan, streams, weatherGrains, cube, setPrices, sky, at, nl, eur, watt, deg, clock, when, hod, hour, isNow, temp, socOf, power, carrierText, reasonNl, tempHex, priceHex, evPct, num, accu, energie, balance, facing, ROOMS, WH };
   };
 })();

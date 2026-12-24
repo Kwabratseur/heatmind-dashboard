@@ -39,7 +39,7 @@ WALK = """() => {
   const E = V.energie; if (A.VIEWS.includes(E)) for (const k of Object.keys(E.KINDS)) { E.kind = k; A.go('energie'); for (const t of [2.5, g.tn, 18.4, 40]) { A.setT(t); look('energie'); } }
   A.toNow();
   for (let r = 0; r < g.NR; r++) { A.go('huis'); A.choose({ g: 'R', a: r }); look('kamer'); A.back(); }
-  A.go('huis'); for (const [e, cut] of [[0, 0], [1, 0], [.4, .6]]) { A.set({ e, cut }); look('huis'); }
+  A.go('huis'); for (const [e, cut, how] of [[0, 0, 'kant'], [1, 0, 'kant'], [.4, .6, 'kant'], [.4, .6, 'boven'], [1, .6, 'kamer']]) { A.set({ e, cut, how }); look('huis'); }
   A.show(); return out;
 }"""
 
@@ -217,6 +217,53 @@ def test_the_sun_shines_on_roof_and_rooms(browser, rich):
         assert got["night"]["beams"] == [] and not any(w > 0 for w in got["night"]["W"])
         assert any(t.startswith("Zon op het dak, stroom") for t in got["open"]["text"])
         assert any(t.startswith("Zon door de ramen, warmte") for t in got["open"]["text"])
+    finally:
+        p.close()
+
+
+CUT = '''() => { const A = HM_DIO.app, g = A.g, out = []; A.go('huis');
+  const share = r => { const q = q0[r]; let n = 0, m = 0; for (let i = .5; i < 20; i++) for (let k = .5; k < 20; k++) { const x = q.x0 + (q.x1 - q.x0) * i / 20, z = q.z0 + (q.z1 - q.z0) * k / 20; m++; if (g.gone && g.gone(x, .1 + q.fl * 2.7, z, r)) n++; } return n / m; };
+  const q0 = A.V.ROOMS, roof = () => { let n = 0; for (let i = .5; i < 20; i++) for (let k = .5; k < 20; k++) if (g.gone(-4 + 8 * i / 20, A.V.WH + 1, -3.4 + 6.8 * k / 20)) n++; return n / 400; };
+  for (const how of ['kant', 'boven', 'kamer']) for (let s = 0; s < (how === 'boven' ? 1 : 4); s++) for (const cut of [0, .25, .5, 1]) {
+    A.set({ e: .3, cut, how }); A.stage.rig.g[0] = s * Math.PI / 2; A.stage.rig.x[0] = s * Math.PI / 2; A.tick(2, .02); A.tick(2, .02);
+    const near = [[0, 3.3], [4.3, 0], [0, -3.3], [-4.3, 0]].map(([x, z]) => !!g.gone && g.gone(x, .1, z)); out.push({ how, s, cut, side: g.side, near, rooms: q0.map((_, r) => share(r)), fl: q0.map(q => q.fl), roof: g.gone ? roof() : 0 }); }
+  return out; }'''
+
+
+def test_the_house_can_be_cut_from_every_side(browser, rich):
+    """The cut starts on the side you look from and reaches the other end; from above it takes the roof first;
+    'every room' takes the same share off each of them."""
+    p = _Page(browser, "L5_battery", "nl", extra=rich).open()
+    try:
+        for q in p.frame.evaluate(CUT):
+            who, rooms = f"{q['how']} side {q['s']} cut {q['cut']}", q["rooms"]
+            if q["cut"] == 0:
+                assert not any(rooms) and q["roof"] == 0, who
+                continue
+            if q["how"] == "boven":
+                assert q["roof"] == 1, who                                   # the storeys follow, the ground floor stays
+                assert [r == 1 for r in rooms] == [q["cut"] == 1 and f > 0 for f in q["fl"]], who
+                continue
+            assert q["side"] == q["s"], who
+            assert q["near"][q["s"]] and (q["cut"] == 1 or not q["near"][(q["s"] + 2) % 4] or q["how"] == "kamer"), who
+            if q["how"] == "kamer":
+                assert max(rooms) - min(rooms) < .06 and rooms[0] == pytest.approx(q["cut"] * .86, abs=.06), who
+            elif q["cut"] == 1:
+                assert min(rooms) > .85, who
+    finally:
+        p.close()
+
+
+def test_the_exchange_between_rooms_is_in_watts(browser, rich):
+    """Taken apart, the biggest flows between the rooms carry their power, and the rooms stand clear of each other."""
+    p = _Page(browser, "L5_battery", "en", extra=rich).open()
+    try:
+        got = p.frame.evaluate('''() => { const A = HM_DIO.app, g = A.g, v = A.VIEWS.find(v => v.id === 'huis'), at = e => { A.go('huis'); A.set({ e, cut: 0 }); A.toNow(); A.tick(3, .05); return v.labels(g).filter(l => /^t[uo]/.test(l.id)).map(l => l.a + '|' + l.b); };
+            const B = A.V.balance(g); return { open: at(1), shut: at(.2), near: B.near.map(q => Math.abs(q.w)), gaps: v.glass(g).length }; }''')
+        assert got["shut"] == []
+        between = [t for t in got["open"] if t.startswith("|")]
+        assert len(between) == min(7, sum(w >= 12 for w in got["near"])) and all(t.endswith("W") for t in between)
+        assert any(t.startswith("to the roof|") for t in got["open"])
     finally:
         p.close()
 
