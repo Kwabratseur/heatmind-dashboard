@@ -245,7 +245,7 @@
         const base = f != null ? f : Math.round((cur.pattern ?? 20) * 2) / 2;
         setNum(E.zonePref(z.id), Math.min(25, Math.max(10, base + d * 0.5))); };
       minus.onclick = () => setFixed(-1); plus.onclick = () => setFixed(1);
-      rooms.append(nm, t, el("span", { class: "grp" }, [minus, val, plus]), note);
+      rooms.append(nm, t, el("span", { class: "grp", "data-e": E.zonePref(z.id) }, [minus, val, plus]), note);
       return { id: z.id, z, t, val, note, minus, plus };
     });
     rooms.append(el("p", { class: "help", text:
@@ -301,6 +301,7 @@
     const h = hass();
     if (!h) { msg.textContent = "Bediening werkt alleen binnen het Home Assistant-dashboard."; return; }
     resolve(h);
+    for (const [n, e] of [[mpcBtn, E.mpc], [profGrp, E.profile], [cvGrp, E.cv], [offGrp, E.offset], [presBtn, E.presence], [nightBtn, E.night], [visGrp, E.visitors]]) n.dataset.e = e;   // for the explanation of every field
     const S = id => h.states[id];
     const stat = S(E.status), mpc = S(E.mpc), prof = S(E.profile), night = S(E.night), vis = S(E.visitors), offS = S(E.offset);
     const cvm = S(E.cv);

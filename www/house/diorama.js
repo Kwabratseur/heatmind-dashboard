@@ -69,7 +69,7 @@
     const seen = new Set();
     for (const l of list) {
       seen.add(l.id); let q = pool.get(l.id);
-      if (!q) { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); d.append(a, b); d.className = 'lab'; $('labels').append(d); q = { d, a, b, p: [...l.p], w: 0, on: false }; pool.set(l.id, q); }
+      if (!q) { const d = document.createElement('div'), a = document.createElement('span'), b = document.createElement('b'); d.append(a, b); d.className = 'lab'; $('labels').append(d); q = { d, a, b, p: [...l.p], w: 0, on: false }; pool.set(l.id, q); } q.d.dataset.u = cur().id + ' ' + l.id;
       q.l = l; const txt = l.a + '|' + (l.b || '');
       if (q.txt !== txt) { q.txt = txt; q.a.textContent = l.a; q.b.textContent = l.b || ''; q.b.style.display = l.b ? '' : 'none'; q.b.style.marginLeft = l.a ? '' : 0; q.w = 0; }
       const c = 'lab' + (l.big ? ' groot' : '') + (l.soft ? ' zacht' : '') + (l.pick || l.pickOpt !== undefined ? ' klik' : ''); if (q.c !== c) { q.c = c; q.d.className = c; q.w = 0; }
@@ -149,14 +149,14 @@
 
   // ---------- panel
   const el = (t, a = {}, ...k) => { const n = document.createElement(t); for (const [q, v] of Object.entries(a)) if (q === 'text') n.textContent = v; else if (q.startsWith('on')) n[q] = v; else if (v === true) n.setAttribute(q, ''); else if (v !== false && v != null) n.setAttribute(q, v); n.append(...k.filter(x => x != null)); return n; };
-  const chips = (e, opts, names) => { const c = val(e), off = !ent(e); return el('div', { class: 'keuze', role: 'group' }, ...opts.map(o => el('button', { type: 'button', 'aria-pressed': String(o === c), disabled: off, text: names ? names(o) : TR(o), onclick: () => o !== val(e) && setOpt(e, o) }))); };
-  const toggle = (e, name, title) => ent(e) ? el('div', { class: 'regel', title }, el('span', { text: name }), el('button', { type: 'button', class: 'aan', role: 'switch', 'aria-checked': String(val(e) === 'on'), 'aria-label': name, onclick: () => flip(e) })) : null;
-  const stepper = (e, name, f, title) => { const v = nval(e); return ent(e) ? el('div', { class: 'regel', title }, el('span', { text: name }), el('div', { class: 'stap' }, el('button', { type: 'button', 'aria-label': `${name} ${L('lager', 'lower')}`, text: '−', onclick: () => step(e, -1) }), el('span', { text: f(v ?? 0) }), el('button', { type: 'button', 'aria-label': `${name} ${L('hoger', 'higher')}`, text: '+', onclick: () => step(e, 1) }))) : null; };
+  const chips = (e, opts, names) => { const c = val(e), off = !ent(e); return el('div', { class: 'keuze', role: 'group', 'data-e': e }, ...opts.map(o => el('button', { type: 'button', 'aria-pressed': String(o === c), disabled: off, text: names ? names(o) : TR(o), onclick: () => o !== val(e) && setOpt(e, o) }))); };
+  const toggle = (e, name, title) => ent(e) ? el('div', { class: 'regel', title, 'data-e': e }, el('span', { text: name }), el('button', { type: 'button', class: 'aan', role: 'switch', 'aria-checked': String(val(e) === 'on'), 'aria-label': name, onclick: () => flip(e) })) : null;
+  const stepper = (e, name, f, title) => { const v = nval(e); return ent(e) ? el('div', { class: 'regel', title, 'data-e': e }, el('span', { text: name }), el('div', { class: 'stap' }, el('button', { type: 'button', 'aria-label': `${name} ${L('lager', 'lower')}`, text: '−', onclick: () => step(e, -1) }), el('span', { text: f(v ?? 0) }), el('button', { type: 'button', 'aria-label': `${name} ${L('hoger', 'higher')}`, text: '+', onclick: () => step(e, 1) }))) : null; };
   const row = (a, b) => b == null ? null : el('div', { class: 'regel' }, el('span', { text: a }), el('span', { text: b })), sec = (t, ...k) => { const c = k.filter(Boolean); return c.length ? el('section', {}, el('h2', { text: t }), ...c) : null; };
   const pref = id => (EN.zone_pref_prefix || 'number.mpc_heating_voorkeur_') + id;
   function rooms1() {
     return ROOMS.map((r, i) => { const e = pref(r.id), fx = nval(e), fixed = fx !== null && fx >= 5, base = fixed ? fx : Math.round((g.now.sp[i] ?? 20) * 2) / 2, T = g.now.T[i], can = r.ctrl && ent(e);
-      return el('div', { class: 'kamer' }, Object.assign(el('i'), { style: `background:${num(T) ? V.tempHex(T) : '#5f8583'}` }), el('button', { type: 'button', text: r.name, onclick: () => choose({ g: 'R', a: i }) }), el('b', { text: deg(T) }), can ? el('div', { class: 'stap', title: fixed ? L('Vaste voorkeur', 'Fixed preference') : L('Volgt het weekpatroon', 'Follows the weekly pattern') }, el('button', { type: 'button', 'aria-label': `${r.name} ${L('kouder', 'colder')}`, text: '−', onclick: () => setNum(e, clamp(base - .5, 10, 25)) }), el('span', { class: fixed ? 'vastgezet' : '', text: deg(base) }), el('button', { type: 'button', 'aria-label': `${r.name} ${L('warmer', 'warmer')}`, text: '+', onclick: () => setNum(e, clamp(base + .5, 10, 25)) })) : el('div', { class: 'stap vast', text: r.ctrl ? deg(g.now.sp[i]) : L('niet geregeld', 'not controlled') })); });
+      return el('div', { class: 'kamer', 'data-e': can ? e : null }, Object.assign(el('i'), { style: `background:${num(T) ? V.tempHex(T) : '#5f8583'}` }), el('button', { type: 'button', text: r.name, onclick: () => choose({ g: 'R', a: i }) }), el('b', { text: deg(T) }), can ? el('div', { class: 'stap', title: fixed ? L('Vaste voorkeur', 'Fixed preference') : L('Volgt het weekpatroon', 'Follows the weekly pattern') }, el('button', { type: 'button', 'aria-label': `${r.name} ${L('kouder', 'colder')}`, text: '−', onclick: () => setNum(e, clamp(base - .5, 10, 25)) }), el('span', { class: fixed ? 'vastgezet' : '', text: deg(base) }), el('button', { type: 'button', 'aria-label': `${r.name} ${L('warmer', 'warmer')}`, text: '+', onclick: () => setNum(e, clamp(base + .5, 10, 25)) })) : el('div', { class: 'stap vast', text: r.ctrl ? deg(g.now.sp[i]) : L('niet geregeld', 'not controlled') })); });
   }
   const MODE = { own_use: L('Eigen verbruik', 'Own use'), bill: L('Lagere rekening', 'Lower bill'), arbitrage: L('Handel', 'Arbitrage'), cheapest: L('Goedkoopst', 'Cheapest'), solar: L('Zon eerst', 'Solar first'), now: L('Nu laden', 'Charge now'), off: L('Uit', 'Off') }, mode = o => MODE[o] || TR(o);
   const opts = (e, d = []) => ((ent(e) || {}).attributes || {}).options || d;
@@ -242,6 +242,7 @@
     return { q, i: r.id };
   }
   function tipAt(x, y) {
+    if (X.app.asking) { $('tip').hidden = true; return; }
     const l = labelAt(x, y); mark(l); if (l) { cv.classList.add('wijs'); $('tip').hidden = true; Z.hiA = Z.hiB = -1; return; }
     const { q, i } = target(x, y), v = cur(), T = $('tip'), t = q && (v.tip ? v.tip(g, q, i) : V.KIND.defTip(g, q));
     cv.classList.toggle('wijs', !!t); Z.hiA = Z.hiB = -1; if (t && q.lo !== undefined && !v.tip) { Z.hiA = q.lo; Z.hiB = q.hi; } else if (t && v.id === 'accu') { Z.hiA = i; Z.hiB = i + 1; } else if (t && v.span) [Z.hiA, Z.hiB] = v.span(i);
@@ -273,6 +274,7 @@
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { hover = null; $('tip').hidden = true; mark(null); Z.hiA = Z.hiB = -1; }); cv.addEventListener('contextmenu', e => e.preventDefault());
   cv.addEventListener('wheel', e => { e.preventDefault(); idle = 0; stage.rig.zoom(Math.exp(e.deltaY * .0011)); }, { passive: false });
   function click(e) {
+    if (X.app.asking) return;                                    // the explain mode only wants to know what is there
     const l = labelAt(e.clientX, e.clientY, touch(e) ? 8 : 0); if (l) return l.l.pick ? choose(l.l.pick) : look(l.l.pickOpt);
     const { q, i } = target(e.clientX, e.clientY), v = cur(); if (e.pointerType !== 'mouse') tipAt(e.clientX, e.clientY); if (!q) return;
     if (v.id === 'keuzes') { const o = v.optOf(g, i); if (o >= 0) look(o); return; }
@@ -359,7 +361,7 @@
   say(''); weather(); resize(); V.cube(Z); Z.jumpAll(); stage.rig.x = [-.7, .45, 34, 0, 1, 0]; g.el = V.sky(g, g.t).el; light(9); setT(g.tn, true); panel(true);
   const last = VIEWS.find(v => v.id === store.get('hm_dio_view'));
   if (calm || last) go(last || HUIS); else { ui(); intro = setTimeout(() => { intro = 0; go(HUIS); }, 700); } dirty = false; raf = requestAnimationFrame(frame);
-  X.app = { g, Z, stage, V, VIEWS, go: id => { stopTour(); go(VIEWS.find(v => v.id === id)); }, choose, look, back, setT, toNow, startTour, cover: (t, l) => { t = Math.round(t); l = Math.round(l); if (Math.abs(t - covT) < 3 && l === covL) return; covT = t; covL = l; resize(); }, poll, take: (d, l) => { take(d, l); V.setPrices(g.pr); X.ledger(g, V.NC); dirty = true; }, tick: (n, dt = .033) => { for (let i = 0; i < n; i++) tick(prev + 33, dt); }, stop: () => cancelAnimationFrame(raf), show: () => { placeLabels(stage.W, stage.H, .5); stage.draw(); }, set: o => { Object.assign(g, o); dirty = true; barKey = ''; bar(); aim(); } };
+  X.app = { asking: false, what: (x, y) => ({ view: cur().id, kind: target(x, y).q }), g, Z, stage, V, VIEWS, go: id => { stopTour(); go(VIEWS.find(v => v.id === id)); }, choose, look, back, setT, toNow, startTour, cover: (t, l) => { t = Math.round(t); l = Math.round(l); if (Math.abs(t - covT) < 3 && l === covL) return; covT = t; covL = l; resize(); }, poll, take: (d, l) => { take(d, l); V.setPrices(g.pr); X.ledger(g, V.NC); dirty = true; }, tick: (n, dt = .033) => { for (let i = 0; i < n; i++) tick(prev + 33, dt); }, stop: () => cancelAnimationFrame(raf), show: () => { placeLabels(stage.W, stage.H, .5); stage.draw(); }, set: o => { Object.assign(g, o); dirty = true; barKey = ''; bar(); aim(); } };
 })().catch(e => {                                          // say what went wrong instead of an empty page
   const m = document.getElementById('melding'); m.hidden = false; m.textContent = (document.documentElement.lang === 'nl' ? 'Diorama kan dit plan niet tekenen. De andere pagina’s werken gewoon. Fout: ' : 'Diorama cannot draw this plan. The other pages keep working. Error: ') + (e && e.message || e); console.error(e);
 });
