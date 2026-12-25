@@ -39,6 +39,10 @@
       this.innerHTML = "";
       this.appendChild(el);
       this._card = el;
+      if (!cfg.title || !rows.length) return;                 // the ? sits in the free corner beside the title
+      this.style.cssText += ";display:block;position:relative"; this.insertAdjacentHTML("beforeend", HM.ask(this._hass)); const b = this.lastElementChild;
+      b.style.cssText = "position:absolute;right:12px;top:18px;width:32px;height:32px;padding:0;border-radius:50%;border:1px solid var(--divider-color);background:none;color:var(--secondary-text-color);font:700 15px/1 inherit;cursor:pointer";
+      b.addEventListener("click", ev => { ev.stopPropagation(); window.HM_TOUR.card(this, () => b); });
     }
     getCardSize() { return Math.max(3, Math.ceil(this._rows().filter(Boolean).length * 0.9) + 1); }
     getGridOptions() { return { columns: 12, min_columns: 6 }; }

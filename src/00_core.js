@@ -21,7 +21,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.23.0";   // set by tools/release.sh; shown as "ingebed v…" and busts the iframe cache
+  window.__heatmindDashV = "1.24.0";   // set by tools/release.sh; shown as "ingebed v…" and busts the iframe cache
 
   const HM = window.HM = window.HM || {};
   const STATUS = "sensor.mpc_heating_status", PLAN = "sensor.mpc_heating_plan", ACTIVE = "switch.mpc_heating_active";
@@ -148,6 +148,8 @@
     fail: { icon: "mdi:alert-circle", color: "var(--error-color, #db4437)" },
   };
 
+  HM.ask = h => { const t = HM.t(h, "Explain this card", "Uitleg bij deze kaart"); return `<button class="vraag" type="button" aria-label="${t}" title="${t}">?</button>`; };      // see 61_explain.js
+
   HM.CSS = `
     :host { display: block; }
     ha-card { overflow: hidden; height: 100%; display: flex; flex-direction: column; }
@@ -160,6 +162,9 @@
     .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 4px 8px 8px; border-top: 1px solid var(--divider-color, rgba(127,127,127,.2)); }
     .btn { font: inherit; font-size: 14px; font-weight: 500; color: var(--primary-color); background: none; border: 0;
            padding: 6px 12px; border-radius: 18px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .vraag { flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--divider-color, rgba(127,127,127,.4)); background: none; color: var(--secondary-text-color); font: 700 15px/1 inherit; cursor: pointer; }
+    .vraag:hover, .vraag:focus-visible { color: var(--primary-color); border-color: var(--primary-color); }
+    @media (pointer: coarse) { .vraag { width: 40px; height: 40px; } }
     .btn:hover { background: color-mix(in srgb, var(--primary-color) 10%, transparent); }
     .btn:disabled { opacity: .5; cursor: default; }
     .btn ha-icon { --mdc-icon-size: 18px; }
@@ -215,9 +220,10 @@
       const acts = (actions || []).map(a => { this._acts[a.id] = a.run; return `<button class="btn" data-act="${a.id}">${a.icon ? `<ha-icon icon="${a.icon}"></ha-icon>` : ""}${HM.esc(a.label)}</button>`; }).join("");
       const showTitle = this._config.title !== "" && title;
       this.shadowRoot.innerHTML = `<style>${HM.CSS}${this._css ? this._css() : ""}</style><ha-card>` +
-        ((showTitle || chips) ? `<div class="head"><div class="title">${showTitle ? HM.esc(title) : ""}</div>${chips || ""}</div>` : "") +
+        ((showTitle || chips) ? `<div class="head"><div class="title">${showTitle ? HM.esc(title) : ""}</div>${chips || ""}${HM.ask(this._hass)}</div>` : "") +
         (sub ? `<div class="sub">${sub}</div>` : "") +
         `<div class="body">${body}</div>` + (acts ? `<div class="actions">${acts}</div>` : "") + `</ha-card>`;
+      this.shadowRoot.querySelectorAll(".vraag").forEach(b => b.addEventListener("click", ev => { ev.stopPropagation(); window.HM_TOUR.card(this, () => this.shadowRoot.querySelector(".vraag")); }));
       this.shadowRoot.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", ev => {
         ev.stopPropagation(); const f = this._acts[b.dataset.act]; if (f) f(b);
       }));

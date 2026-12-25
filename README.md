@@ -195,11 +195,18 @@ sides turn it a quarter, or keep turning while you hold them. The button with th
 | ![Diorama: a step of the guided tour](docs/images/diorama-tour.jpg) | ![Diorama on a phone](docs/images/diorama-phone.jpg) |
 | **The tour** points at the real controls and lets you try them | **On a phone:** the house, only the house, and the battery |
 
-### Guided tour
+### Guided tour, and an explanation of every field
 
 The question mark at the top of Diorama, MPC and House opens a short tour (about two minutes) and a list of questions,
 such as *Why is HeatMind doing this now?* or *What did the energy in my battery cost?* A question takes you to the place with the
 answer. The tour is offered once per browser, changes no settings and stops with Esc.
+
+**Explain every field**, in the same menu, tells you what anything on the page is: point at a field, a button, a line in a
+chart or a part of the Diorama, or tap it on a phone. A card says what it does, what each choice means and what a good value
+is. Buttons do nothing until you close the explanation, so pointing and clicking is safe. Every card on your own dashboard has the
+question mark too. Looking for something? Type a word behind the question mark, and it opens the right tab and points at the field.
+
+![Explain every field, on the Thermal goals tab](docs/images/explain.jpg)
 
 The files are `www/house/diorama*.js` and `diorama.html`; `diorama_3d.js` holds three.js (MIT) and the Figtree font (OFL),
 rebuilt with `tools/diorama_vendor/build.sh`.

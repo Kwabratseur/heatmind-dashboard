@@ -383,7 +383,7 @@
     "MPC zoekt elk kwartier het plan met de laagste totale kosten.": "Every quarter hour MPC looks for the plan with the lowest total cost.",
     "Alles telt in euro's: energie volgens de prijs, en comfort, luchtkwaliteit en rustig draaien met het gewicht dat bij je profiel hoort.": "Everything counts in euros: energy at its price, and comfort, air quality and calm running with the weight of your profile.",
     "Je setpoints blijven je voorkeur; het profiel bepaalt hoeveel ruimte MPC eromheen krijgt.": "Your setpoints stay your preference; the profile decides how much room MPC gets around them.",
-    "minste kWh, bredere band, rustig": "fewest kWh, wider band, calm", "minste euro's op de dynamische prijs": "fewest euros on the dynamic price",
+    "minste kWh, bredere band, rustig": "fewest kWh, wider band, calm", "standaard": "standard", "minste euro's op de dynamische prijs": "fewest euros on the dynamic price",
     "dicht bij je setpoint, ruime lucht": "close to your setpoint, generous air", "stroom uit eigen PV telt als goedkoop": "own PV power counts as cheap",
     // learning
     "Model-leermodus": "Model learning mode", "Fit nu": "Fit now", "Vorig model terugzetten": "Restore previous model", "Huis scannen": "Scan house",
@@ -737,10 +737,11 @@
   Object.assign(TPL, {"fout 6 u vooruit {} K": "6 h ahead error {} K", "{} °C tot {}": "{} °C until {}",
     "Geleerd: 10 km/u meer wind {} ct,": "Learned: 10 km/h more wind {} ct,", "1 kW eigen PV (maat voor zon in NL) {} ct,": "1 kW own PV (a measure of sun in NL) {} ct,"});
   Object.assign(TPL, {"De HeatMind-integratie stuurt dataformaat {}; deze pagina begrijpt tot en met 2. Werk heatmind-dashboard bij (HACS).": "The HeatMind integration sends data format {}; this page understands up to 2. Update heatmind-dashboard (HACS).",
-    "Geen recente temperatuur van {} kamer(s)": "No recent temperature from {} room(s)", "{} kamers, allemaal binnen {} min": "{} rooms, all within {} min",
+    "{} bedieningsentiteiten ontbreken: {}": "{} controls are missing: {}", "Geen recente temperatuur van {} kamer(s)": "No recent temperature from {} room(s)", "{} kamers, allemaal binnen {} min": "{} rooms, all within {} min",
     "{}: laatste meting {} u geleden": "{}: last reading {} h ago", "Stroom ingekocht tegen {}× de gemiddelde prijs": "Electricity bought at {}× the average price",
     "afgelopen 24 u: {} kWh voor gemiddeld € {}/kWh ({}× het gemiddelde)": "last 24 h: {} kWh at € {}/kWh on average ({}× the average)", "; 48 u: {}×": "; 48 h: {}×"});
-  Object.assign(P, {"Alle kamers hebben een recente temperatuur": "All rooms have a recent temperature", "geen meting": "no reading",
+  Object.assign(P, {"Batterij leest": "Battery charge is read", "Laadtoestand van de batterij leest niet": "Battery charge is not read", "Netvermogen leest niet": "Grid power is not read", "Netstatus-entiteit leest niet": "Grid status is not read",
+    "Alle kamers hebben een recente temperatuur": "All rooms have a recent temperature", "geen meting": "no reading",
     "Controleer de sensor (batterij, bereik, hernoemd?). Zonder meting rekent het model op zijn voorspelling en wordt de fout groter.": "Check the sensor (battery, range, renamed?). Without a reading the model relies on its prediction and the error grows.",
     "De warmtepomp draait niet vooral in de goedkope uren. Een hoger prijsgewicht (profiel 'Eigen') of meer voorverwarmen in goedkope uren helpt; een kort verschil tussen dure en goedkope uren laat weinig te winnen.": "The heat pump does not mainly run in the cheap hours. A higher price weight (profile 'Eigen') or more pre-heating in cheap hours helps; a small spread between expensive and cheap hours leaves little to gain."});
   Object.assign(TPL, {"live {} s geleden · volgende cyclus over {} min": "live {} s ago · next cycle in {} min", "live {} s geleden": "live {} s ago"});

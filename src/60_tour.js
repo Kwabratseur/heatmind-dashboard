@@ -4,6 +4,7 @@
 //
 //   HM_TOUR.attach(doc, page)     adds the ? button with the menu to a page ("diorama", "mpc" or "house")
 //   HM_TOUR.menu(doc, def)        opens the menu of a definition; HM_TOUR.run(doc, def, steps) runs steps
+//   doc.hmLang: the language of the reader, when the page itself is in another one
 //   definition: { title, invite, tour: [steps], extra: [[name, fn]], asks: [[question, [steps]]], lists: [[title, [[name, more, fn]]]], place, start, end }
 //   step: { at, t, x, run, leave, want, hint }     at = selector or function; run does it; want() is true once the user did it
 (function () {
@@ -17,18 +18,20 @@
 #voet{display:flex;align-items:center;gap:8px;margin-top:12px}#voet span{color:#b9cbc6;font-size:14px;margin-right:auto;font-variant-numeric:tabular-nums}
 button{font:inherit;color:inherit;border:0;border-radius:11px;min-height:44px;padding:0 14px;background:#214b4c;cursor:pointer;touch-action:manipulation}button.eerst{background:#ff8a5c;color:#2b120a;font-weight:700}button:focus-visible{outline:3px solid #ff8a5c;outline-offset:2px}button.eerst:focus-visible{outline-color:#f8f0e2}
 #dicht{position:absolute;right:6px;top:6px;width:40px;min-height:40px;padding:0;background:none;display:grid;place-items:center}#dicht svg{width:18px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none}
+.keus{margin-top:8px;padding:8px 10px;border-radius:10px;background:#214b4c}ul{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:5px;font-size:14px}.feit{margin-top:8px;color:#ffc874;font-variant-numeric:tabular-nums}.id{margin-top:2px;font-size:13px;color:#b9cbc6;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#zoek{font:inherit;font-size:16px;color:inherit;width:100%;min-height:44px;margin-top:8px;padding:0 14px;border:1px solid rgba(246,236,220,.3);border-radius:11px;background:#0a2224}#zoek::placeholder{color:#b9cbc6;opacity:1}#zoek:focus-visible{outline:3px solid #ff8a5c;outline-offset:1px}
 .lijst{display:grid;gap:6px;margin-top:8px}.lijst button{text-align:left;padding:9px 14px;line-height:1.3}.lijst button small{display:block;color:#b9cbc6;font-size:14px;margin-top:2px}.lijst button.eerst small{color:#4a2415}.rij{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.rij button{flex:1 1 auto}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
   const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>', HAND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
-  const nl = d => String(d.documentElement.lang || "").toLowerCase().startsWith("nl"), say = d => (a, b) => nl(d) ? a : b;
+  const nl = d => String(d.hmLang || d.documentElement.lang || "").toLowerCase().startsWith("nl"), say = d => (a, b) => nl(d) ? a : b;
   const live = new WeakMap();      // document -> what is open there
 
   // the card: one per document, in its own shadow root so page styles and the page translator stay out
   function box(doc, def) {
     close(doc); const w = doc.defaultView, host = doc.createElement("div"); host.id = "hm-tour"; const R = host.attachShadow({ mode: "open" });
     R.innerHTML = `<style>${CSS}</style><div id="ring" hidden></div><div id="kaart" role="dialog" aria-live="polite" tabindex="-1"></div>`; doc.body.append(host);
-    const card = R.getElementById("kaart"), ring = R.getElementById("ring"), me = { doc, def, card, ring, at: null, host, stopped: null };
+    const card = R.getElementById("kaart"), ring = R.getElementById("ring"), me = { doc, def, card, ring, at: null, host, stopped: null, shut: () => shut(me) };
     R.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") close(doc); });
     me.esc = e => { if (e.key === "Escape") { e.stopPropagation(); close(doc); } }; w.addEventListener("keydown", me.esc, true);
     me.timer = w.setInterval(() => put(me), 160); w.addEventListener("resize", me.size = () => put(me)); live.set(doc, me); return me;
@@ -43,8 +46,8 @@ button{font:inherit;color:inherit;border:0;border-radius:11px;min-height:44px;pa
     const W = root.clientWidth, sx = w.scrollX, sy = w.scrollY, tall = Math.max(root.scrollHeight, doc.body.scrollHeight), still = tall <= w.innerHeight + 4, H = still ? w.innerHeight : tall;
     const e = find(doc, me.at), b = e && e.getBoundingClientRect(), r = b && { l: b.left + sx, t: b.top + sy, r: b.right + sx, b: b.bottom + sy, w: b.width, h: b.height };
     card.style.width = Math.min(W - 24, me.wide || 350) + "px"; card.style.maxHeight = Math.min(still ? H - 24 : 620, 720) + "px";
-    ring.hidden = !r || !!me.bare; if (r) { const m = 5, L = Math.max(2, r.l - m), T = Math.max(2, r.t - m); ring.style.width = Math.min(W - 2, r.r + m) - L + "px"; ring.style.height = Math.min(H - 2, r.b + m) - T + "px"; ring.style.transform = `translate(${L}px,${T}px)`; }
-    const cw = card.offsetWidth, ch = card.offsetHeight, own = def.place && def.place(doc, { w: cw, h: ch, W, H, r, card: me }); let x, y;
+    card.style.visibility = me.hush ? "hidden" : ""; ring.hidden = !r || !!me.bare || !!me.hush; if (r) { const m = 5, L = Math.max(2, r.l - m), T = Math.max(2, r.t - m); ring.style.width = Math.min(W - 2, r.r + m) - L + "px"; ring.style.height = Math.min(H - 2, r.b + m) - T + "px"; ring.style.transform = `translate(${L}px,${T}px)`; }
+    const cw = card.offsetWidth, ch = card.offsetHeight, own = def.place && !me.free && def.place(doc, { w: cw, h: ch, W, H, r, card: me }); let x, y;
     if (own) [x, y] = own;
     else if (!r) { x = (W - cw) / 2; y = still ? (H - ch) / 2 : sy + 16; }
     else {
@@ -80,9 +83,10 @@ button{font:inherit;color:inherit;border:0;border-radius:11px;min-height:44px;pa
   function menu(doc, def, at) {
     const L = say(doc), me = box(doc, def), item = (name, more, f, c) => { const b = make(doc, "button", { type: "button", class: c || "", onclick: () => { close(doc); f(); } }, name); if (more) b.append(make(doc, "small", { text: more })); return b; };
     me.bare = true; me.menu = true; me.wide = def.wide || 380; me.card.setAttribute("aria-label", L("Uitleg", "Guide")); const parts = [shut(me), make(doc, "h2", { text: L("Uitleg", "Guide") })];
-    parts.push(make(doc, "div", { class: "lijst" }, item(L("Rondleiding", "Take the tour"), L(...def.title), () => run(doc, def, def.tour), "eerst"), ...(def.extra || []).map(([n, m, f]) => item(L(...n), m && L(...m), () => f(doc)))));
-    const asks = (def.asks || []).filter(q => !q[2] || q[2](doc)); if (asks.length) parts.push(make(doc, "h3", { text: L("Waar wil je antwoord op?", "What do you want to know?") }), make(doc, "div", { class: "lijst" }, ...asks.map(([q, steps]) => item(L(...q), "", () => run(doc, def, steps)))));
-    for (const [t, more, rows] of def.lists ? def.lists(doc) : []) parts.push(make(doc, "h3", { text: t }), more ? make(doc, "p", { text: more }) : "", make(doc, "div", { class: "lijst" }, ...rows.map(([n, m, f]) => item(n, m, f))));
+    const HM_HELP = (def.find || def.help) && window.HM_HELP, all = () => def.explain ? def.explain() : window.HM_TOUR.explain(doc, def), found = v => def.find ? def.find(v) : HM_HELP.search(doc, def.help, v).map(q => [L(...q.t), L(...q.x), () => window.HM_TOUR.explain(doc, def, { row: q })]), asked = make(doc, "div", { class: "lijst" }), field = HM_HELP ? make(doc, "input", { type: "search", id: "zoek", placeholder: L("Zoek een veld of instelling", "Find a field or setting"), "aria-label": L("Zoek een veld of instelling", "Find a field or setting"), oninput: () => { const l = found(field.value); rest.hidden = !!field.value.trim(); asked.replaceChildren(...(l.length ? l.map(([n, m, f]) => item(n, m.split(/(?<=[.!?]) /)[0], f)) : field.value.trim() ? [make(doc, "p", { text: L("Niets gevonden. Probeer een ander woord.", "Nothing found. Try another word.") })] : [])); } }) : null;
+    parts.push(make(doc, "div", { class: "lijst" }, item(L("Rondleiding", "Take the tour"), L(...def.title), () => run(doc, def, def.tour), "eerst"), HM_HELP && item(L("Uitleg bij elk veld", "Explain every field"), L("Wijs iets aan en lees wat het is en wat het doet", "Point at anything and read what it is and does"), all), ...(def.extra || []).map(([n, m, f]) => item(L(...n), m && L(...m), () => f(doc)))));
+    if (field) parts.push(field, asked); const rest = make(doc, "div"), asks = (def.asks || []).filter(q => !q[2] || q[2](doc)); parts.push(rest); if (asks.length) rest.append(make(doc, "h3", { text: L("Waar wil je antwoord op?", "What do you want to know?") }), make(doc, "div", { class: "lijst" }, ...asks.map(([q, steps]) => item(L(...q), "", () => run(doc, def, steps)))));
+    for (const [t, more, rows] of def.lists ? def.lists(doc) : []) rest.append(make(doc, "h3", { text: t }), more ? make(doc, "p", { text: more }) : "", make(doc, "div", { class: "lijst" }, ...rows.map(([n, m, f]) => item(n, m, f))));
     me.card.replaceChildren(...parts); show(me, at); me.card.focus({ preventScroll: true }); return me;
   }
   function invite(doc, def, at) {      // once, and never again
@@ -117,7 +121,7 @@ button{font:inherit;color:inherit;border:0;border-radius:11px;min-height:44px;pa
       view("accu", ["Wat er in de accu zit", "What is inside the battery"], ["Goud is zon, de andere kleuren zijn de prijs die je betaalde. Zo zie je of ontladen op de piek echt iets oplevert.", "Gold is sun, the other colours are the price you paid. So you see whether discharging at the peak really pays."]),
       view("keuzes", ["Kan het goedkoper of warmer?", "Could it be cheaper or warmer?"], ["Elke bol is een instelling die al is doorgerekend. Bij de verwarming, links, kost verder naar rechts meer en zit hoger dichter bij je wens. Aantikken laat alleen kijken; pas met de knop stel je hem in.", "Every sphere is a setting that has been worked out already. For the heating, on the left, further right costs more and higher is closer to your wish. Tapping only looks; the button sets it."]),
       { at: d => find(d, wide(d) ? "#paneel" : "#paneelknop"), t: ["Hier verander je iets", "This is where you change things"], x: ["De stand, een half graadje erbij in één kamer, de auto, de accu. Na elke wijziging rekent HeatMind een nieuw plan uit en verandert het beeld mee.", "The mode, half a degree more in one room, the car, the battery. After every change HeatMind makes a new plan and the picture follows."], run: see("huis") },
-      { at: "#hulpknop", t: ["Dat was het", "That was it"], x: ["Achter dit vraagteken staan vragen, zoals ‘Waarom doet HeatMind dit nu?’. Een tik brengt je naar het antwoord. Met een toetsenbord: 1 tot 9 kiest een beeld, spatie laat de tijd lopen.", "Behind this question mark are questions, such as ‘Why is HeatMind doing this now?’. One tap takes you to the answer. On a keyboard: 1 to 9 picks a view, space lets time run."] },
+      { at: "#hulpknop", t: ["Dat was het", "That was it"], x: ["Achter dit vraagteken staan vragen, zoals ‘Waarom doet HeatMind dit nu?’, en ‘Uitleg bij elk veld’: wijs iets aan en lees wat het is. Met een toetsenbord: 1 tot 9 kiest een beeld, spatie laat de tijd lopen.", "Behind this question mark are questions, such as ‘Why is HeatMind doing this now?’, and ‘Explain every field’: point at anything and read what it is. On a keyboard: 1 to 9 picks a view, space lets time run."] },
     ],
     extra: [[["Alle beelden vanzelf", "Play every view"], ["Leun achterover, ruim een minuut", "Sit back, just over a minute"], d => A(d).startTour()]],
     asks: [
@@ -167,15 +171,24 @@ button{font:inherit;color:inherit;border:0;border-radius:11px;min-height:44px;pa
     asks: [[["Waar blijft de warmte?", "Where does the heat go?"], [sankey]]],
   };
 
+  for (const [name, def] of Object.entries({ diorama, mpc, house })) Object.assign(def, { help: name, mark: d => d.getElementById("hulpknop") || d.getElementById("hm-vraag") }); mpc.view = page;
+  Object.assign(diorama, { view: id => see(id), canvas: "#doek", asking: (d, on) => { A(d).asking = on; d.body.classList.toggle("vraag", on); }, what: (d, x, y, ask) => {
+    const l = [...d.querySelectorAll("#labels .lab")].find(e => { const r = e.getBoundingClientRect(); return +e.style.opacity > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }), f = l && ask(l); if (f) return f;
+    const q = A(d).what(x, y), k = q.kind ? q.kind.g + (q.kind.g === "C" ? q.kind.a : "") : ""; return (["huis", "plat", "tijd", "kamer", "stroom"].includes(q.view) && ask(null, k)) || ask(null, "view:" + q.view);
+  } });
   const PAGES = { diorama, mpc, house };
+  function corner(doc, def) {      // one drawing in a card of its own: no tour, only what everything in it means
+    if (doc.getElementById("hm-vraag") || !window.HM_TOUR.explain) return; const L = say(doc), b = make(doc, "button", { type: "button", id: "hm-vraag", text: "?", "aria-label": L("Uitleg bij dit beeld", "Explain this picture"), onclick: () => { const me = live.get(doc); if (me) close(doc); else window.HM_TOUR.explain(doc, def); } });
+    b.title = b.getAttribute("aria-label"); b.style.cssText = "position:absolute;right:8px;top:8px;z-index:9;width:36px;height:36px;border-radius:50%;border:1px solid currentColor;background:none;color:inherit;font:700 16px/1 inherit;opacity:.75;cursor:pointer"; doc.body.append(b);
+  }
   function attach(doc, name, o = {}) {
-    const def = PAGES[name]; if (!def || !doc || !doc.body || doc.defaultView.HM_VIEW || doc.getElementById("hm-help")) return; const L = say(doc); let b = doc.getElementById("hulpknop");
+    const def = PAGES[name]; if (!def || !doc || !doc.body || doc.getElementById("hm-help")) return; const L = say(doc); let b = doc.getElementById("hulpknop"); if (doc.defaultView.HM_VIEW) return corner(doc, def);
     if (b) b.hidden = false; else if (name !== "diorama") {
-      const lang = doc.getElementById("hmLang"); if (!lang) return; b = doc.createElement("button"); b.type = "button"; b.className = lang.className; b.textContent = "?"; b.style.cssText = "margin-left:8px;font-weight:700;min-width:36px"; lang.after(b);
+      const lang = doc.getElementById("hmLang"); if (!lang) return; b = doc.createElement("button"); b.type = "button"; b.className = lang.className; b.textContent = "?"; b.id = "hm-vraag"; b.style.cssText = "margin-left:8px;font-weight:700;min-width:36px"; lang.after(b);
     } else return;
     b.setAttribute("aria-label", L("Uitleg en rondleiding", "Guide and tour")); b.title = b.getAttribute("aria-label"); const mark = doc.createElement("i"); mark.id = "hm-help"; mark.hidden = true; doc.body.append(mark);
     const at = () => b; b.addEventListener("click", () => { const me = live.get(doc); store.set("hm_tour_seen", "1"); if (me && me.menu) close(doc); else menu(doc, def, at); });
     if (o.invite !== false) doc.defaultView.setTimeout(() => { if (doc.defaultView) invite(doc, def, at); }, o.wait ?? 2500);
   }
-  window.HM_TOUR = { attach, menu, run, invite, close, open: d => live.get(d), PAGES };
+  window.HM_TOUR = { attach, menu, run, invite, close, open: d => live.get(d), PAGES, parts: { box, close, make, say, live, show, put, HAND } };
 })();

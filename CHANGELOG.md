@@ -5,6 +5,12 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.24.0
+- **Explain every field**, behind the same question mark as the tour, in Dutch and English. Point at a field, a button, a line in a chart or a part of the Diorama (tap it on a phone) and a card says what it is, what it changes and, where there is one, what a good value is, with the choices and the value it has now. Buttons do nothing while the explanation is open, so you can try them all. It covers all eight tabs of Control, House, every view of the Diorama and every dashboard card, each of which has a question mark of its own.
+- **Find a field**: type a word behind the question mark, such as *price* or *legionella*. A result opens the right tab and points at it.
+- Tests walk through every tab, view and card, and fail when a field has no explanation.
+- **Fixed**: the profile *Balanced* said *standaard* on an English page.
+
 ## v1.23.0
 - **Fixed, *Heating mode* on the control page** (under *Summer & cooling*): it asked for a helper you had to make yourself. It now is HeatMind's own choice, `select.mpc_heating_cv_modus`. A home that has the helper keeps both the same. Heat, Cool and Off work from HeatMind 1.52 on.
 - **Fixed**: that card said *cooling* all summer. It now says so only when there is cooling, and otherwise why not: no cooling demand, or the dew point is too high.

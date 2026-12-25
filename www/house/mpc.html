@@ -763,7 +763,7 @@ function ovGroup(label) {
 }
 function card(o) {
   const c = document.createElement("div");
-  c.className = "card";
+  c.className = "card"; if (o.u) c.dataset.u = o.u;
   if (o.open) {
     c.setAttribute("role", "button"); c.tabIndex = 0;
     c.onclick = o.open; c.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); o.open(); } };
@@ -1100,7 +1100,7 @@ function renderOverview() {
   D.zones.forEach((z, zi) => {
     const now = pick(nv.T, zi, last(z.T)), set = pick(nv.sp, zi, last(z.sp)), plan = z.sp_plan[0];
     const ov = ovs[z.id];
-    card({ title: z.name, tag: loopTag(z.id), value: num(now), unit: "°C", common,
+    card({ u: "kamer", title: z.name, tag: loopTag(z.id), value: num(now), unit: "°C", common,
       stats: ov ? [["hand", `${num(ov.value)} ° → ${fmtT(ov.until * 1000)}`]] :
         trz[z.id]?.hold_until ? [["normaal tot", fmtT(trz[z.id].hold_until * 1000), trz[z.id].hold_reason]] :
         [["ingesteld", num(set) + "°"], ["plan", num(plan) + "°"],
@@ -1114,7 +1114,7 @@ function renderOverview() {
       ] });
   });
   (D.uncontrolled || []).forEach((u, ui_) => {
-    card({ title: u.name, tag: ["voorspeld", ""], value: num(last(u.T)), unit: "°C", common,
+    card({ u: "ongestuurd", title: u.name, tag: ["voorspeld", ""], value: num(last(u.T)), unit: "°C", common,
       stats: [["buren", String(u.neighbours.length ? new Set(u.neighbours).size : 0), `geen thermostaat: MPC voorspelt deze kamer en rekent ermee voor ${u.neighbours.length ? [...new Set(u.neighbours)].join(", ") : "de buren"}`],
         u.rmse_6h != null ? ["fout 6 u", num(u.rmse_6h, 2) + " K"] : null],
       open: () => { ui.view = "detail"; ui.zone = D.zones.length + ui_; header(); render(); scrollTo(0, 0); },
@@ -1976,7 +1976,7 @@ function sw(target, label, entity, on, cmdLabel) {
   const live = entity ? liveState(entity) : null;
   const onEff = !!effLive(entity, live === "on" ? true : (live === "off" ? false : null), on);
   const b = document.createElement("button");
-  b.className = "switch"; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", onEff);
+  b.className = "switch"; if (entity) b.dataset.e = entity; b.setAttribute("role", "switch"); b.setAttribute("aria-checked", onEff);
   b.innerHTML = `<span class="track"></span><span>${(label === "aan" || label === "uit") ? (onEff ? "aan" : "uit") : label}</span>`;
   b.onclick = () => { const nxt = b.getAttribute("aria-checked") !== "true"; const dom = (entity || "").split(".")[0] || "switch";
     if (callHA(dom, nxt ? "turn_on" : "turn_off", { entity_id: entity }, (cmdLabel || label.replace(/\s*\(.*\)/, "")) + " " + (nxt ? "aan" : "uit"))) {
@@ -1998,7 +1998,7 @@ function helperControl(target, e, label, note, fmt) {
   if (!e) return null;
   const s = helperState(e);
   if (s.state == null) return null;
-  const row = document.createElement("div"); row.className = "hctl";
+  const row = document.createElement("div"); row.className = "hctl"; row.dataset.e = e;     // data-e: which entity this is, for the explanation of every field
   const dom = e.split(".")[0];
   const lab = document.createElement("label"); lab.textContent = label; row.append(lab);
   if (dom === "input_number" || dom === "number") {
