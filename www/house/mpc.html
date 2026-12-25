@@ -393,7 +393,7 @@ table.learned td.mute{color:var(--mute)}
       <div class="ctlrow">
         <button class="chip act" id="cmdRefit">Fit nu</button>
         <button class="chip act" id="cmdRestore">Vorig model terugzetten</button>
-        <button class="chip act" id="cmdScan" title="Loopt de ruimtes en entiteiten in Home Assistant langs en werkt huis.yaml bij (bestaande kamers blijven zoals ze zijn)">Huis scannen</button>
+        <button class="chip act" id="cmdScan" title="Loopt de ruimtes en entiteiten in Home Assistant langs en noemt wat nog niet in HeatMind staat. Er verandert niets.">Huis scannen</button>
         <span class="sep"></span>
         <span class="note" style="margin:0">Leermodus</span>
         <span id="learnDays"></span>
@@ -2131,7 +2131,7 @@ function renderGoals() {
       // how long before it comes (moprecont 1.26); without the entity there is no slider
       const ab = document.createElement("div"); ab.className = "hbox"; ab.dataset.k = "ahead"; ab.id = "aheadbox";
       if (helperControl(ab, AE.hours || "number.mpc_heating_anticipation_hours", "Hoe ver vooruit",
-        "Zoveel uur voordat het komt, reageert HeatMind op kou, hitte en dure dagen uit de weekvooruitblik: het huis voorverwarmen of koelen en extra stroom in de accu houden. Het plan zelf kijkt altijd 36 uur vooruit.",
+        "Zoveel uur voordat het komt, reageert HeatMind op kou, hitte en dure dagen uit de weekvooruitblik: het huis voorverwarmen of koelen en extra stroom in de accu houden. Het plan zelf kijkt minstens 36 uur vooruit.",
         v => v > 0 ? `${num(v, 0)} uur` : "niet vooruit")) {
         const sn = D.snap || {}, O = D.outlook || {}, bc = (O.battery || {}).cold, txt = [];
         const at = s => new Date(s * 1000).toLocaleString(LOC(), { weekday: "long", hour: "2-digit", minute: "2-digit" });
@@ -3075,8 +3075,24 @@ function sendCmd(data, label, btn) {
       $("#ctlStatus").textContent = `${label} verstuurd om ${fmtT(Date.now())}; het resultaat verschijnt bij Gebeurtenissen (een fit duurt ongeveer een minuut).`;
       [3000, 8000, 20000, 70000].forEach(ms => setTimeout(load, ms)); })
     .catch(e => { toast("✗ Versturen mislukt: " + (e.message || e.code || e), "err", label);
-      $("#ctlStatus").textContent = `Versturen mislukt: ${e.message || e.code || e}. Een HA-gebruiker met beheerrechten is nodig.`;
+      $("#ctlStatus").textContent = `Versturen mislukt: ${e.message || e.code || e}.` + (/unauthori[sz]ed/i.test(`${e.code} ${e.message}`) ? " Een HA-gebruiker met beheerrechten is nodig." : "");
       if (btn) { delete btn.dataset.busy; btn.removeAttribute("aria-disabled"); } });
+}
+// the scan is an action with an answer, not a command: what it found is shown here and nothing is stored
+function scanHouse(btn) {
+  const h = hass(), say = t => { $("#ctlStatus").textContent = t; };
+  if (!h) { say("Bedienen werkt alleen binnen het Home Assistant-dashboard."); toast("Bedienen werkt alleen binnen het HA-dashboard", "err"); return; }
+  btn.dataset.busy = "true"; btn.setAttribute("aria-disabled", "true");
+  toast("Huisscan…", "busy", "Huisscan");
+  h.callWS({ type: "call_service", domain: "mpc_heating", service: "discover_house", service_data: {}, return_response: true })
+    .then(r => {
+      const all = r && r.response && Object.values(r.response), found = (all || []).flatMap(x => (x && x.new_rooms) || []).map(x => x.name).filter(Boolean);
+      toast("✓ Huisscan", "ok", "Huisscan");
+      say(!all ? "Huisscan klaar." : !found.length ? "Huisscan klaar: alle ruimtes van Home Assistant staan al in HeatMind."
+        : `Huisscan klaar. Nog niet in HeatMind: ${found.join(", ")}. Toevoegen kan bij de integratie: Configureren → Kamers → Huis scannen.`);
+    })
+    .catch(e => { toast("✗ Huisscan", "err", "Huisscan"); say(`Huisscan mislukt: ${e.message || e.code || e}`); })
+    .finally(() => { delete btn.dataset.busy; btn.removeAttribute("aria-disabled"); });
 }
 function renderControls() {
   const Lr = D.learning || {};
@@ -3094,7 +3110,7 @@ function renderControls() {
   lb.textContent = Lr.active ? "Leermodus stoppen" : "Start leermodus"; lb.classList.toggle("stop", !!Lr.active);
   lb.onclick = () => Lr.active ? sendCmd({ cmd: "learn_off" }, "Stoppen", lb) : sendCmd({ cmd: "learn_on", days: ui.learnDays }, `Leermodus ${ui.learnDays} dagen`, lb);
   $("#cmdRefit").onclick = () => sendCmd({ cmd: "refit" }, "Fit", $("#cmdRefit"));
-  $("#cmdScan").onclick = () => sendCmd({ cmd: "discover" }, "Huisscan", $("#cmdScan"));
+  $("#cmdScan").onclick = () => scanHouse($("#cmdScan"));
   const rb = $("#cmdRestore");
   rb.disabled = !Lr.prev_model; rb.style.opacity = Lr.prev_model ? 1 : .45;
   rb.title = Lr.prev_model ? `Zet het model van ${Lr.prev_model.replace("T", " ")} terug` : "Er is nog geen vorig model";

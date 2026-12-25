@@ -5,6 +5,11 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.22.0
+- **Fixed, *Scan house* on the Learning tab**: the button sent a command HeatMind does not know, so nothing happened. It now runs the scan and names the areas of Home Assistant that are not in HeatMind yet. Nothing changes; adding them is done at the integration.
+- A command that does not arrive only mentions administrator rights when that is the reason.
+- *How far ahead* says that the plan looks at least 36 hours ahead: before cold or expensive days it looks up to 72.
+
 ## v1.21.0
 - **How far ahead**: a slider under *Anticipation* on the Thermal goals tab, and a control in the panel of the Diorama, for how many hours before it comes HeatMind reacts to cold, heat and expensive days in the 7-day outlook. Below it: which cold is coming and from when the battery keeps extra for it. Needs HeatMind 1.51.
 - The messages about a coming cold snap, heatwave, expensive or mild stretch say when HeatMind starts to react, instead of always that the plan already does.

@@ -761,7 +761,12 @@
     "Er komt kou aan: het kan {} °C worden rond {}.": "Cold is coming: it can be {} °C around {}.",
     "De accu houdt daarvoor nu {} kWh extra vast.": "The battery keeps {} kWh extra for it now.",
     "De accu houdt daarvoor {} kWh extra vast vanaf {}.": "The battery keeps {} kWh extra for it from {}."});
-  Object.assign(P, {"Hoe ver vooruit": "How far ahead", "niet vooruit": "not ahead", "Zoveel uur voordat het komt, reageert HeatMind op kou, hitte en dure dagen uit de weekvooruitblik: het huis voorverwarmen of koelen en extra stroom in de accu houden. Het plan zelf kijkt altijd 36 uur vooruit.": "This many hours before it comes, HeatMind reacts to cold, heat and expensive days in the 7-day outlook: it pre-heats or cools the house and keeps extra power in the battery. The plan itself always looks 36 hours ahead."});
+  Object.assign(P, {"Hoe ver vooruit": "How far ahead", "niet vooruit": "not ahead", "Zoveel uur voordat het komt, reageert HeatMind op kou, hitte en dure dagen uit de weekvooruitblik: het huis voorverwarmen of koelen en extra stroom in de accu houden. Het plan zelf kijkt minstens 36 uur vooruit.": "This many hours before it comes, HeatMind reacts to cold, heat and expensive days in the 7-day outlook: it pre-heats or cools the house and keeps extra power in the battery. The plan itself looks at least 36 hours ahead."});
+  Object.assign(P, {"Huisscan klaar.": "House scan done.", "Huisscan klaar: alle ruimtes van Home Assistant staan al in HeatMind.": "House scan done: every area of Home Assistant is in HeatMind already.",
+    "Loopt de ruimtes en entiteiten in Home Assistant langs en noemt wat nog niet in HeatMind staat. Er verandert niets.": "Goes through the areas and entities in Home Assistant and names what is not in HeatMind yet. Nothing changes."});
+  Object.assign(TPL, {
+    "Huisscan klaar. Nog niet in HeatMind: {}. Toevoegen kan bij de integratie: Configureren → Kamers → Huis scannen.": "House scan done. Not in HeatMind yet: {}. You can add them at the integration: Configure → Rooms → Scan house.",
+    "Huisscan mislukt: {}": "House scan failed: {}"});
   Object.assign(P, {"koufront": "cold snap", "hittegolf": "heatwave", "dure periode": "expensive stretch", "zachte periode": "mild spell"});
   Object.assign(P, {
     "Per vooruitkijktijd: gemiddeld verschil gemeten − voorspeld (kWh/dag, rood = meer verbruikt dan voorspeld), bandfactor en aantal vergeleken dagen. Hover voor details.": "Per lead time: mean difference measured − forecast (kWh/day, red = used more than forecast), band factor and number of days compared. Hover for details.",

@@ -209,6 +209,39 @@ def test_the_anticipation_slider(browser, lang):
         shutil.rmtree(root, ignore_errors=True)
 
 
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_scan_house_shows_what_it_found(browser, lang):
+    """The button calls the action with an answer: what Home Assistant has and HeatMind does not. It used to send a
+    command that HeatMind does not know, and nothing happened."""
+    ctx, srv, root, frame, problems = _open(browser, PROFILES[-1], "mpc.html", lang)
+    try:
+        frame.wait_for_selector("#views button.tab")
+        next(t for t in frame.locator("#views button.tab").all() if t.inner_text() in ("Leren", "Learning")).click()
+        frame.wait_for_timeout(500)
+        frame.evaluate("""() => {
+          const p = parent; p.ws = []; p.answer = [];
+          p.document.querySelector("home-assistant").hass.callWS = m => { p.ws.push(m); const a = p.answer.shift(); return a.error ? Promise.reject(a.error) : Promise.resolve(a); };
+        }""")
+        def scan(answer):
+            frame.evaluate("a => { parent.answer.push(a); document.querySelector('#cmdScan').click(); }", answer)
+            frame.wait_for_function("() => !document.querySelector('#cmdScan').dataset.busy")
+            frame.wait_for_timeout(250)
+            return frame.locator("#ctlStatus").text_content()
+        rooms = {"response": {"entry": {"new_rooms": [{"name": "Attic <b>"}, {"name": "Hobby"}], "skipped": [], "notes": []}}}
+        said = scan(rooms)
+        assert "Attic <b>, Hobby" in said and {"nl": "Configureren → Kamers", "en": "Configure → Rooms"}[lang] in said, said
+        assert frame.page.evaluate("() => window.ws")[0] == {"type": "call_service", "domain": "mpc_heating", "service": "discover_house",
+                                                             "service_data": {}, "return_response": True}
+        assert {"nl": "alle ruimtes", "en": "every area"}[lang] in scan({"response": {"entry": {"new_rooms": []}}})
+        assert scan({}) == {"nl": "Huisscan klaar.", "en": "House scan done."}[lang]
+        assert scan({"error": {"code": "x", "message": "no registry"}}) == {"nl": "Huisscan mislukt: no registry", "en": "House scan failed: no registry"}[lang]
+        assert not problems, problems
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def _electric(browser, lang):
     ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
     frame.wait_for_selector("#views button.tab")
