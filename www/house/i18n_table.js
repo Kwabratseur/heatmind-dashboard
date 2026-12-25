@@ -383,7 +383,7 @@
     "MPC zoekt elk kwartier het plan met de laagste totale kosten.": "Every quarter hour MPC looks for the plan with the lowest total cost.",
     "Alles telt in euro's: energie volgens de prijs, en comfort, luchtkwaliteit en rustig draaien met het gewicht dat bij je profiel hoort.": "Everything counts in euros: energy at its price, and comfort, air quality and calm running with the weight of your profile.",
     "Je setpoints blijven je voorkeur; het profiel bepaalt hoeveel ruimte MPC eromheen krijgt.": "Your setpoints stay your preference; the profile decides how much room MPC gets around them.",
-    "minste kWh, bredere band, rustig": "fewest kWh, wider band, calm", "minste euro's op de dynamische prijs": "fewest euros on the dynamic price",
+    "minste kWh, bredere band, rustig": "fewest kWh, wider band, calm", "standaard": "standard", "minste euro's op de dynamische prijs": "fewest euros on the dynamic price",
     "dicht bij je setpoint, ruime lucht": "close to your setpoint, generous air", "stroom uit eigen PV telt als goedkoop": "own PV power counts as cheap",
     // learning
     "Model-leermodus": "Model learning mode", "Fit nu": "Fit now", "Vorig model terugzetten": "Restore previous model", "Huis scannen": "Scan house",
