@@ -210,6 +210,54 @@ def test_the_anticipation_slider(browser, lang):
 
 
 @pytest.mark.parametrize("lang", ["nl", "en"])
+def test_the_heating_mode_is_heatminds_own_choice(browser, lang):
+    """It asked for a helper to make yourself. With both, they follow each other; and "cooling" means there is cooling."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
+    own, helper = "select.mpc_heating_cv_modus", "input_select.mpc_cv_modus"
+
+    def card(states, cooling):
+        """The card with these choices and this cooling: its text, and the choice that is marked."""
+        frame.evaluate("""([states, cooling]) => {
+          const all = parent.document.querySelector("home-assistant").hass.states;
+          for (const e of CV_MODE) delete all[e];
+          delete all["sensor.mpc_cooling"];
+          for (const [e, state] of Object.entries(states)) all[e] = { state, attributes: { options: ["Auto", "Verwarmen", "Koelen", "Uit"] } };
+          all["sensor.mpc_heating_plan"] = { state: "ok", attributes: { extras: { cooling } } };
+          renderGoals();
+        }""", [states, cooling])
+        frame.wait_for_timeout(300)
+        box = frame.locator("#goalset > div", has=frame.locator("h3", has_text={"nl": "Zomer & koelen", "en": "Summer & cooling"}[lang]))
+        return box, box.inner_text()
+    summer = {"active": True, "hvac": "off", "running": False, "reason": "geen koelvraag", "summer": True, "trm": 20.1, "dp": 17.0, "cv_mode": "Auto", "valves": {}}
+    try:
+        frame.wait_for_selector("#views button.tab")
+        frame.locator("#views button.tab").nth(3).click()
+        frame.wait_for_timeout(500)
+        box, text = card({own: "Auto"}, summer)
+        for w in {"nl": ("geen koelvraag · seizoen zomer", "aanvoerdoel", "nooit; een helper"), "en": ("no cooling demand · summer season", "supply target", "never; a helper")}[lang]:
+            assert w in text, (w, text)
+        assert "input_" not in text and "helper select" not in text, text
+        box.get_by_role("button", name={"nl": "Koelen", "en": "Cool"}[lang]).first.click()
+        frame.wait_for_timeout(200)
+        assert frame.page.evaluate("() => window.calls") == [["select", "select_option", {"entity_id": own, "option": "Koelen"}]]
+        box, text = card({own: "Auto", helper: "Uit"}, {**summer, "running": True, "hvac": "cool"})
+        assert text.split("\n\n")[1].startswith({"nl": "koelt", "en": "cooling"}[lang]), text
+        assert frame.evaluate("() => cvMode()") == "Uit"
+        frame.page.evaluate("() => { window.calls.length = 0; }")
+        frame.evaluate("() => setCvMode('Auto')")
+        assert {c[2]["entity_id"]: c[2]["option"] for c in frame.page.evaluate("() => window.calls")} == {own: "Auto", helper: "Auto"}
+        box, text = card({own: "Auto"}, {**summer, "active": False, "hvac": "heat", "reason": None, "summer": False})
+        assert text.split("\n\n")[1].startswith({"nl": "verwarmt", "en": "heating"}[lang]), text
+        assert not problems, problems
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
 def test_scan_house_shows_what_it_found(browser, lang):
     """The button calls the action with an answer: what Home Assistant has and HeatMind does not. It used to send a
     command that HeatMind does not know, and nothing happened."""
