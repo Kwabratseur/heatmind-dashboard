@@ -2128,6 +2128,18 @@ function renderGoals() {
       const vn = document.createElement("p"); vn.className = "note"; vn.style.margin = "-4px 0 6px"; vn.dataset.k = "vn";
       vn.textContent = "Voorverwarmen slaat warmte op voor een koude of dure periode; voorkoelen koelt vóór een hittegolf in goedkope uren. Uit = alleen reageren op het moment zelf.";
       gs.append(vn);
+      // how long before it comes (moprecont 1.26); without the entity there is no slider
+      const ab = document.createElement("div"); ab.className = "hbox"; ab.dataset.k = "ahead"; ab.id = "aheadbox";
+      if (helperControl(ab, AE.hours || "number.mpc_heating_anticipation_hours", "Hoe ver vooruit",
+        "Zoveel uur voordat het komt, reageert HeatMind op kou, hitte en dure dagen uit de weekvooruitblik: het huis voorverwarmen of koelen en extra stroom in de accu houden. Het plan zelf kijkt altijd 36 uur vooruit.",
+        v => v > 0 ? `${num(v, 0)} uur` : "niet vooruit")) {
+        const sn = D.snap || {}, O = D.outlook || {}, bc = (O.battery || {}).cold, txt = [];
+        const at = s => new Date(s * 1000).toLocaleString(LOC(), { weekday: "long", hour: "2-digit", minute: "2-digit" });
+        if (sn.strength > 0 && O.t) txt.push(`Er komt kou aan: het kan ${num(sn.min_p10, 1)} °C worden rond ${at(O.t + sn.at_h * 3600)}.`);
+        if (bc) txt.push(bc.from_t * 1000 <= Date.now() ? `De accu houdt daarvoor nu ${num(bc.kwh, 0)} kWh extra vast.` : `De accu houdt daarvoor ${num(bc.kwh, 0)} kWh extra vast vanaf ${at(bc.from_t)}.`);
+        for (const t of txt) { const p = document.createElement("p"); p.className = "note"; p.textContent = t; ab.append(p); }
+        gs.append(ab);
+      }
     }
     const PE = G.pv_policy_entity || "select.mpc_heating_pv_policy";
     if (helperState(PE).state != null || G.pv_policy) {
@@ -2814,6 +2826,10 @@ function solarSection(O, dayLbl) {
     SOL.days.map(d => `<li><time>${dayLbl(d.date)}</time><span>${num(d.surplus_kwh, 1)} kWh over: ${num(d.self_kwh, 1)} zelf (tapwater, EV), ${num(d.battery_kwh, 1)} batterij, ${num(d.export_kwh, 1)} terug</span></li>`).join("") +
     `</ul><p class="note">Beleid: ${POL[SOL.policy] || SOL.policy}. Aan te passen in de opties (Energie).</p></section>`;
 }
+// what the outlook sees but the plan does not act on yet (the anticipation time, or the switch is off)
+const whenActs = e => !e || e.reacts !== false ? "" : (D.outlook || {}).ahead_h > 0 ? `HeatMind reageert vanaf ${num(D.outlook.ahead_h, 0)} uur van tevoren.` : "HeatMind reageert er niet van tevoren op.";
+const coldLater = sn => sn.reacts !== false ? "" : `Koufront verwacht: ${num(sn.min_p10, 1)} °C over ${sn.at_h} u (${num(sn.drop_k, 1)} K kouder dan nu). ` +
+  (((D.goals || {}).anticipation || {}).anticipate_cold_snap === false ? "Reageren op kou staat uit." : whenActs(sn));
 function renderOutlookHacs(O) {
   O = O || {};
   const dayLbl = d => new Date(d + "T12:00").toLocaleDateString(LOC(), { weekday: "short", day: "numeric", month: "short" });
@@ -2821,7 +2837,7 @@ function renderOutlookHacs(O) {
   const snEl = $("#snapnote");
   if (sn.strength > 0) {
     snEl.hidden = false;
-    snEl.textContent = `Koufront gedetecteerd in de vooruitblik (sterkte ${num(sn.strength, 2)}). Het MPC-plan houdt hier rekening mee.`;
+    snEl.textContent = coldLater(sn) || `Koufront gedetecteerd in de vooruitblik (sterkte ${num(sn.strength, 2)}). Het MPC-plan houdt hier rekening mee.`;
   } else snEl.hidden = true;
   try {
     const ev = O.ev_windows || [];
@@ -2962,16 +2978,16 @@ function renderOutlook() {
   const snEl = $("#snapnote");
   if (sn.strength > 0) {
     snEl.hidden = false;
-    snEl.textContent = `Koufront gedetecteerd in de vooruitblik: p10 zakt tot ${num(sn.min_p10, 1)} °C over ${sn.at_h} u ` +
+    snEl.textContent = coldLater(sn) || `Koufront gedetecteerd in de vooruitblik: p10 zakt tot ${num(sn.min_p10, 1)} °C over ${sn.at_h} u ` +
       `(${num(sn.drop_k, 1)} K kouder dan nu). Het MPC-plan rekent daarom verder vooruit en waardeert warmte in het huis ` +
       `aan het eind van de horizon hoger (voorverwarming vóór het koufront).`;
   } else snEl.hidden = true;
   // other outlook events (HeatMind outlook_events): heatwave, expensive stretch, mild spell
   { const E = D.outlook_events || {}, msgs = [];
     const hw = E.heatwave, ps = E.price_stress, md = E.mild;
-    if (hw && hw.strength > 0) msgs.push(`Hittegolf op komst: mediaan tot ${num(hw.max_p50, 1)} °C over ${hw.at_h} u. Het plan rekent verder vooruit, waardeert opgeslagen warmte niet meer en koelt eerder voor.`);
-    if (ps && ps.strength > 0) msgs.push(`Dure periode op komst: stroom straks gemiddeld ${num(ps.ratio, 2)}× zo duur als de komende 36 u. Het plan rekent verder vooruit en verwarmt eerder voor.`);
-    if (md && md.strength > 0) msgs.push(`Zachte periode op komst: ${num(md.rise_k, 1)} K warmer dan het komende etmaal. Opgeslagen warmte is minder waard; het plan laat het huis eerder uitlopen.`);
+    if (hw && hw.strength > 0) msgs.push(`Hittegolf op komst: mediaan tot ${num(hw.max_p50, 1)} °C over ${hw.at_h} u. ${whenActs(hw) || "Het plan rekent verder vooruit, waardeert opgeslagen warmte niet meer en koelt eerder voor."}`);
+    if (ps && ps.strength > 0) msgs.push(`Dure periode op komst: stroom straks gemiddeld ${num(ps.ratio, 2)}× zo duur als de komende 36 u. ${whenActs(ps) || "Het plan rekent verder vooruit en verwarmt eerder voor."}`);
+    if (md && md.strength > 0) msgs.push(`Zachte periode op komst: ${num(md.rise_k, 1)} K warmer dan het komende etmaal. ${whenActs(md) || "Opgeslagen warmte is minder waard; het plan laat het huis eerder uitlopen."}`);
     let n = $("#evnote");
     if (msgs.length) {
       if (!n) { n = document.createElement("p"); n.id = "evnote"; n.className = "note"; snEl.after(n); }

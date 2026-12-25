@@ -68,7 +68,8 @@ On the Control (MPC) page, **Thermal goals** has an *Anticipation* row (pre-heat
 snaps, anticipate heatwaves; all on by default) and a *Solar surplus* row (Automatic / Use it
 yourself / Grid price). They are the HeatMind entities `switch.mpc_heating_preheat`,
 `switch.mpc_heating_precool`, `switch.mpc_heating_anticipate_cold_snap`,
-`switch.mpc_heating_anticipate_heatwave` and `select.mpc_heating_pv_policy` (HeatMind ≥ 1.29),
+`switch.mpc_heating_anticipate_heatwave` and `select.mpc_heating_pv_policy` (HeatMind ≥ 1.29), and
+`number.mpc_heating_anticipation_hours` (*How far ahead*: how many hours before it comes HeatMind reacts; HeatMind ≥ 1.51),
 so they also work in your own cards and automations.
 
 Other recent page features: the **overview** has quick settings (comfort ↔ cost, trading, safety target,

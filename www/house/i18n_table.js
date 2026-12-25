@@ -747,6 +747,21 @@
     "Dure periode op komst: stroom straks gemiddeld {}× zo duur als de komende 36 u. Het plan rekent verder vooruit en verwarmt eerder voor.": "Expensive stretch ahead: electricity on average {}× the price of the next 36 h. The plan looks further ahead and pre-heats.",
     "Zachte periode op komst: {} K warmer dan het komende etmaal. Opgeslagen warmte is minder waard; het plan laat het huis eerder uitlopen.": "Mild spell ahead: {} K warmer than the coming day. Stored heat is worth less; the plan lets the house coast.",
     "Vooruitblik: {} op komst (sterkte {}); het plan kijkt verder vooruit": "Outlook: {} ahead (strength {}); the plan looks further ahead"});
+  Object.assign(TPL, {
+    "Hittegolf op komst: mediaan tot {} °C over {} u. HeatMind reageert vanaf {} uur van tevoren.": "Heatwave ahead: median up to {} °C in {} h. HeatMind reacts from {} hours before it.",
+    "Hittegolf op komst: mediaan tot {} °C over {} u. HeatMind reageert er niet van tevoren op.": "Heatwave ahead: median up to {} °C in {} h. HeatMind does not react ahead of it.",
+    "Dure periode op komst: stroom straks gemiddeld {}× zo duur als de komende 36 u. HeatMind reageert vanaf {} uur van tevoren.": "Expensive stretch ahead: electricity on average {}× the price of the next 36 h. HeatMind reacts from {} hours before it.",
+    "Dure periode op komst: stroom straks gemiddeld {}× zo duur als de komende 36 u. HeatMind reageert er niet van tevoren op.": "Expensive stretch ahead: electricity on average {}× the price of the next 36 h. HeatMind does not react ahead of it.",
+    "Zachte periode op komst: {} K warmer dan het komende etmaal. HeatMind reageert vanaf {} uur van tevoren.": "Mild spell ahead: {} K warmer than the coming day. HeatMind reacts from {} hours before it.",
+    "Zachte periode op komst: {} K warmer dan het komende etmaal. HeatMind reageert er niet van tevoren op.": "Mild spell ahead: {} K warmer than the coming day. HeatMind does not react ahead of it.",
+    "Koufront verwacht: {} °C over {} u ({} K kouder dan nu). HeatMind reageert vanaf {} uur van tevoren.": "Cold snap expected: {} °C in {} h ({} K colder than now). HeatMind reacts from {} hours before it.",
+    "Koufront verwacht: {} °C over {} u ({} K kouder dan nu). HeatMind reageert er niet van tevoren op.": "Cold snap expected: {} °C in {} h ({} K colder than now). HeatMind does not react ahead of it.",
+    "Koufront verwacht: {} °C over {} u ({} K kouder dan nu). Reageren op kou staat uit.": "Cold snap expected: {} °C in {} h ({} K colder than now). Reacting to cold is off.",
+    "Vooruitblik: {} op komst (sterkte {}); HeatMind reageert vanaf {} uur van tevoren": "Outlook: {} ahead (strength {}); HeatMind reacts from {} hours before it",
+    "Er komt kou aan: het kan {} °C worden rond {}.": "Cold is coming: it can be {} °C around {}.",
+    "De accu houdt daarvoor nu {} kWh extra vast.": "The battery keeps {} kWh extra for it now.",
+    "De accu houdt daarvoor {} kWh extra vast vanaf {}.": "The battery keeps {} kWh extra for it from {}."});
+  Object.assign(P, {"Hoe ver vooruit": "How far ahead", "niet vooruit": "not ahead", "Zoveel uur voordat het komt, reageert HeatMind op kou, hitte en dure dagen uit de weekvooruitblik: het huis voorverwarmen of koelen en extra stroom in de accu houden. Het plan zelf kijkt altijd 36 uur vooruit.": "This many hours before it comes, HeatMind reacts to cold, heat and expensive days in the 7-day outlook: it pre-heats or cools the house and keeps extra power in the battery. The plan itself always looks 36 hours ahead."});
   Object.assign(P, {"koufront": "cold snap", "hittegolf": "heatwave", "dure periode": "expensive stretch", "zachte periode": "mild spell"});
   Object.assign(P, {
     "Per vooruitkijktijd: gemiddeld verschil gemeten − voorspeld (kWh/dag, rood = meer verbruikt dan voorspeld), bandfactor en aantal vergeleken dagen. Hover voor details.": "Per lead time: mean difference measured − forecast (kWh/day, red = used more than forecast), band factor and number of days compared. Hover for details.",
