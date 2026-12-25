@@ -497,6 +497,8 @@
 "CV-modus staat handmatig op Uit: de warmtepomp doet alleen nog tapwater": "Heating mode is manually Off: the heat pump only does hot water",
 "Koelen gestopt: dauwpunt te hoog voor niet-condenserend koelen": "Cooling stopped: dew point too high for non-condensing cooling",
 "dauwpunt te hoog": "dew point too high",
+"koelt": "cooling", "verwarmt": "heating", "aanvoerdoel": "supply target", "· seizoen zomer": "· summer season", "· seizoen winter": "· winter season",
+"nooit; een helper bij de koelinstellingen van HeatMind kan het toestaan": "never; a helper in the cooling settings of HeatMind can allow it",
 "geen koelvraag": "no cooling demand",
 "niet ingesteld": "not configured",
 "ontbreekt": "missing",

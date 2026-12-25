@@ -5,6 +5,10 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.23.0
+- **Fixed, *Heating mode* on the control page** (under *Summer & cooling*): it asked for a helper you had to make yourself. It now is HeatMind's own choice, `select.mpc_heating_cv_modus`. A home that has the helper keeps both the same. Heat, Cool and Off work from HeatMind 1.52 on.
+- **Fixed**: that card said *cooling* all summer. It now says so only when there is cooling, and otherwise why not: no cooling demand, or the dew point is too high.
+
 ## v1.22.0
 - **Fixed, *Scan house* on the Learning tab**: the button sent a command HeatMind does not know, so nothing happened. It now runs the scan and names the areas of Home Assistant that are not in HeatMind yet. Nothing changes; adding them is done at the integration.
 - A command that does not arrive only mentions administrator rights when that is the reason.
