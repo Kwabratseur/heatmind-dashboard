@@ -208,13 +208,33 @@
                     [el("span", { class: "lab", text: "Bezoek" }), el("span", { class: "seg" }, [vMinus, vNum, vPlus])]);
   vMinus.onclick = () => stepNum(E.visitors, -1); vPlus.onclick = () => stepNum(E.visitors, 1);
 
-  // presence: 'Aanwezig' toggles the presence override; 'Ik ben weg' starts/stops the away timer
-  // (mpc_heating.presence_control). Moved here from the Regeling tab row.
+  // Who is home: any person or device, OR the switch (moprecont.presence), read from the live states so that a click
+  // shows at once. {entity: the switch that counts, on, home: true/false/null (unknown), who: the entities that can tell}
+  const says = (e, s) => s == null || ["", "unknown", "unavailable"].includes(s) ? null
+    : /^(person|device_tracker)\./.test(e) ? s === "home" : !["not_home", "off", "away"].includes(s);
+  const homeNow = window.HM_HOME = () => {
+    const h = hass(); if (!h) return null;
+    resolve(h);
+    const P = (window.D && window.D.presence) || ((h.states[E.status] || {}).attributes || {}).presence || {};
+    const entity = P.override_entity && h.states[P.override_entity] ? P.override_entity : E.presence, sw = h.states[entity];
+    const on = !!sw && sw.state === "on", who = P.detectors || [];
+    const seen = who.map(e => says(e, (h.states[e] || {}).state)).filter(v => v != null);
+    const gone = P.away_active || (P.holiday && P.holiday.active);
+    const home = gone ? false : on ? true : seen.length ? seen.includes(true) : who.length || !sw ? P.present ?? null : false;
+    const k = P.away_k ?? 2;
+    return { P, entity, sw, on, who, home,
+      text: home ? (who.length ? (on ? "Aanwezig · handmatig" : "Aanwezig · gezien") : "Aanwezig") : home === false ? "Afwezig" : "Onbekend",
+      title: on ? "Handmatig op aanwezig: het huis telt als thuis, ook als niemand is gezien. Klik om dit los te laten."
+        : home && who.length ? "Een telefoon of sensor ziet iemand thuis. Klik om het huis op aanwezig te houden, ook als die weg is."
+        : home === false ? `Niemand thuis: alle kamers mogen ${k} graden zakken. Klik als er toch iemand is.`
+        : "Klik om het huis op aanwezig te zetten." };
+  };
+  // 'Aanwezig' toggles that switch; 'Ik ben weg' starts/stops the away timer (mpc_heating.presence_control)
   const presBtn = el("button", { "aria-pressed": "false", text: "Aanwezig" });
   const awayBtn = el("button", { "aria-pressed": "false", text: "Ik ben weg" });
   const presGrp = el("div", { class: "grp", role: "group", "aria-label": "Thuis" },
                      [el("span", { class: "lab", text: "Thuis" }), el("span", { class: "seg" }, [presBtn, awayBtn])]);
-  presBtn.onclick = () => call(...svc.toggle(E.presence), { entity_id: E.presence });
+  presBtn.onclick = () => { const e = (homeNow() || {}).entity; if (e) call(...svc.toggle(e), { entity_id: e }); };
   awayBtn.onclick = () => {
     const PR = (window.D && window.D.presence) || {};
     const hrs = Number(store.get("mpc_away_hours") || PR.away_hours || 8);
@@ -332,13 +352,10 @@
     nightBtn.hidden = !night || !on; if (night) nightBtn.setAttribute("aria-checked", night.state === "on");
     visGrp.hidden = !vis; if (vis) vNum.textContent = Math.round(numVal(E.visitors) || 0);
     // presence + away timer
-    const PR = (window.D && window.D.presence) || {};
-    const pres = S(E.presence);
-    presGrp.hidden = !pres && !window.D;
-    const here = PR.present === true || (pres && pres.state === "on");
-    presBtn.setAttribute("aria-pressed", here ? "true" : "false");
-    presBtn.textContent = here ? "Aanwezig" : "Afwezig";
-    presBtn.title = `Schakelt ${E.presence}; bij afwezigheid gaan alle setpoints ${PR.away_k ?? 2} K omlaag`;
+    const now = homeNow(), PR = now.P;
+    presGrp.hidden = !now.sw && !window.D;
+    presBtn.setAttribute("aria-pressed", now.on ? "true" : "false");
+    presBtn.textContent = now.text; presBtn.title = now.title;
     const awayH = Number(store.get("mpc_away_hours") || PR.away_hours || 8);
     const left = PR.away_until ? Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000) : 0;
     awayBtn.setAttribute("aria-pressed", PR.away_active ? "true" : "false");

@@ -5,6 +5,11 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.25.0
+Goes with moprecont 1.31.0 / HeatMind 1.53.0; older versions keep working.
+- **Somebody is home when a person or device says so, or when the switch is on.** The Home button of Control and House says which: *Home · detected*, *Home · by hand*, *Away*. The card on *Goals* shows who can tell, the switch, and why HeatMind thinks what it thinks.
+- **Fixed**: in a house with its own helper as home switch, the Home button of the control bar and the row on the control card changed HeatMind's switch, which that house does not use.
+
 ## v1.24.0
 - **Explain every field**, behind the same question mark as the tour, in Dutch and English. Point at a field, a button, a line in a chart or a part of the Diorama (tap it on a phone) and a card says what it is, what it changes and, where there is one, what a good value is, with the choices and the value it has now. Buttons do nothing while the explanation is open, so you can try them all. It covers all eight tabs of Control, House, every view of the Diorama and every dashboard card, each of which has a question mark of its own.
 - **Find a field**: type a word behind the question mark, such as *price* or *legionella*. A result opens the right tab and points at it.

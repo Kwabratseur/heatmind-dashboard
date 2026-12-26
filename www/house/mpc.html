@@ -2052,7 +2052,10 @@ function renderGoals() {
     const drop = PR.drop_applied_k || 0;
     const h = hass();
     const persons = h ? Object.keys(h.states).filter(e => e.startsWith("person.")) : [];
-    const pTxt = persons.length ? persons.map(p => `${p.split(".").pop()}: ${h.states[p].state}`).join(", ") : "geen person.* entiteiten";
+    const said = list => list.map(p => `${p.split(".").pop()}: ${(h && h.states[p] || {}).state || "?"}`).join(", ");
+    const pTxt = persons.length ? said(persons) : "geen person.* entiteiten";
+    const why = { switch: PR.present ? "de schakelaar staat aan" : "de schakelaar staat uit", detected: PR.present ? "iemand is gezien" : "niemand is gezien",
+                  timer: "de weg-timer loopt", holiday: "vakantie", pattern: "gewoonlijk op dit uur" }[PR.by];
     const dl = (k, v) => `<dt style="color:var(--mute)">${k}</dt><dd style="margin:0">${v}</dd>`;
     const rows = (D.zones || []).map(z => {
       const sp = z.sp != null && z.sp.length ? z.sp[0] : null;
@@ -2060,10 +2063,11 @@ function renderGoals() {
     }).join("");
     card.innerHTML = `<h3>Presence</h3>
       <dl style="display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:12px;margin:4px 0 8px">
-        ${dl("entiteit", `${PR.entity || "–"}${PR.override_entity ? ` · override: ${PR.override_entity} (${PR.override_state || "?"})` : ""}`)}
-        ${dl("status", `<b>${PR.present === null || PR.present === undefined ? "onbekend" : (PR.present ? "aanwezig" : "afwezig")}</b>${PR.predicted !== null && PR.predicted !== undefined ? ` · voorspeld: ${PR.predicted ? "aanwezig" : "afwezig"} (predictie ${PR.predict === false ? "uit" : "aan"})` : ""}`)}
+        ${PR.detectors ? dl("wie het ziet", PR.detectors.length ? said(PR.detectors) : "geen telefoon of sensor: alleen de schakelaar telt") : dl("entiteit", PR.entity || "–")}
+        ${PR.override_entity ? dl("schakelaar", `${PR.override_entity}: ${{ on: "aan", off: "uit" }[liveState(PR.override_entity) || PR.override_state] || "?"}`) : ""}
+        ${dl("status", `<b>${PR.present === null || PR.present === undefined ? "onbekend" : (PR.present ? "aanwezig" : "afwezig")}</b>${why ? ` (${why})` : ""}${PR.predicted !== null && PR.predicted !== undefined ? ` · voorspeld: ${PR.predicted ? "aanwezig" : "afwezig"} (predictie ${PR.predict === false ? "uit" : "aan"})` : ""}`)}
         ${dl("bij afwezigheid", `setpoints −${away} K × massafactor ${PR.mass_factor != null ? PR.mass_factor : 1} → nu −${num(drop, 1)} K${PR.away_active ? ` · <b>weg tot ${new Date(PR.away_until * 1000).toLocaleString(LOC(), { weekday: "short", hour: "2-digit", minute: "2-digit" })} (nog ${num(Math.max(0, (PR.away_until * 1000 - Date.now()) / 3600000), 1)} u)</b>` : ""}`)}
-        ${dl("personen in HA", `${pTxt}${PR.auto ? " · auto-modus: iemand home = aanwezig" : ""}`)}
+        ${PR.detectors ? "" : dl("personen in HA", `${pTxt}${PR.auto ? " · auto-modus: iemand home = aanwezig" : ""}`)}
       </dl>
       <div class="tblwrap"><table class="tbl"><thead><tr><th>Ruimte</th><th>nu</th><th>bij afwezig</th></tr></thead><tbody>${rows}</tbody></table></div>`;
     gs.append(card);
@@ -3787,7 +3791,7 @@ function header() {
   const age = Math.round((Date.now() - new Date(D.generated)) / 60000);
   const sp = h && h.states["sensor.mpc_heating_status"] ? (h.states["sensor.mpc_heating_status"].attributes || {}).split : null;
   const meta = [D.learning?.active ? "leermodus" : "", D.learning?.auto?.active ? "autoleermodus" : "",
-                D.presence && D.presence.entity ? (D.presence.present ? "thuis" : "niemand thuis") : "",
+                D.presence && D.presence.present != null ? (D.presence.present ? "thuis" : "niemand thuis") : "",
                 sp && sp.running && (sp.units || []).length ? `airco koelt: ${sp.units.map(u => u.zone).join(", ")}` : "",
                 age > 5 ? `data ${age} min oud` : ""].filter(Boolean).join(" · ");
   $("#statusText").innerHTML = "";
