@@ -70,7 +70,7 @@
         this._row("switch.mpc_heating_active", T("HeatMind controls the heating", "HeatMind regelt de verwarming")),
         this._row("select.mpc_heating_cv_modus", T("Heating mode", "CV-modus")),
         this._row("number.mpc_heating_offset", T("Warmer / cooler (whole house)", "Warmer / koeler (hele huis)")),
-        this._row("switch.mpc_heating_presence_override", T("Someone is home (override)", "Iemand thuis (handmatig)")),
+        this._row(this._has(pres.override_entity) ? pres.override_entity : "switch.mpc_heating_presence_override", T("Somebody is home (by hand)", "Iemand thuis (handmatig)")),
         this._row("number.mpc_heating_bezoekers", T("Visitors", "Bezoekers")),
       ];
       if (c.show_night !== false) {

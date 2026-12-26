@@ -154,7 +154,7 @@ which only serves the JS of a frontend repo). The card's `bron:` badge shows
   (built by the HeatMind integration from its config entry), so the picture follows the config
   flow automatically.
 - `www/house/mpc.html` — the rich MPC control page ("Regeling"): overview, per-zone detail,
-  goals (incl. the presence card: away drop, prediction toggle, away timer), 7-day outlook,
+  goals (incl. the presence card: who can tell, the switch, away drop, prediction toggle, away timer), 7-day outlook,
   RC network, parameters, learning, health; presence chip + "Ik ben weg" button in the topbar.
 
 ## Diorama

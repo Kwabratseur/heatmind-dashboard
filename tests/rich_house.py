@@ -75,6 +75,8 @@ def build(out, english=False):
     rows=[('Comfort',7.9,29,.1,1.2),('Balans',6.6,25.6,.2,3.1),('Zuinig',5.6,21.9,1.1,6.4),('Goedkoop',5.1,23.4,1.8,7.6),('Gezonde lucht',7.4,27.8,.3,2.4),('Zon',6.1,25,.6,4.8)]
     kw=round(sum(F['P'])/4e3,1); f=co('P')/6.6; g=kw/25.6; rows=[(p,round(e*f,2),round(k*g,1),u,v) for p,e,k,u,v in rows]
     d['goals']['pareto']={'rows':[{'profile':p,'active':p=='Balans','energie':e,'kwh':k,'kh_onder':u,'kh_voorkeur':v} for p,e,k,u,v in rows]}
+    st.update({'person.resident_1':{'state':'home','attributes':{}},'person.resident_2':{'state':'not_home','attributes':{}},'switch.mpc_heating_presence_override':{'state':'off','attributes':{}}})
+    d['presence']=dict(d.get('presence') or {},detectors=['person.resident_1','person.resident_2'],override_entity='switch.mpc_heating_presence_override',present=True,by='detected')
     for i,n,f,sp,c in names:
         if c: st['number.mpc_heating_voorkeur_'+i]={'state':str(sp if i in('woonkamer','badkamer') else 0),'attributes':{'min':0,'max':25,'step':.5}}
     if english:
