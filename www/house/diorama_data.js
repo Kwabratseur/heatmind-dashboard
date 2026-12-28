@@ -97,7 +97,9 @@
     const net = D.network || {}, nodes = net.nodes || [], find = z => nodes.find(n => n.zid === z.id) || nodes.find(n => n.name === z.name) || {};
     const zs = [...(D.zones || []).map(z => ({ z, ctrl: 1 })), ...(D.uncontrolled || []).map(z => ({ z, ctrl: 0 }))];
     const nv = Object.assign({}, D.now_values, (live || {}).now_values), nz = nv.zones || {};
-    g.rooms = zs.map(({ z, ctrl }, i) => { const n = find(z); return { i, id: z.id, name: z.name, ctrl, level: n.level ?? n.floor ?? z.level ?? 0, C: num(n.C) ? n.C : 1.2, tau: n.tau_h, node: n.id, inputs: n.inputs || {}, UA: 0, rmse1: z.rmse_1h, rmse6: z.rmse_6h }; });
+    // what the model could not place in a room, mean of the last 24 hours (half a day of it at least)
+    const day = a => { const v = (a || []).slice(-Math.round(24 * HR / step)).filter(num); return v.length * step >= 12 * HR ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+    g.rooms = zs.map(({ z, ctrl }, i) => { const n = find(z); return { i, id: z.id, name: z.name, ctrl, level: n.level ?? n.floor ?? z.level ?? 0, C: num(n.C) ? n.C : 1.2, tau: n.tau_h, node: n.id, inputs: n.inputs || {}, UA: 0, rmse1: z.rmse_1h, rmse6: z.rmse_6h, day: day(z.d_hist) }; });
     const NR = g.NR = g.rooms.length, byNode = id => g.rooms.findIndex(r => r.node === id);
     g.edges = []; g.out = g.rooms.map(() => ({ ua: 0, flow: null })); g.up = []; g.floor = []; g.ground = { ua: 0, flow: 0 };
     for (const e of net.edges || []) {
@@ -204,17 +206,20 @@
     const m = g.m, HH = Math.min(H - 1, Math.floor(h)), pick = (a, r) => a[r][HH], T = r => m.kT[r][HH] ? now && num(g.now.T[r]) ? g.now.T[r] : pick(m.T, r) : null;
     const To = now && num(g.now.To) ? g.now.To : g.w.To[HH], flow = (e, a, b) => now && num(e.flow) ? e.flow : num(a) && num(b) ? (e.ua || 0) * (a - b) : 0;
     const pv = m.pv ? (now && g.now.flows && num(g.now.flows.solar) ? g.now.flows.solar / 1000 : m.pv[HH]) : 0, rest0 = m.rest && m.rest[NOW] > .02 ? clamp(m.rest[HH] / m.rest[NOW], .2, 5) : 1, low = Math.min(...g.rooms.map(r => r.fl)), T0r = g.rooms.map((_, r) => T(r));
-    const mass = q => (g.mass.find(d => d.id === q) || {}).T, base = g.rooms.filter(r => r.fl === low).length || 1, attic = num(g.attic) ? g.attic + (To - (num(g.now.To) ? g.now.To : To)) : To + 5, tm = g.mass[0] && num(g.mass[0].T) ? g.mass[0].T : 19;
+    const mass = q => (g.mass.find(d => d.id === q) || {}).T, base = g.rooms.filter(r => r.fl === low).length || 1, attic = num(g.attic) ? g.attic + (To - (num(g.now.To) ? g.now.To : To)) : To, tm = g.mass[0] && num(g.mass[0].T) ? g.mass[0].T : 19;
     const R = g.rooms.map((q, r) => {
       const n = q.inputs, t = T0r[r], v = { rad: 0, buf: 0, sun: 0, int: 0, odd: 0, wall: 0, roof: 0, vent: 0, ground: 0, store: 0, near: 0 };
       v.sun = now && num(n.zon) ? Math.max(0, n.zon) : g.sunAt(r, HH, pv);
-      const fix = num(n["constant (b)"]) ? n["constant (b)"] : 0, dev = num(n.intern) ? n.intern * rest0 : 0; v.int = Math.max(0, dev + fix); v.odd = Math.min(0, dev + fix) + (now && num(n["storing (Kalman)"]) ? n["storing (Kalman)"] : 0);
+      const fix = num(n["constant (b)"]) ? n["constant (b)"] : 0, dev = num(n.intern) ? n.intern * rest0 : 0; v.int = Math.max(0, dev + fix); v.odd = Math.min(0, dev + fix);
+      if (now && num(n["storing (Kalman)"])) { const u = v.odd + n["storing (Kalman)"], L = q.day === null ? 0 : v.odd + q.day; v.odd = u * L > 0 ? Math.sign(u) * Math.min(Math.abs(u), Math.abs(L)) : 0; }      // what is over now and comes back within a day went into the floors and walls: that is "store"
       if (now && num(n.verwarmingswater)) v.buf = Math.max(0, n.verwarmingswater);      // the water still gives heat while the heat pump stands still
       v.wall = -flow(g.out[r], t, To); v.roof = -g.up.filter(e => e.r === r).reduce((s, e) => s + flow(e, t, attic), 0);
       if (num(n.ventilatie)) { const dn = (num(g.now.To) ? g.now.To : To) - (num(g.now.T[r]) ? g.now.T[r] : 20); v.vent = now || Math.abs(dn) < 1 || t === null ? n.ventilatie : n.ventilatie / dn * (To - t) * (g.Qv && g.Qv.v[NOW] > 1 ? clamp(g.Qv.v[HH] / g.Qv.v[NOW], 0, 6) : 1); }
       if (q.fl === low) v.ground = -(now ? g.ground.flow : g.ground.ua * (tm - To)) / base;
       v.rad = now ? Math.max(0, n.radiator || 0) : 0;
       v.need = q.ctrl && t !== null ? Math.max(0, -(v.sun + v.int + v.wall + v.roof + v.vent + v.ground) + q.C * 1e6 * (m.T[r][Math.min(H, HH + 1)] - m.T[r][HH]) / HR) * (m.dem[r][HH] > .02 ? 1 : .35) : 0; return v; });
+    // too much in one room and too little in another moved between them (an open door): only what the whole house has over is unexplained
+    { const net = R.reduce((s, v) => s + v.odd, 0), same = R.reduce((s, v) => s + (v.odd * net > 0 ? Math.abs(v.odd) : 0), 0), f = same > 0 ? Math.abs(net) / same : 0; R.forEach(v => { v.odd = v.odd * net > 0 ? v.odd * f : 0; }); }
     // the heat pump: what it draws, what it takes from the outside air, and what reaches the rooms
     const cop = now && num(g.now.cop) && g.now.cop > 1 ? g.now.cop : m.cop && g.K.cop[HH] ? m.cop[HH] : null, water = !!(g.dhw && g.dhw.k[HH] && g.dhw.v[HH] > .5), sum = k => R.reduce((s, v) => s + v[k], 0), hp = { el: Math.max(0, el || 0) * 1000, cop, water: 0, pipe: 0, air: 0, q: 0, any: !!m.hp };
     if (!now && hp.any) { const q = water ? 0 : hp.el > 60 ? hp.el * (cop || 3) : 0, n = sum("need"); R.forEach((v, r) => { v.rad = q * (n > 1 ? v.need / n : g.rooms[r].ctrl ? 1 / Math.max(1, g.rooms.filter(x => x.ctrl).length) : 0); }); }

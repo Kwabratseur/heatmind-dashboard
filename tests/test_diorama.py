@@ -224,6 +224,29 @@ def test_the_heating_water_is_not_unexplained(browser, rich):
         p.close()
 
 
+def test_only_what_stays_for_a_day_is_unexplained(browser, rich):
+    """Heat that is over now and comes back the same day went into the floors and walls; too much in one room and too
+    little in another moved between them. Only what the whole house has over for a day is unexplained."""
+    p = _Page(browser, "L5_battery", "nl", extra=rich).open()
+    try:
+        got = p.frame.evaluate("""() => {
+          const g = HM_DIO.app.g, one = (now, day) => { g.rooms.forEach((r, i) => { r.day = day(i); r.inputs = { ...r.inputs, intern: 100, "constant (b)": 0, "storing (Kalman)": now(i) }; });
+            const B = HM_DIO.heat(g, true, g.tn, 0), left = B.R.map(v => ["rad", "buf", "sun", "int", "odd", "wall", "roof", "vent", "ground", "store", "near"].reduce((s, k) => s + v[k], 0));
+            return { in: B.tot.odd.in, out: B.tot.odd.out, store: B.R.reduce((s, v) => s + v.store, 0), left: Math.max(...left.map(Math.abs)) }; };
+          const none = one(() => 0, () => 0);
+          return { n: g.rooms.length, none, back: one(() => -300, () => 20), young: one(() => -300, () => null), stays: one(() => -300, () => -80), door: one(i => i ? -100 : 500, i => i ? -100 : 300) }; }""")
+        n, quiet = got["n"], got["none"]["store"]
+        assert n >= 3 and all(v["left"] < 1e-6 for k, v in got.items() if k != "n")
+        for k in ("back", "young"):              # all of it is storage: the house gives 300 W per room less than the balance says
+            assert got[k]["in"] == got[k]["out"] == 0 and got[k]["store"] == pytest.approx(quiet), k
+        assert got["stays"]["out"] == pytest.approx(80 * n) and got["stays"]["in"] == 0
+        assert got["stays"]["store"] == pytest.approx(quiet + 80 * n)
+        net = 300 - 100 * (n - 1)
+        assert got["door"]["in"] - got["door"]["out"] == pytest.approx(net) and min(got["door"]["in"], got["door"]["out"]) == 0
+    finally:
+        p.close()
+
+
 def test_the_sun_shines_on_roof_and_rooms(browser, rich):
     """By day light falls on the panels and, in the opened house, on the floor of the rooms with sun; never at night."""
     p = _Page(browser, "L5_battery", "nl", extra=rich).open()

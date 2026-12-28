@@ -80,15 +80,15 @@
   function placeLabels(W, Hh, dt) {
     const boxes = [], k = 1 - Math.exp(-9 * dt), show = Z.age > .75 || calm, top = document.querySelector('header').getBoundingClientRect(), under = $('onder').getBoundingClientRect(), R = W - stage.rig.pad.r, bare = document.body.classList.contains('ruim');
     if (Z.age > .6 && !bare) boxes.push([top.left, top.top, top.right, top.bottom]); for (const id of ['draai-l', 'draai-r', 'ruimknop', 'hulpknop']) { const b = $(id).getBoundingClientRect(); if (b.width) boxes.push([b.left, b.top, b.right, b.bottom]); }
-    for (const [id, q] of [...pool].sort((a, b) => (b[1].l?.big ? 1 : 0) - (a[1].l?.big ? 1 : 0) || (a[1].l?.soft || 0) - (b[1].l?.soft || 0))) {
+    for (const [id, q] of [...pool].sort((a, b) => (b[1].l?.big ? 1 : 0) - (a[1].l?.big ? 1 : 0) || (a[1].l?.soft || 0) - (b[1].l?.soft || 0) || (b[1].l?.rank || 0) - (a[1].l?.rank || 0))) {
       const l = q.l; let on = !!l && show;
       if (l) {
         for (let j = 0; j < 3; j++) q.p[j] += (l.p[j] - q.p[j]) * (Z.age < .8 ? 1 : k);
         if (!q.w) { q.w = q.d.offsetWidth; q.h = q.d.offsetHeight; }
-        v3.set(...q.p).project(stage.rig.cam); let x = (v3.x * .5 + .5) * W - (l.left ? 0 : l.right ? q.w : q.w / 2); if (x < 6 && x > 6 - q.w * .55) x = 6; else if (x + q.w > R - 6 && x < R - q.w * .5) x = R - 6 - q.w; const y = (-v3.y * .5 + .5) * Hh - q.h / 2, r = [x - 3, y - 2, x + q.w + 3, y + q.h + 2];
-        if (v3.z > 1 || x < 2 || x + q.w > R - 2 || y < 2 || y + q.h > under.top - 2) on = false;
-        if (on) for (const b of boxes) if (r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]) { on = false; break; }
-        if (on) boxes.push(r);
+        v3.set(...q.p).project(stage.rig.cam); let x = (v3.x * .5 + .5) * W - (l.left ? 0 : l.right ? q.w : q.w / 2); if (x < 6 && x > 6 - q.w * .55) x = 6; else if (x + q.w > R - 6 && x < R - q.w * .5) x = R - 6 - q.w; const y0 = (-v3.y * .5 + .5) * Hh - q.h / 2; let y = y0, r;
+        // a label with "slip" may move one line up or down when its place is taken; it stays where it is as long as that is free
+        const at = s => { y = y0 + s * (q.h + 5); r = [x - 3, y - 2, x + q.w + 3, y + q.h + 2]; return !(v3.z > 1 || x < 2 || x + q.w > R - 2 || y < 2 || y + q.h > under.top - 2) && !boxes.some(b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1]); };
+        const s = on ? (l.slip ? [q.s || 0, 0, -1, 1] : [0]).find(at) : undefined; if (s === undefined) { on = false; at(0); } else { q.s = s; boxes.push(r); }
         q.d.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; q.r = r;
       }
       if (on !== q.on) { q.on = on; q.d.style.opacity = on ? 1 : 0; if (!l && !on) setTimeout(() => { if (!q.l) { q.d.remove(); if (pool.get(id) === q) pool.delete(id); } }, 300); }

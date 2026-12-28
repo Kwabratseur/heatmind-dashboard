@@ -5,6 +5,12 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.26.0
+Goes with HeatMind 1.53.3 and newer; older versions keep working.
+- **Much less *unexplained* heat in the Sankey of the Diorama.** Heat that is left over now and comes back later the same day went into the floors, walls and furniture, and is now shown there. Too much in one room and too little in another moved between them, through an open door for example. Only what the whole house has over for 24 hours is still called *unexplained*. With moprecont 1.32 (HeatMind 1.54) it shrinks further, because the model then knows all the heat the radiators give.
+- **Every wide band has its name.** When the place of a label is taken, it moves one line up or down, and the widest bands go first. The widest one could be without a name.
+- *Explain every field* describes the new lanes of the House page.
+
 ## v1.25.0
 Goes with moprecont 1.31.0 / HeatMind 1.53.0; older versions keep working.
 - **Somebody is home when a person or device says so, or when the switch is on.** The Home button of Control and House says which: *Home · detected*, *Home · by hand*, *Away*. The card on *Goals* shows who can tell, the switch, and why HeatMind thinks what it thinks.
