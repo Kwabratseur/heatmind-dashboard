@@ -316,6 +316,51 @@ def test_scan_house_shows_what_it_found(browser, lang):
         shutil.rmtree(root, ignore_errors=True)
 
 
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_the_page_as_a_real_house_fills_it(browser, lang):
+    """Seen with the data of a real house: "neighbours 0" for rooms the model does link, seven rows for the seven days
+    of one forecast, an incident below its own time, and a table wider than a phone."""
+    if "L5_battery" not in PROFILES:
+        pytest.skip("no L5 fixture")
+    ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
+    try:
+        frame.wait_for_selector("#views button.tab")
+        near = frame.evaluate("""() => {
+          const u = { id: "attic", name: "Attic", neighbours: [] };
+          D.uncontrolled = [...(D.uncontrolled || []), u];
+          D.network = { nodes: [{ id: 0, zid: D.zones[0].id }, { id: 1, zid: "attic" }, { id: 2, zid: "mass0" }],
+                        edges: [{ a: 1, b: "out" }, { a: 0, b: 1 }, { a: 1, b: 0 }, { a: 1, b: 2 }] };
+          return [besides(u), [D.zones[0].name], besides({ id: "x", neighbours: ["Hall", "Hall"] }), besides({ id: "x" })];
+        }""")
+        assert near[0] == near[1] and near[2] == ["Hall"] and near[3] == [], near
+        frame.evaluate("""() => {
+          const day = i => ({ role: "PV-verwachting", entity: "sensor.day_" + i, status: i === 3 ? "unavailable" : "ok", level: null });
+          D.level = { ...D.level, entities: [1, 2, 3, 4].map(day) };
+          D.incidents = { open: [], recent: [{ kind: "comfort_hold", start: 1.8e9, end: 1.8e9 + 900, text: "a long reason ".repeat(12) }] };
+          renderIncidents();
+        }""")
+        next(t for t in frame.locator("#views button.tab").all() if t.inner_text() in ("Gezondheid", "Health")).click()
+        frame.wait_for_timeout(500)
+        rows = [r for r in frame.locator("tr.entrow").all() if r.inner_text().startswith(("PV-verwachting", "PV forecast"))]
+        assert len(rows) == 1 and "×4" in rows[0].inner_text() and "unavailable" in rows[0].inner_text(), [r.inner_text() for r in rows]
+        frame.evaluate("() => renderIncidents()")
+        at, said = (frame.locator(f"#incidentList li:first-child > {q}").bounding_box() for q in ("time", "span"))
+        assert abs(at["y"] - said["y"]) < 6 and said["x"] > at["x"] + 40, (at, said)
+        # as wide as a phone: nothing sticks out of any tab
+        frame.page.evaluate("() => { const f = document.querySelector('iframe'); f.style.width = '390px'; }")
+        frame.wait_for_timeout(500)
+        for tab in frame.locator("#views button.tab").all():
+            tab.click()
+            frame.wait_for_timeout(400)
+            wide = frame.evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+            assert wide[0] <= wide[1] + 1, (tab.inner_text(), wide)
+        assert not problems, problems
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def _electric(browser, lang):
     ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
     frame.wait_for_selector("#views button.tab")

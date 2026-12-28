@@ -231,6 +231,7 @@
   .cols > div, section, .card, .ctl, .hbox { min-width: 0; max-width: 100%; }
   svg, img, canvas { max-width: 100%; }
   .list li { flex-wrap: wrap; }
+  .list.incidents li > time + span { flex: 1 1 200px; min-width: 0; }
   .lstrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
   .ltile { border: 1px solid var(--grid); border-radius: 8px; padding: 6px 4px; text-align: center; display: flex; flex-direction: column; gap: 1px; }
   .ltile b { font-size: var(--fs-sm, 12px); color: var(--mute); font-weight: 600; } .ltile span { font-size: 15px; font-weight: 700; }
@@ -359,7 +360,7 @@ table.learned td.mute{color:var(--mute)}
     <section id="slotsec">
       <h2>Slotplanning volgende 24 u <span class="legend"><i style="background:#43A047"></i>laden <i style="background:#2E7D32"></i>laden (net) <i style="background:#E2675A"></i>ontladen <i style="background:#B07CF0"></i>verkopen <i style="background:#8FA6C8;opacity:.45"></i>vorige planning</span></h2>
       <div id="slotchart"></div>
-      <table id="slottab" class="learned"></table>
+      <div class="tblwrap" style="overflow-x:auto"><table id="slottab" class="learned"></table></div>
     </section>
   </div>
   <div id="outlook" hidden>
@@ -622,12 +623,13 @@ function chart(spec) {
   else if (spec.zero) lo = Math.min(lo, 0);
   const pad = (hi - lo) * .08 || 1; lo -= spec.zero ? 0 : pad; hi += pad;
   const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
-  // grid + y labels
-  const ticks = 4;
+  // grid + y labels; room for the longest of them (a price has three decimals)
+  const ticks = 4, scale = v => spec.fmt ? spec.fmt(v) : num(v, hi - lo < 5 ? 1 : 0);
+  for (let k = 0; k <= ticks; k++) m.l = Math.max(m.l, 10 + 6.5 * String(scale(lo + (hi - lo) * k / ticks)).length);
   for (let k = 0; k <= ticks; k++) {
     const v = lo + (hi - lo) * k / ticks;
     el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: C("grid") }, svg);
-    el("text", { x: m.l - 5, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = spec.fmt ? spec.fmt(v) : num(v, hi - lo < 5 ? 1 : 0);
+    el("text", { x: m.l - 5, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = scale(v);
   }
   // future shading, day boundaries, now line
   const iNow = spec.iNow ?? D.n_past;
@@ -778,6 +780,16 @@ function card(o) {
   $("#overview").append(c);
   if (o.series) chart({ ...o.common, compact: true, target: c, series: o.series, zero: o.zero, fmt: o.fmt, height: o.height });
   return c;
+}
+// the rooms next to an unmeasured one: as set up, else as the model links them (same floor, above, below)
+function besides(u) {
+  if ((u.neighbours || []).length) return [...new Set(u.neighbours)];
+  const N = D.network || {}, names = {}, room = {}, out = new Set();
+  for (const r of [...(D.zones || []), ...(D.uncontrolled || [])]) names[r.id] = r.name;
+  for (const n of N.nodes || []) if (names[n.zid]) room[n.id] = n.zid;
+  for (const e of N.edges || []) if (room[e.a] && room[e.b] && (room[e.a] === u.id || room[e.b] === u.id))
+    out.add(names[room[e.a] === u.id ? room[e.b] : room[e.a]]);
+  return [...out];
 }
 const last = a => { for (let i = (a || []).length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
 
@@ -1114,8 +1126,9 @@ function renderOverview() {
       ] });
   });
   (D.uncontrolled || []).forEach((u, ui_) => {
+    const near = besides(u);
     card({ u: "ongestuurd", title: u.name, tag: ["voorspeld", ""], value: num(last(u.T)), unit: "°C", common,
-      stats: [["buren", String(u.neighbours.length ? new Set(u.neighbours).size : 0), `geen thermostaat: MPC voorspelt deze kamer en rekent ermee voor ${u.neighbours.length ? [...new Set(u.neighbours)].join(", ") : "de buren"}`],
+      stats: [near.length ? ["buren", String(near.length), `geen thermostaat: MPC voorspelt deze kamer en rekent ermee voor ${near.join(", ")}`] : null,
         u.rmse_6h != null ? ["fout 6 u", num(u.rmse_6h, 2) + " K"] : null],
       open: () => { ui.view = "detail"; ui.zone = D.zones.length + ui_; header(); render(); scrollTo(0, 0); },
       series: [
@@ -1148,7 +1161,7 @@ function renderOverview() {
   const G = D.goals || {};
   const actTag = a => !a ? ["", ""] : a.guard ? ["bewaking", "hand"] : D.mode === "active" && a.active ? ["MPC", "mpc"] : ["schaduw", ""];
   if (G.fan && D.future.fan) card({ title: "Ventilatie", tag: actTag(G.fan), value: num(G.fan.current ?? D.now_values?.fan, 0), unit: "% ventilator", common, zero: true, fmt: v => Math.round(v),
-    stats: G.fan.guard ? [["vastgezet", "", G.fan.guard]] : [["plan", num(D.future.fan[0], 0) + " %"], ["normaal", num(D.future.fan_base[0], 0) + " %"]],
+    stats: G.fan.guard ? [["vastgezet", "", G.fan.guard]] : [["plan", num(D.future.fan[0], 0) + " %"], D.future.fan_base[0] != null ? ["normaal", num(D.future.fan_base[0], 0) + " %"] : null],
     open: () => { ui.view = "detail"; header(); render(); setTimeout(() => document.getElementById("vent")?.scrollIntoView(), 50); },
     series: [{ name: "normaal", data: cat(null, D.future.fan_base), color: C("base"), step: true, dash: true, width: 1 },
              { name: "gemeten", data: pastOnly(D.past.fan), color: C("air"), step: true, width: 1.6 }, { name: "plan", data: futOnly(D.future.fan), color: C("plan"), step: true, width: 2 }] });
@@ -1160,7 +1173,7 @@ function renderOverview() {
     series: [{ name: "doel", data: cat(null, D.future.co2.map(() => G.co2_target)), color: C("bad"), dash: true, width: 1 },
              { name: "normaal", data: futOnly(D.future.co2_base), color: C("base"), width: 1.1 },
              { name: "gemeten", data: pastOnly(D.past.co2), color: C("meas"), width: 1.6 }, { name: "met MPC", data: futOnly(D.future.co2), color: C("plan"), width: 2 }] });
-  if (G.blind && D.future.blind) card({ title: `Zonwering ${G.blind.zone}`, tag: actTag(G.blind), value: num(G.blind.current, 0), unit: "% open", common, zero: true, fmt: v => Math.round(v),
+  if (G.blind && D.future.blind) card({ title: `Zonwering ${G.blind.zone}`, tag: actTag(G.blind), value: num(G.blind.current ?? nv.blinds_pos, 0), unit: "% open", common, zero: true, fmt: v => Math.round(v),
     stats: G.blind.guard ? [["vastgezet", "", G.blind.guard]] : [["plan", num(D.future.blind[0], 0) + " %"]],
     series: [{ name: "zon", data: pvOverlay(100), color: C("pv"), area: true, opacity: .18, tip: false },
              { name: "normaal", data: futOnly(D.future.blind_base), color: C("base"), step: true, dash: true, width: 1 },
@@ -3289,7 +3302,8 @@ function savingsChart(rows, title) {
   const W = 480, m = { l: 118, r: 10, t: 14 }, chartB = 148, headY = 170, rowH = 17, row0Y = headY + 18;
   const rowY = j => row0Y + rowH * j;
   const H = rowY(SEG.length) + 8;
-  const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}`, height: H }, box);
+  const svg = el("svg", { class: "c", viewBox: `0 0 ${W} ${H}` }, box);
+  svg.style.height = "auto";                         // as high as it is wide: no empty space above and below
   if (!rows.length) {
     el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "ax" }, svg).textContent = T("nog geen historie");
     return box;
@@ -3303,6 +3317,7 @@ function savingsChart(rows, title) {
   const pad = (hi - lo) * 0.15 || 1; hi += pad; lo -= pad;
   const y = v => m.t + (hi - v) / (hi - lo) * (chartB - m.t);
   for (const v of [hi - pad, 0, lo + pad]) {
+    if (v && Math.abs(y(v) - y(0)) < 10) continue;   // its label would lie over the zero
     el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: C("grid") }, svg);
     el("text", { x: m.l - 6, y: y(v) + 3.5, "text-anchor": "end", class: "ax" }, svg).textContent = num(v, 1);
   }
@@ -3461,15 +3476,22 @@ function renderEntSrc(lv) {
   const covCell = c => `<td>${c == null ? dash : `<span style="color:${covCol(c)}">${Math.round(c * 100)} %</span>`}</td>`;
   const rows = [];
   const seen = new Set();
+  // several entities for one thing (a forecast sensor per day): one row, with the worst state and coverage of them
+  const list = [];
   for (const e of (lv.entities || []).filter(e => e.entity || e.level != null)) {
-    const key = (e.entity || "").toLowerCase();
-    const s = key ? byEnt.get(key) : null;
-    if (s) seen.add(key);
+    const same = list.find(q => q.role === e.role && q.entity && e.entity);
+    if (!same) { list.push({ ...e }); continue; }
+    same.entity += "," + e.entity; if (same.status === "ok") same.status = e.status;
+  }
+  for (const e of list) {
+    const known = String(e.entity || "").toLowerCase().split(/,\s*/).filter(k => byEnt.has(k));
+    known.forEach(k => seen.add(k));
+    const cov = known.map(k => byEnt.get(k).coverage).filter(c => c != null), s = { coverage: cov.length ? Math.min(...cov) : null };
     // several entities (internal gains, fallbacks): one per line, long ids may wrap, so the table stays narrow
     const ents = String(e.entity || "–").split(/,\s*/);
     const pop = `<span class="entpop">${ents.map(x => `<span class="entid">${x}</span>`).join("")}</span>`;
     rows.push(`<tr class="entrow" tabindex="0"><td class="entcell">${e.role}${e.level != null ? ` <span style="color:${C("mute")}">(niveau ${e.level})</span>` : ""}${ents.length > 1 ? ` <span class="small-mute">×${ents.length}</span>` : ""}${pop}</td>` +
-      cell(e.status, e.status) + covCell(s ? s.coverage : null) + `</tr>`);
+      cell(e.status, e.status) + covCell(s.coverage) + `</tr>`);
   }
   for (const [key, s] of byEnt) if (!seen.has(key))
     rows.push(`<tr class="entrow" tabindex="0"><td class="entcell">${s.label}<span class="entpop"><span class="entid">${s.entity}</span></span></td>${cell("–", "niet ingesteld")}` + covCell(s.coverage) + `</tr>`);
@@ -3546,7 +3568,7 @@ function renderAppliances() {
   const h = hass(), s = h && h.states["sensor.mpc_appliance_correlations"], a = (s && s.attributes) || {};
   const ul = $("#appliances"), note = $("#appNote");
   if (!s) {
-    ul.innerHTML = `<li><time>Apparaten-leermodus nog niet beschikbaar<br><span class="small-mute">deze leermodus wordt nog naar de HeatMind-integratie overgezet (volgt in een volgende versie)</span></time></li>`;
+    ul.innerHTML = `<li><time>Nog niets geleerd over apparaten<br><span class="small-mute">HeatMind vergelijkt elke nacht het verbruik van je apparaten met de temperatuur in de kamers. Zie je dit na een paar dagen nog, dan is de sensor <code>sensor.mpc_appliance_correlations</code> uitgezet of hernoemd.</span></time></li>`;
     note.textContent = "";
     return;
   }
