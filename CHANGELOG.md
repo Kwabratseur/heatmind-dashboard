@@ -5,6 +5,14 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 outside that range.
 
 
+## v1.26.1
+Fixes on *Control*, found with the data of a real house:
+- A room without a thermostat said *neighbours 0* when its neighbours were not typed in at *Rooms*. It now counts the rooms the model links it to.
+- *Entities & data sources* had a row for every day of a solar forecast, all with the same name; it is one row now, with the worst state of them.
+- On a phone the slot table of the battery was wider than the screen, and the reason of an incident stood below its time.
+- The first digit of prices next to the chart was cut off. The savings charts no longer have empty space around them.
+- *Appliance learning* said that it would come in a later version. HeatMind has had it for a long time; the text now says what to do when the sensor is missing.
+
 ## v1.26.0
 Goes with HeatMind 1.53.3 and newer; older versions keep working.
 - **Much less *unexplained* heat in the Sankey of the Diorama.** Heat that is left over now and comes back later the same day went into the floors, walls and furniture, and is now shown there. Too much in one room and too little in another moved between them, through an open door for example. Only what the whole house has over for 24 hours is still called *unexplained*. With moprecont 1.32 (HeatMind 1.54) it shrinks further, because the model then knows all the heat the radiators give.
