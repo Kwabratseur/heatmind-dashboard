@@ -140,6 +140,32 @@ def test_house_pages(browser, profile, page):
         shutil.rmtree(root, ignore_errors=True)
 
 
+@pytest.mark.parametrize("width", [1280, 390])
+def test_the_heat_balance_of_the_house_page_is_live(browser, width):
+    """The Sankey of the house page follows the heat balance on HeatMind's status sensor, every minute. What comes back
+    within a day is thermal mass; an older engine, which does not split it, still shows everything as thermal mass."""
+    ctx, srv, root, frame, problems = _open(browser, PROFILES[-1], "house_gen.html", "en")
+    try:
+        frame.page.set_viewport_size({"width": width, "height": 900})
+        rows = """hf => { parent.document.querySelector("home-assistant").hass.states["sensor.mpc_heating_status"] =
+              { state: "active", last_updated: "2026-01-10T12:34:00", attributes: { live: { hf } } };
+            sankeyLive(); tekenSankey(); const t = [...document.querySelectorAll("#sankeysvg text")].map(e => e.textContent), at = n => { const i = t.findIndex(x => x === n); return i < 0 ? null : t[i + 1]; };
+            return { head: t.find(x => x.startsWith("Heat balance")), mass: at("Thermal mass (stored)"), back: at("Thermal mass (discharge)"), out: at("Appliances outside the rooms"), odd: at("Unexplained"), wall: at("Facade (walls, windows, infiltration)") }; }"""
+        hf = {"gain_heating": 1500, "gain_water": 300, "gain_electric": 800, "gain_people": 140, "walls": 1100, "vent": 200, "roof": 300, "storage": 840}
+        got = frame.evaluate(rows, {**hf, "stored": 600, "outside": 160, "unexplained": 80})
+        assert (got["mass"], got["out"], got["odd"], got["wall"]) == ("600 W", "160 W", "80 W", "1100 W"), got
+        assert "12:34" in got["head"] and "600 W" in got["head"]
+        got = frame.evaluate(rows, {**hf, "storage": -500, "stored": -450, "outside": 0, "unexplained": -50})
+        assert (got["mass"], got["back"], got["odd"]) == (None, "450 W", "50 W"), got
+        got = frame.evaluate(rows, hf)
+        assert (got["mass"], got["out"], got["odd"]) == ("840 W", None, None), got
+        assert not problems, problems
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
+
+
 def test_goals_page_sends_calls_home_assistant_accepts(browser):
     """Changing a time on the Goals page must call time.set_value with {time: ...} (HA's schema);
     it used to send {value: ...}, which HA rejects."""

@@ -121,14 +121,18 @@ async function sankeyLiveTick() {
   liveTickLast = Date.now();
   const hf = j.hf, t = j.t ? new Date(j.t * 1000) : new Date();
   const p2 = x => String(x).padStart(2, '0');
-  const sto = hf.storage || 0;
+  // moprecont 1.32 tells what comes and goes within a day (stored) from what nobody can place; an older one calls it all storage
+  const sto = hf.stored ?? hf.storage ?? 0, un = hf.unexplained || 0;
   SANKEY_D.bronnen = [['Heat pump', (hf.gain_heating || 0) - (hf.gain_water || 0), '#FF8A3D'], ...(hf.gain_water > .5 ? [['Heating water (stored heat)', hf.gain_water, '#C9764F']] : []), ['Internal electricity', hf.gain_electric || 0, '#7FB0C4'],
                       ['Sun through windows', hf.gain_solar || 0, '#F7C948'], ['Persons', hf.gain_people || 0, '#C9A0DC']];
+  if (un < 0) SANKEY_D.bronnen.push(['Unexplained', -un, '#66727D']);
   if (sto < 0) SANKEY_D.bronnen.push(['Thermal mass (discharge)', -sto, '#8A97A3']);
   SANKEY_D.takken = [['Windows & doors', hf.windows || 0, '#E0705F'], ['Ventilation', hf.vent || 0, '#5FA8C7'],
                      ['Roof', hf.roof || 0, '#C98A5F'], ['Floor / crawl space', hf.floor || 0, '#9A8F7A'],
                      ['Infiltration', hf.infil || 0, '#7F95A8'], ['Roof windows', hf.roofwin || 0, '#E09A6F'],
                      ['Walls', hf.walls || 0, '#B08898']];
+  if (hf.outside > 0.5) SANKEY_D.takken.push(['Appliances outside the rooms', hf.outside, '#7FB0C4']);
+  if (un > 0.5) SANKEY_D.takken.push(['Unexplained', un, '#66727D']);
   if (sto > 0) SANKEY_D.takken.push(['Thermal mass (stored)', sto, '#8A97A3']);
   SANKEY_D.tapwater = hf.dhw || 0;
   SANKEY_D.balans = { gains: hf.gains || 0, verliezen: hf.losses || 0, opslag: sto };
@@ -671,7 +675,7 @@ function tekenSankey() {
     }
     svg.setAttribute('viewBox', '0 0 1600 ' + Math.round(totH));
     el('text', {x: 40, y: 46, 'font-size': 13.5, fill: '#66727D'}).textContent =
-      `Thermal sankey ${D.tijd} · categories as in heat_flows.py · thermal mass is the balance residual (${Math.round(D.balans.opslag)} W ${D.balans.opslag < 0 ? 'discharging' : 'storing'})`;
+      `Heat balance at ${D.tijd} · thermal mass: what floors, walls and furniture ${D.balans.opslag < 0 ? 'give back' : 'take up'} now (${Math.round(Math.abs(D.balans.opslag))} W), it comes and goes within a day`;
   } else {
     // ---------------- vertical (mobile): rijen links, linten door een eigen baan rechts ----------------
     // Balken en labels staan links; elk lint loopt van de balkkop door de corridor
@@ -723,7 +727,7 @@ function tekenSankey() {
     }
     svg.setAttribute('viewBox', '0 0 472 ' + Math.round(totH));
     el('text', {x: 20, y: 46, 'font-size': 12.5, fill: '#66727D'}).textContent =
-      `Thermal sankey ${D.tijd} \u00b7 categories as in heat_flows.py \u00b7 thermal mass = residual (${Math.round(D.balans.opslag)} W)`;
+      `Heat balance at ${D.tijd} \u00b7 floors and walls ${D.balans.opslag < 0 ? 'give back' : 'take up'} ${Math.round(Math.abs(D.balans.opslag))} W`;
   }
   wrap.appendChild(svg);
 }

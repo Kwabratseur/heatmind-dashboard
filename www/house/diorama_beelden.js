@@ -569,7 +569,7 @@
       span(i) { const o = own[i]; if (o < 0) return [-1, -1]; let a = i, b = i + 1; while (a > 0 && own[a - 1] === o) a--; while (b < N && own[b] === o) b++; return [a, b]; },
       labels(g) {
         const M = this.build(g), Q = [], big = n => n.W > M.step * 90 && !g.tall; const kw = this.unit(M);
-        for (const n of Object.values(M.nodes)) { const lie = n.up[1] < .5, top = add(n.p, n.up, lie ? n.h / 2 : n.h), t = n.id[0], b = watt(n.W / 1000), over = add(top, UP, lie ? .45 : .14), l = { id: 'n' + n.id, p: over, a: n.name, b, big: big(n) };
+        for (const n of Object.values(M.nodes)) { const lie = n.up[1] < .5, top = add(n.p, n.up, lie ? n.h / 2 : n.h), t = n.id[0], b = watt(n.W / 1000), over = add(top, UP, lie ? .45 : .14), l = { id: 'n' + n.id, p: over, a: n.name, b, big: big(n), rank: n.W, slip: n.W > MIN };
           if (n.id === 'bus' || n.id === 'huis') { l.p = add(over, UP, .3); l.soft = n.id === 'bus' ? 1 : 0; } else if (t === 'u' || t === 's') { l.pick = { g: 'C', a: n.c }; if (t === 'u' && n.c !== 4 && n.c !== 6 && !lie) { l.p = add(add(n.p, n.up, n.h / 2), n.dir, .3); l.left = 1; l.big = 0; } if (n.W <= MIN) { l.soft = 1; l.big = 0; } if (n.c === 2 && n.W > MIN && g.cap) l.a += `, ${nl(socOf(g) / g.cap * 100, 0)}%`; } else if (t === 'r') { l.p = lie ? over : add(add(n.p, n.up, n.h / 2), [.1, 0, .5]); l.b = deg(temp(g, n.r)); l.big = 0; l.pick = { g: 'R', a: n.r }; } else if (t === 'o') { l.p = add(add(n.p, n.up, n.h / 2), n.dir, .3); l.left = 1; l.big = 0; }
           Q.push(l); }
         const air = M.bands.find(b => b.a === 'lucht'); if (air) Q.push({ id: 'nair', p: add(air.p, UP, .5), a: L('Buitenlucht', 'Outside air'), b: watt(air.W / 1000) });

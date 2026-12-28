@@ -27,6 +27,18 @@ nav .scheiding{width:1px;height:18px;background:var(--rand);margin:0 4px}
 #sankeywrap{width:100%;max-width:1600px;overflow:auto;padding:0 18px 50px}
 #secwrap>svg{display:block;width:100%;max-width:2200px;min-width:1100px;height:auto}
 #sankeywrap>svg{display:block;width:100%;min-width:1100px;height:auto}
+#sankeys{width:100%;max-width:2400px;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+#sankeys>.thermal{flex:3 1 1100px;min-width:0;display:flex;flex-direction:column;align-items:center}
+#elsank{flex:1 1 420px;max-width:760px;padding:0 18px 50px}
+#elsank.leeg{display:none}
+#elsank .ekop{text-align:center;font-size:12px;color:var(--mute);letter-spacing:.4px;margin:16px 0 0;
+  padding:12px 0 2px;border-top:1px solid var(--rand)}
+#elsank .ekeuze{display:flex;gap:6px;justify-content:center;margin:6px 0}
+#elsank .ekeuze button{font:inherit;font-size:12px;color:var(--mute);background:#1B222A;border:1px solid var(--rand);
+  border-radius:14px;padding:3px 12px;cursor:pointer}
+#elsank .ekeuze button[aria-pressed=true]{color:var(--bg);background:var(--lijn);border-color:var(--lijn);font-weight:600}
+#elsank svg{display:block;width:100%;height:auto}
+#elsank .enote{font-size:11px;color:var(--dim);text-align:center;margin-top:4px}
 #coolstrip{width:100%;max-width:1600px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;
   font-size:11.5px;color:var(--mute);padding:8px 18px 0}
 #coolstrip.leeg{display:none}
@@ -77,7 +89,7 @@ nav .scheiding{width:1px;height:18px;background:var(--rand);margin:0 4px}
 <script src="huis_bediening.js?v=6" data-page="huis" data-other="regeling" data-other-label="Regeling"></script>
 <div class="kop">
   <h1>House overview</h1>
-  <span class="sub">from your HeatMind configuration &middot; snapshot 2026-12-13 03:36</span>
+  <span class="sub">from your HeatMind configuration &middot; snapshot 2026-12-28 02:57</span>
   <span class="prijs">0.000 &euro;/kWh</span>
 </div>
 <nav>
@@ -90,7 +102,7 @@ nav .scheiding{width:1px;height:18px;background:var(--rand);margin:0 4px}
 </nav>
 <div id="zone"><div id="secwrap"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1540" font-family="Verdana,DejaVu Sans,sans-serif" id="section"><defs><marker id="pijl" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse" markerUnits="strokeWidth"><path d="M1 1.5 L10 6 L1 10.5 Q3.5 6 1 1.5 z" fill="context-stroke"/></marker><radialGradient id="gloed"><stop offset="0" stop-color="#FF8A3D" stop-opacity=".55"/><stop offset="1" stop-color="#FF8A3D" stop-opacity="0"/></radialGradient><pattern id="beton" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="#7A8894" stroke-width="1.6"/></pattern><linearGradient id="heetwater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8F73"/><stop offset="1" stop-color="#7FB0C4"/></linearGradient><style>.pipe.aan,.kabel,.lucht,.verlies{animation:stroom 1.05s linear infinite}@keyframes stroom{to{stroke-dashoffset:-17}}.lucht{stroke-dasharray:3 7;stroke-linecap:round}.kanaal{stroke-linecap:round;stroke-linejoin:round}.intern{animation:stroom 1.6s linear infinite}.verlies{stroke-dasharray:12 9}.glow{animation:puls 2.4s ease-in-out infinite}@keyframes puls{0%,100%{opacity:.9}50%{opacity:.45}}.wiek{transform-origin:center;transform-box:fill-box;animation:draai 4s linear infinite}@keyframes draai{to{transform:rotate(360deg)}}.kamer,.klik{cursor:pointer}text.klik:hover{opacity:.65}</style></defs><rect width="1600" height="1540" fill="#14181D"/>
 <text x="24" y="34" text-anchor="start" font-size="15" fill="#9DB0BF" font-weight="600">HeatMind · house</text>
-<text x="24" y="58" text-anchor="start" font-size="12.5" fill="#66727D" font-weight="normal">from your HeatMind configuration · snapshot 2026-12-13 03:36</text>
+<text x="24" y="58" text-anchor="start" font-size="12.5" fill="#66727D" font-weight="normal">from your HeatMind configuration · snapshot 2026-12-28 02:57</text>
 <text x="1576" y="34" text-anchor="end" font-size="24" fill="#EAF0F4" font-weight="600" data-slot="0" class="klik" data-entity="sensor.buiten">outside 4.2 °C</text>
 <text x="1576" y="58" text-anchor="end" font-size="13" fill="#9DB0BF" font-weight="normal">⚡ 0.000 €/kWh</text>
 <rect x="0" y="1299" width="1600" height="16" fill="#46545F"/><rect x="330" y="1299" width="935" height="16" fill="url(#beton)"/>
@@ -310,11 +322,11 @@ nav .scheiding{width:1px;height:18px;background:var(--rand);margin:0 4px}
 <text x="272" y="752" text-anchor="end" font-size="12.5" fill="#66727D" font-weight="600">no solar</text>
 <text x="34" y="774" text-anchor="start" font-size="12" fill="#9DB0BF" font-weight="normal">EV charging</text>
 <text x="272" y="774" text-anchor="end" font-size="12.5" fill="#66727D" font-weight="600">no</text>
-<text x="32" y="800" text-anchor="start" font-size="10.5" fill="#66727D" font-weight="normal">change: Options → House / Rooms / Devices</text></svg></div><div id="coolstrip" class="leeg"><span class="naam">MPC &middot; cooling &amp; appliances</span></div><div id="sankop">Heat balance &middot; Sankey</div><div id="sankeywrap"></div></div>
+<text x="32" y="800" text-anchor="start" font-size="10.5" fill="#66727D" font-weight="normal">change: Options → House / Rooms / Devices</text></svg></div><div id="coolstrip" class="leeg"><span class="naam">MPC &middot; cooling &amp; appliances</span></div><div id="sankeys"><div class="thermal"><div id="sankop">Heat balance &middot; Sankey</div><div id="sankeywrap"></div></div><div id="elsank" class="leeg"><div class="ekop">Electricity &middot; Sankey</div><div class="ekeuze"><button data-m="now" aria-pressed="true">now</button><button data-m="today" aria-pressed="false">today</button></div><div id="elsvg"></div><div class="enote"></div></div></div></div>
 <div id="tip"></div>
 <div class="voet">Inside Home Assistant every value updates live every 2 seconds (rooms recolour by temperature, radiator glow follows the valve, sankey redraws from the measured heat flows); outside HA the page keeps showing the snapshot. Wall arrows are the only estimated flow (priority &times; measured &Delta;T); losses are measured. Click any pill, value or room for its details: inside Home Assistant the native popup opens (like house.html), outside HA the history page (ha_url in installation.yaml).</div>
 <script>
-const SNAP = {"battery": null, "rad": {"woonkamer": true}, "hf_loss": {"woonkamer": 409.2}, "tijd": "2026-12-13 03:36", "T": {"woonkamer": 20.6, "buiten": 4.2}, "sp": {"woonkamer": 21.18}, "rh": {}, "co2": {}, "buiten": 4.2, "prijs": 0.0, "wp": {"W": 0.0, "p": 0.0, "hz": 0.0, "tank": null, "outlet": null, "buffer": null}, "pv": 0, "ev": 0, "vent": 0, "zon": {"W": 0}, "hf": {"flows": {}, "between_floors": {}, "per_zone": {"woonkamer": 409.2}, "gains": 0.0, "losses": 453.8, "storage": -453.8, "gain_solar": 0.0, "gain_electric": 0.0, "gain_people": 0.0, "gain_heating": 0.0, "dhw": 0.0, "walls": 242.7, "windows": 0.0, "roof": 166.5, "floor": 44.6, "vent": 0.0, "infil": 0.0, "roofwin": 0.0, "dT": 16.4, "t_in": 20.6, "t_out": 4.2, "model_h": 25.2, "basis": "gefit RC-model", "t_sources": {"woonkamer": "primary"}, "sources": [{"name": "Warmtepomp", "w": 0.0}, {"name": "Elektriciteit binnen", "w": 0.0}, {"name": "Zon door ramen", "w": 0.0}, {"name": "Mensen", "w": 0.0}], "sinks": [{"name": "Gevel en ramen", "w": 242.7}, {"name": "Dak", "w": 166.5}, {"name": "Vloer / kruipruimte", "w": 44.6}, {"name": "Ventilatie", "w": 0.0}], "hp_out": 0.0, "emitters": null, "cv_buffer": null}, "cv_flow": null, "delta_t": null, "model_x": null};
+const SNAP = {"battery": null, "rad": {"woonkamer": true}, "hf_loss": {"woonkamer": 409.2}, "tijd": "2026-12-28 02:57", "T": {"woonkamer": 20.6, "buiten": 4.2}, "sp": {"woonkamer": 21.18}, "rh": {}, "co2": {}, "buiten": 4.2, "prijs": 0.0, "wp": {"W": 0.0, "p": 0.0, "hz": 0.0, "tank": null, "outlet": null, "buffer": null}, "pv": 0, "ev": 0, "vent": 0, "zon": {"W": 0}, "hf": {"flows": {}, "between_floors": {}, "per_zone": {"woonkamer": 409.2}, "gains": 0.0, "losses": 453.8, "storage": -453.8, "gain_solar": 0.0, "gain_electric": 0.0, "gain_people": 0.0, "gain_heating": 0.0, "gain_water": 0.0, "dhw": 0.0, "walls": 242.7, "windows": 0.0, "roof": 166.5, "floor": 44.6, "vent": 0.0, "infil": 0.0, "roofwin": 0.0, "dT": 16.4, "t_in": 20.6, "t_out": 4.2, "model_h": 25.2, "basis": "gefit RC-model", "t_sources": {"woonkamer": "primary"}, "sources": [{"name": "Warmtepomp", "w": 0.0}, {"name": "Verwarmingswater", "w": 0.0}, {"name": "Elektriciteit binnen", "w": 0.0}, {"name": "Zon door ramen", "w": 0.0}, {"name": "Mensen", "w": 0.0}], "sinks": [{"name": "Gevel en ramen", "w": 242.7}, {"name": "Dak", "w": 166.5}, {"name": "Vloer / kruipruimte", "w": 44.6}, {"name": "Ventilatie", "w": 0.0}], "stored": -453.8, "outside": 0.0, "unexplained": 0.0, "hp_out": 0.0, "emitters": null, "cv_buffer": null, "dhw_votes": [], "cv_water": null}, "cv_flow": null, "delta_t": null, "model_x": null};
 const HA_URL = "";
 const SLOTD = [{"p": "outside ", "e": "sensor.buiten", "s": " °C", "d": 1}, {"e": "climate.woonkamer", "a": "temperature", "p": "set ", "d": 1}];
 const ZONES = {"woonkamer": {"t": null, "rad": "climate.woonkamer"}};
@@ -328,33 +340,31 @@ function lfmt(v, d) {
   const a = Math.abs(n), dec = (d === undefined || d === null) ? (a >= 100 ? 0 : a >= 10 ? 1 : 2) : d;
   return n.toLocaleString('en-GB', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 }
-function sankeyLive() {                      // rebuild bronnen/takken from the hf_* sensors
-  const E = SANKEY_D.ent || {}, H = getHass(); if (!H) return;
-  const num = e => { const s = H.states[e], n = s && parseFloat(s.state); return (n === null || isNaN(n)) ? null : n; };
-  const v = {}; let ok = true;
-  [['gh', 'Heating (radiators)'], ['ge', 'Internal electricity'], ['gs', 'Sun through windows'], ['gp', 'Persons'],
-   ['win', 'Windows & doors'], ['vent', 'Ventilation'], ['roof', 'Roof'], ['floor', 'Floor / crawl space'],
-   ['inf', 'Infiltration'], ['rw', 'Roof windows'], ['wal', 'Walls'], ['sto', 'storage'], ['dhw', 'Hot water']]
-    .forEach(([k, n]) => { v[k] = num(E[n]); if (v[k] === null) ok = false; });
-  if (!ok) return;
-  // fase 3: measured cooling power (sensor.mpc_cooling attr cool_w) gets its own "Cooling" lane;
-  // it is taken out of the thermal-mass residual (the balance remainder) so the sankey closes
-  let sto = v.sto;
-  const coolS = H.states['sensor.mpc_cooling'];
-  const coolW = coolS && parseFloat((coolS.attributes || {}).cool_w);
-  const coolOn = coolW !== null && !isNaN(coolW) && coolW >= 50;
-  if (coolOn) sto -= coolW;
-  const bronnen = [['Heating (radiators)', v.gh, '#FF8A3D'], ['Internal electricity', v.ge, '#7FB0C4'],
-                   ['Sun through windows', v.gs, '#F7C948'], ['Persons', v.gp, '#C9A0DC']];
-  if (sto < 0) bronnen.push(['Thermal mass (discharge)', -sto, '#8A97A3']);
-  const takken = [['Windows & doors', v.win, '#E0705F'], ['Ventilation', v.vent, '#5FA8C7'],
-                  ['Roof', v.roof, '#C98A5F'], ['Floor / crawl space', v.floor, '#9A8F7A'],
-                  ['Infiltration', v.inf, '#7F95A8'], ['Roof windows', v.rw, '#E09A6F'], ['Walls', v.wal, '#B08898']];
-  if (coolOn) takken.push(['Cooling (floor water)', coolW, '#4FB3D9']);
-  if (sto > 0) takken.push(['Thermal mass (stored)', sto, '#8A97A3']);
-  SANKEY_D.bronnen = bronnen.filter(b => b[1] > 0.5 || b[0] === 'Heating (radiators)');
-  SANKEY_D.takken = takken.filter(t => t[1] > 0.5);
-  SANKEY_D.tapwater = v.dhw; SANKEY_D.balans = { opslag: sto };
+function sankeyLanes(hf) {                   // the heat balance (hf) as lanes; the same as sankey_data() in house_render_v2.py
+  const n = k => Number(hf[k]) || 0, sto = hf.stored === undefined || hf.stored === null ? n('storage') : n('stored'), un = n('unexplained'), water = n('gain_water');
+  const bronnen = [['Heating (radiators)', n('gain_heating') - water, '#FF8A3D'], ['Heating water (stored heat)', water, '#C9764F'],
+                   ['Internal electricity', n('gain_electric'), '#7FB0C4'], ['Sun through windows', n('gain_solar'), '#F7C948'],
+                   ['Persons', n('gain_people'), '#C9A0DC'], ['Unexplained', -un, '#66727D'], ['Thermal mass (discharge)', -sto, '#8A97A3']];
+  const takken = [['Facade (walls, windows, infiltration)', n('walls'), '#B08898'], ['Ventilation', n('vent'), '#5FA8C7'], ['Roof', n('roof'), '#C98A5F'],
+                  ['Floor / crawl space', n('floor'), '#9A8F7A'], ['Windows & doors', n('windows'), '#E0705F'], ['Infiltration', n('infil'), '#7F95A8'],
+                  ['Roof windows', n('roofwin'), '#E09A6F'], ['Appliances outside the rooms', n('outside'), '#7FB0C4'], ['Unexplained', un, '#66727D'],
+                  ['Thermal mass (stored)', sto, '#8A97A3']];
+  return { bronnen: bronnen.filter(b => b[1] > 0.5 || b[0] === 'Heating (radiators)' || b[0] === 'Sun through windows'), takken: takken.filter(t => t[1] > 0.5),
+           tapwater: n('dhw'), balans: { gains: n('gains'), verliezen: n('losses'), opslag: sto }, cv: { hp_out: hf.hp_out, buffer: hf.cv_buffer } };
+}
+let sankeyWas = '';
+function sankeyLive() {                      // every minute HeatMind's status sensor carries a fresh heat balance
+  const H = getHass(), s = H && H.states[(SANKEY_D.ent || {}).status || 'sensor.mpc_heating_status'], live = s && (s.attributes || {}).live, hf = live && live.hf;
+  if (!hf) return;
+  // measured cooling power (sensor.mpc_cooling attr cool_w) gets its own lane; it comes out of what the balance leaves over
+  const coolW = parseFloat(((H.states['sensor.mpc_cooling'] || {}).attributes || {}).cool_w), coolOn = coolW >= 50;
+  const D = sankeyLanes(coolOn ? { ...hf, stored: (hf.stored ?? hf.storage ?? 0) - coolW } : hf);
+  if (coolOn) D.takken.splice(-1, 0, ['Cooling (floor water)', coolW, '#4FB3D9']);
+  const now = JSON.stringify(D);
+  if (now === sankeyWas) return;
+  sankeyWas = now;
+  const t = new Date(s.last_updated || Date.now());
+  Object.assign(SANKEY_D, D, { tijd: t.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) });
   if (window.sankeyGetekend) tekenSankey();
 }
 function coolStrip() {                       // MPC cooling & appliance links, live under the section
@@ -534,7 +544,7 @@ tS.addEventListener('click', () => {
 });
 
 // ------------------------------------------------- sankey (from the same snapshot)
-const SANKEY_D = {"cv": {"hp_out": 0.0, "buffer": null}, "bronnen": [["Heating (radiators)", 0.0, "#FF8A3D"], ["Sun through windows", 0.0, "#F7C948"], ["Thermal mass (discharge)", 453.8, "#8A97A3"]], "takken": [["Facade (walls, windows, infiltration)", 242.7, "#B08898"], ["Roof", 166.5, "#C98A5F"], ["Floor / crawl space", 44.6, "#9A8F7A"]], "tapwater": 0.0, "balans": {"gains": 0.0, "verliezen": 453.8, "opslag": -453.8}, "tijd": "2026-12-13 03:36", "ent": {}};
+const SANKEY_D = {"cv": {"hp_out": 0.0, "buffer": null}, "bronnen": [["Heating (radiators)", 0.0, "#FF8A3D"], ["Sun through windows", 0.0, "#F7C948"], ["Thermal mass (discharge)", 453.8, "#8A97A3"]], "takken": [["Facade (walls, windows, infiltration)", 242.7, "#B08898"], ["Roof", 166.5, "#C98A5F"], ["Floor / crawl space", 44.6, "#9A8F7A"]], "tapwater": 0.0, "balans": {"gains": 0.0, "verliezen": 453.8, "opslag": -453.8}, "tijd": "2026-12-28 02:57", "ent": {}};
 
 function tekenSankey() {
   window.sankeyGetekend = true;
@@ -630,7 +640,7 @@ function tekenSankey() {
     }
     svg.setAttribute('viewBox', '0 0 1600 ' + Math.round(totH));
     el('text', {x: 40, y: 46, 'font-size': 13.5, fill: '#66727D'}).textContent =
-      `Thermal sankey ${D.tijd} · categories as in heat_flows.py · thermal mass is the balance residual (${Math.round(D.balans.opslag)} W ${D.balans.opslag < 0 ? 'discharging' : 'storing'})`;
+      `Heat balance at ${D.tijd} · thermal mass: what floors, walls and furniture ${D.balans.opslag < 0 ? 'give back' : 'take up'} now (${Math.round(Math.abs(D.balans.opslag))} W), it comes and goes within a day`;
     if (D.cv && D.cv.hp_out !== null && D.cv.hp_out !== undefined && D.cv.buffer !== null && D.cv.buffer !== undefined)
       el('text', {x: 40, y: 66, 'font-size': 13.5, fill: '#9DB0BF'}).textContent =
         `Heat pump ${Math.round(D.cv.hp_out)} W · radiators ${Math.round(D.cv.hp_out - D.cv.buffer)} W · ` +
@@ -686,7 +696,7 @@ function tekenSankey() {
     }
     svg.setAttribute('viewBox', '0 0 472 ' + Math.round(totH));
     el('text', {x: 20, y: 46, 'font-size': 12.5, fill: '#66727D'}).textContent =
-      `Thermal sankey ${D.tijd} \u00b7 categories as in heat_flows.py \u00b7 thermal mass = residual (${Math.round(D.balans.opslag)} W)`;
+      `Heat balance at ${D.tijd} \u00b7 floors and walls ${D.balans.opslag < 0 ? 'give back' : 'take up'} ${Math.round(Math.abs(D.balans.opslag))} W`;
   }
   wrap.appendChild(svg);
 }
@@ -699,6 +709,79 @@ addEventListener('resize', () => {
   }, 220);
 });
 tekenSankey();   // de sankey staat altijd onder de doorsnede
+
+// ------------------------------------------------- electricity Sankey (HeatMind energy flows)
+// sources (grid, solar, battery) to uses (rest of the house, heat pump, car, battery, export); live.json
+// carries the flows of the last minute, mpc.json/the status sensor the 15-min cycle as a fallback.
+const EL_SRC = { grid: 'Grid', solar: 'Solar', battery: 'Battery' };
+const EL_USE = { rest: 'House (rest)', heat_pump: 'Heat pump', car: 'Car', battery: 'Battery charging', export: 'Export' };
+const EL_COL = { grid: '#8A97A3', solar: '#F7C948', battery: '#43A047', rest: '#C9A0DC', heat_pump: '#FF8A3D', car: '#5B8DEF', export: '#4FB3D9' };
+let EL = null, elMode = 'now';
+function elSvg(links, unit) {
+  const L = Object.entries(links || {}).map(([k, v]) => { const [a, b] = k.split('>'); return { a, b, v: +v || 0 }; })
+    .filter(l => l.v > 0 && EL_SRC[l.a] && EL_USE[l.b]);
+  let tot = L.reduce((s, l) => s + l.v, 0);
+  if (!(tot > 0)) return '';
+  const sv = {}, uv = {};
+  L.forEach(l => { sv[l.a] = (sv[l.a] || 0) + l.v; uv[l.b] = (uv[l.b] || 0) + l.v; });
+  const S = Object.keys(EL_SRC).filter(k => sv[k] > tot * 0.01), U = Object.keys(EL_USE).filter(k => uv[k] > tot * 0.01);
+  const LL = L.filter(l => S.includes(l.a) && U.includes(l.b));
+  tot = LL.reduce((s, l) => s + l.v, 0);
+  const W = 640, H = 300, nw = 12, lab = 130, gap = 14;
+  const k = (H - 4 - gap * (Math.max(S.length, U.length) - 1)) / tot;
+  const sum = (keys, side) => { const o = {}; keys.forEach(x => o[x] = LL.filter(l => l[side] === x).reduce((s, l) => s + l.v, 0)); return o; };
+  const vs = sum(S, 'a'), vu = sum(U, 'b');
+  const place = (keys, vals) => { const p = {}; let y = 2; keys.forEach(x => { p[x] = { y, h: vals[x] * k, off: 0 }; y += vals[x] * k + gap; }); return p; };
+  const ps = place(S, vs), pu = place(U, vu);
+  const x0 = lab, x1 = W - lab, xm = (x0 + nw + x1) / 2;
+  const fmt = v => lfmt(v, unit === 'kWh' || v < 10 ? 1 : 0) + ' ' + unit;
+  let g = '';
+  S.forEach(a => U.forEach(b => {
+    const l = LL.find(q => q.a === a && q.b === b); if (!l) return;
+    const t = l.v * k, ya = ps[a].y + ps[a].off, yb = pu[b].y + pu[b].off;
+    ps[a].off += t; pu[b].off += t;
+    g += `<path d="M${x0 + nw},${ya} C${xm},${ya} ${xm},${yb} ${x1},${yb} L${x1},${yb + t} C${xm},${yb + t} ${xm},${ya + t} ${x0 + nw},${ya + t} Z" fill="${EL_COL[a]}" opacity=".4"><title>${EL_SRC[a]} → ${EL_USE[b]}: ${fmt(l.v)}</title></path>`;
+  }));
+  S.forEach(a => { const p = ps[a];
+    g += `<rect x="${x0}" y="${p.y}" width="${nw}" height="${Math.max(1, p.h)}" fill="${EL_COL[a]}"/>` +
+      `<text x="${x0 - 8}" y="${p.y + p.h / 2 - 2}" font-size="14" text-anchor="end" fill="#E6EDF3">${EL_SRC[a]}<tspan x="${x0 - 8}" dy="16" fill="#8B98A5">${fmt(vs[a])}</tspan></text>`; });
+  U.forEach(b => { const p = pu[b];
+    g += `<rect x="${x1}" y="${p.y}" width="${nw}" height="${Math.max(1, p.h)}" fill="${EL_COL[b]}"/>` +
+      `<text x="${x1 + nw + 8}" y="${p.y + p.h / 2 - 2}" font-size="14" fill="#E6EDF3">${EL_USE[b]}<tspan x="${x1 + nw + 8}" dy="16" fill="#8B98A5">${fmt(vu[b])}</tspan></text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Electricity Sankey">${g}</svg>`;
+}
+function elDraw() {
+  const box = document.getElementById('elsank');
+  if (!EL) return;
+  const links = elMode === 'today' ? ((EL.today || {}).kwh || {})
+    : Object.fromEntries(Object.entries(EL.now || {}).map(([k, v]) => [k, v / 1000]));
+  const svg = elSvg(links, elMode === 'today' ? 'kWh' : 'kW');
+  box.classList.toggle('leeg', !svg && elMode === 'now');
+  document.getElementById('elsvg').innerHTML = svg || '<div class="enote">Nothing measured yet today.</div>';
+  const t = EL.t ? new Date(EL.t * 1000) : null;
+  box.querySelector('.enote:last-child').textContent = (t ? 'measured ' + t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' : '') +
+    'each source feeds every use in proportion (the meter only sees the net balance)';
+}
+document.querySelectorAll('#elsank .ekeuze button').forEach(b => b.addEventListener('click', () => {
+  elMode = b.dataset.m;
+  document.querySelectorAll('#elsank .ekeuze button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  elDraw();
+}));
+async function elLoad() {
+  for (const c of ['/local/house/live.json', 'live.json']) {
+    try {
+      const r = await fetch(c + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) continue;
+      const j = await r.json();
+      if (j && j.energy && j.energy.now) { EL = j.energy; elDraw(); return; }
+    } catch (e) { /* next */ }
+  }
+  const H = getHass(), st = H && H.states['sensor.mpc_heating_status'];
+  const e = st && ((st.attributes || {}).plan || {}).energy;
+  if (e && e.now) { EL = e; elDraw(); }
+}
+elLoad();
+setInterval(elLoad, 15000);
 
 // In Home Assistant de kaarthoogte zelf bepalen (als iframe_fit.js bij house.html): de kaart is
 // nooit hoger dan het zichtbare scherm, dus #zone scrolt zelf en de Sankey-knop werkt altijd.
