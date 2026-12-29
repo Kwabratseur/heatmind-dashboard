@@ -486,3 +486,19 @@ def test_no_drawing_behind_another_tab(browser, rich):
         p.frame.wait_for_function(f"() => HM_DIO.app.stage.n > {before}", timeout=30000)
     finally:
         p.close()
+
+
+def test_a_page_around_it_can_use_it_as_a_board(browser):
+    """window.HM_BOARD of the page around it: which views, which title, and a panel of its own that stays."""
+    p = _Page(browser, PROFILES[0], "en")
+    p.pg.add_init_script("""if (window === top) window.HM_BOARD = { title: 'Warm at seven', views: ['plat'], filled: 0,
+      panel(box) { this.filled++; const b = document.createElement('button'); b.id = 'start'; b.textContent = 'Go'; box.append(b); } };""")
+    p.open()
+    try:
+        assert p.frame.evaluate("HM_DIO.app.VIEWS.map(v => v.id)") == ["huis", "plat"]
+        p.frame.evaluate("async () => { HM_DIO.app.go('plat'); HM_DIO.app.go('huis'); await HM_DIO.app.poll(); }")
+        p.pg.wait_for_timeout(2500)                                       # the panel looks for changes every two seconds
+        assert p.frame.evaluate("[document.querySelector('h1').textContent, document.getElementById('paneel').innerText.trim()]") == ["Warm at seven", "Go"]
+        assert p.pg.evaluate("HM_BOARD.filled") == 1 and not p.problems, p.problems
+    finally:
+        p.close()

@@ -9,6 +9,9 @@
   if (lang !== 'nl' && lang !== 'en') lang = ((hass() || {}).language || navigator.language || 'nl').toLowerCase().startsWith('nl') ? 'nl' : 'en';
   const L = (nl, en) => lang === 'nl' ? nl : en; document.documentElement.lang = lang;
   let I18 = window.HM_I18N, mk = window.HM_makeTr; try { I18 = I18 || parent.HM_I18N; mk = mk || parent.HM_makeTr; } catch (e) { /* other origin */ }
+  // A page around the Diorama can use it as a board: window.HM_BOARD there says which views there are ({ views: [ids] }), what
+  // the page is called ({ title }) and fills the panel itself ({ panel(element) }, once). Without it nothing changes.
+  let BOARD = null; try { BOARD = parent !== window && parent.HM_BOARD || null; } catch (e) { /* other origin */ }
   const TR = lang === 'nl' || !I18 || !mk ? s => s : mk(I18.P, I18.TPL);        // texts that come from the integration
   X.cur = () => { const c = ((hass() || {}).config || {}).currency || 'EUR'; if (X._cc !== c) { X._cc = c; try { X._cs = new Intl.NumberFormat(L('nl-NL', 'en-GB'), { style: 'currency', currency: c }).format(0).replace(/[\d\s.,-]/g, '') || c; } catch (e) { X._cs = c + ' '; } } return X._cs; };
   X.place = () => { const c = (hass() || {}).config || {}; return { lat: num(c.latitude) ? clamp(c.latitude, -66, 66) : 52, lon: num(c.longitude) ? c.longitude : 5 }; };
@@ -46,7 +49,7 @@
   const shape = () => JSON.stringify(g.rooms.map(r => [r.id, r.name, r.fl])) + g.cars, shape0 = shape();
   const V = X.views(E, g, small, L, TR), { nl, eur, watt, deg, clock, when, hour, isNow, temp } = V, ROOMS = g.rooms, H = X.H, NOW = X.NOW; X.ledger(g, V.NC);
   { const k = store.get('hm_dio_energy'); if (V.energie.KINDS[k]) V.energie.kind = k; }
-  const VIEWS = V.ALL.filter(v => !v.need || v.need(g)), HUIS = VIEWS.find(v => v.id === 'huis'), Z = new E.Swarm(V.N); stage.scene.add(Z.mesh);
+  const VIEWS = V.ALL.filter(v => (!v.need || v.need(g)) && (!BOARD || !BOARD.views || v.id === 'huis' || BOARD.views.includes(v.id))), HUIS = VIEWS.find(v => v.id === 'huis'), Z = new E.Swarm(V.N); stage.scene.add(Z.mesh);
   let view = HUIS, playing = false, dirty = true, tour = 0;
   const cur = () => g.kamer && g.sel && g.sel.g === 'R' ? V.kamer : view;
 
@@ -166,7 +169,9 @@
     p.replaceChildren(el('b', { text: on ? L('HeatMind regelt.', 'HeatMind is in control.') : L('HeatMind kijkt mee, maar stuurt niet.', 'HeatMind is watching, not controlling.') }), ' ' + (note || `${L('Plan van', 'Plan of')} ${new Date(D.t_now * 1000).toLocaleTimeString(L('nl-NL', 'en-GB'), { hour: '2-digit', minute: '2-digit' })}${age > 3600 ? `, ${L('ouder dan een uur', 'more than an hour old')}` : ''}.`));
   }
   let panelKey = '';
+  if (BOARD && BOARD.title) document.querySelector('h1').textContent = BOARD.title;
   function panel(force) {
+    if (BOARD && BOARD.panel) { if (!panelKey) { panelKey = 'board'; $('paneel').replaceChildren(); BOARD.panel($('paneel')); } return; }
     const P = $('paneel'), b = (D.battery || {}).cap_kwh ? D.battery : null, k = D.kpi || {}, hrs = Math.round((D.n_future || 0) * (D.step_s || 900) / 3600), v = cur(), ev = D.ev_charge, bv = (b || {}).value || {}, L1 = D.learning || {};
     const key = JSON.stringify([v.id, g.generated, g.now.T, [D.toggle, EN.profile, EN.offset, AHEAD, EV.mode, EV.target, BE.mode, BE.control, BE.safety].map(val), ROOMS.map(r => val(pref(r.id))), g.lr]); if (!force && key === panelKey || P.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; panelKey = key;
     const act = document.activeElement, fa = P.contains(act) ? act.getAttribute('aria-label') || act.textContent : null, sc = P.scrollTop, save = num(k.cost_base) && num(k.cost_plan) ? k.cost_base - k.cost_plan : null, out = [];
