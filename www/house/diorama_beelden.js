@@ -4,7 +4,7 @@
 (function () {
   const X = window.HM_DIO = window.HM_DIO || {};
   X.views = function (E, g0, small, L, TR) {
-    const { lin, hash } = E, { H, NOW } = X, { rooms: ROOMS, NR, FL } = g0, num = v => typeof v === 'number' && isFinite(v), PI2 = Math.PI * 2;
+    const { lin, hash } = E, { H, shade } = X, { rooms: ROOMS, NR, FL } = g0, num = v => typeof v === 'number' && isFinite(v), PI2 = Math.PI * 2;
     const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
     const HX = ['#eef0ea', '#f2b632', '#00a888', '#9887ef', '#e76624', '#e24d8b', '#338ced', '#f3dcae'], CC = HX.map(lin);   // one fixed colour per device
     const CAR = [L('Net', 'Grid'), L('Zon', 'Sun'), L('Accu', 'Battery'), L('Auto', 'Car'), L('Warmtepomp', 'Heat pump'), L('Boiler', 'Hot water'), L('Huishouden', 'Household'), L('Stroomprijs', 'Power price')];
@@ -33,7 +33,7 @@
     const tempIn = (g, m, r) => m.kT[r][hour(g)] ? at(m.T[r], g.t) : null, temp = (g, r) => isNow(g) && num(g.now.T[r]) ? g.now.T[r] : tempIn(g, g.m, r), socOf = g => isNow(g) && num(g.now.soc) ? g.now.soc : at(g.m.soc, g.t);
     // power per device: + goes into the house, - is used; right now from the meters, otherwise from the plan
     const power = g => { const f = g.now.flows, h = hour(g), m = g.m, k = x => x == null ? 0 : x / 1000; if (f && isNow(g)) return [k(f.grid), k(f.solar), -k(f.battery), -k(f.car), -k(f.heat_pump), 0, -k(f.rest)]; return [m.grid ? m.grid[h] : 0, m.pv ? m.pv[h] : 0, m.bat ? -m.bat[h] : 0, m.ev ? -m.ev[h] : 0, m.hp ? -m.hp[h] : 0, 0, m.rest ? -m.rest[h] : 0]; };
-    const evPct = g => { const e = g.D.ev_charge || {}, s = num((g.D.now_values || {}).ev_soc) ? g.D.now_values.ev_soc : e.soc; if (!num(s)) return null; const k = (e.speed || {}).kwh_per_pct || .7; let q = s; if (g.m.ev) for (let h = NOW; h < Math.floor(g.t); h++) q += Math.max(0, g.m.ev[h]) * .9 / k; return Math.min(e.target_pct || 100, Math.max(s, q)); };
+    const evPct = g => { const e = g.D.ev_charge || {}, s = num((g.D.now_values || {}).ev_soc) ? g.D.now_values.ev_soc : e.soc; if (!num(s)) return null; const k = (e.speed || {}).kwh_per_pct || .7; let q = s; if (g.m.ev) for (let h = X.NOW; h < Math.floor(g.t); h++) q += Math.max(0, g.m.ev[h]) * .9 / k; return Math.min(e.target_pct || 100, Math.max(s, q)); };
     const carrierText = (g, c, h) => {
       const s = g.series[c], K = g.known[c]; h = clamp(h, 0, H - 1); if (!s || K && !K[h]) return L('niet gemeten', 'not measured'); const now = isNow(g) && h === hour(g) ? power(g) : null, v = c === 5 ? (now && num(g.now.tank) ? g.now.tank : s[h]) : now && c < 7 && g.now.flows ? Math.abs(now[c]) * (c === 0 ? Math.sign(now[0]) : 1) : s[h];
       const b = c === 2 ? (now ? -now[2] : s[h]) : 0;
@@ -154,7 +154,7 @@
               const lev = tl(g, j, nw), on = kn && th >= lev - sp / 2, ws = wish !== null && Math.abs(lev - wish) <= sp / 2;
               const x = cx - w / 2 + (h + .5) / H * w, y = cy + .12 + (j + .5) / nw * wh, z = cz + wz + (now ? .14 : .05), k = on ? .9 : ws ? .5 : .22;
               if (cut && cut(x - cx + x0, y - cy + y0, z0 + wz, r)) Z.hide(i, x * S + ox, y * S + oy, z * S + oz);
-              else Z.set(i, x * S + ox, y * S + oy, z * S + oz, w / H * k * S, wh / nw * (on ? .9 : k) * S, (now ? .26 : on ? .1 : .05) * S, on ? tc(th) : ws ? WHITE : DIM, on ? (now ? .5 : lit) : ws ? .25 : 0, h < NOW && on ? .62 : 1);
+              else Z.set(i, x * S + ox, y * S + oy, z * S + oz, w / H * k * S, wh / nw * (on ? .9 : k) * S, (now ? .26 : on ? .1 : .05) * S, on ? tc(th) : ws ? WHITE : DIM, on ? (now ? .5 : lit) : ws ? .25 : 0, on ? shade(h, .62) : 1);
             } else {
               const f = (j - nw) * H + h, ix = f % nx, iz = (f / nx) | 0, x = cx - w / 2 + (ix + .5) * w / nx, z = cz - d / 2 + (iz + .5) * d / nz, pipe = iz % 3 === 1 && u > .05;
               if (iz >= nz || cut && cut(x - cx + x0, y0, z - cz + z0, r)) Z.hide(i, x * S + ox, cy * S + oy, z * S + oz);
@@ -220,7 +220,7 @@
     const ringAt = h => { const a = -2.6 + (h + .5) / H * 5.9; return [Math.sin(a) * 11.4, a, Math.cos(a) * 11.4]; };
     function timeRing(Z, g) {
       const hh = hour(g), LL = KC / 2; if (!g.w.price) return hideC(Z, 7, 0, 0, 0);
-      for (let h = 0; h < H; h++) { const [x, a, z] = ringAt(h), p = g.w.price[h], ht = pH(g, p) * 1.95, now = h === hh, kn = g.known[7][h]; for (let k = 0; k < KC; k++) { const l = (k / 2) | 0, s = (k % 2 - .5) * .56, i = iC(7, h, k); if (!kn && l) { Z.hide(i, x, 0, z); continue; } Z.set(i, x + Math.cos(a) * s, .02 + (kn ? (l + .5) * ht / LL : 0), z - Math.sin(a) * s, .54, kn ? ht / LL * .96 : .06, now ? .75 : .42, kn ? pc(p) : DIM, now ? .7 : 0, h < NOW ? .5 : 1, a); } }
+      for (let h = 0; h < H; h++) { const [x, a, z] = ringAt(h), p = g.w.price[h], ht = pH(g, p) * 1.95, now = h === hh, kn = g.known[7][h]; for (let k = 0; k < KC; k++) { const l = (k / 2) | 0, s = (k % 2 - .5) * .56, i = iC(7, h, k); if (!kn && l) { Z.hide(i, x, 0, z); continue; } Z.set(i, x + Math.cos(a) * s, .02 + (kn ? (l + .5) * ht / LL : 0), z - Math.sin(a) * s, .54, kn ? ht / LL * .96 : .06, now ? .75 : .42, kn ? pc(p) : DIM, now ? .7 : 0, shade(h, .5), a); } }
     }
     // sun or moon at its real place; rain and snow only when the weather entity says so, and only for now
     function weatherGrains(Z, g, time, on) {
@@ -255,10 +255,12 @@
     const EL = [0, 1, 2, 3, 4, 6].filter(c => g0.series[c]);                   // the devices electricity runs through
     const elecPaths = (g, at0, hub, k = 1, o = {}) => { const v = power(g); return EL.map(c => swap(at0(c), hub, v[c], Math.abs(v[c]) < .02 ? 0 : Math.min(120, 3 + Math.abs(v[c]) * 15) * k, CC[c], { up: 1.1, v: .34, g: .9, s: .15, ...o })); };
     const roomLabel = (g, r, p, big) => ({ id: 'r' + r, p, a: ROOMS[r].name, b: deg(temp(g, r)), pick: { g: 'R', a: r }, big });
-    const hourMarks = (g, x, y, z) => [0, 6, 18, 24, 30, 36, 42].map(h => ({ id: 'h' + h, p: [x(h), y, z], a: clock(g, h), soft: 1 })).concat([{ id: 'hn', p: [x(g.tn - .5), y, z], a: L('nu', 'now') }]);
+    const SPAN = X.W ? ['de hele missie', 'the whole mission'] : ['48 uur', '48 hours'];
+    const MID = (H - 1) / 2, U = 24.96 / H;      // the middle of the window, and an hour in the city of the whole plan
+    const hourMarks = (g, x, y, z) => (X.W ? Array.from({ length: Math.ceil(H / 12) }, (_, i) => i * 12).filter(h => X.W.measured || Math.abs(h - g.tn) > 2.5) : [0, 6, 18, 24, 30, 36, 42]).map(h => ({ id: 'h' + h, p: [x(h), y, z], a: clock(g, h), soft: 1 })).concat(X.W && X.W.measured ? [] : [{ id: 'hn', p: [x(g.tn - .5), y, z], a: L('nu', 'now') }]);
     const defTip = (g, q) => {
       if (q.g === 'R') { const m = g.m, r = ROOMS[q.a], T = m.T[q.a][q.h], now = isNow(g) && q.h === hour(g); if (!m.kT[q.a][q.h]) return [`${r.name}, ${when(g, q.h)}`, L('geen meting', 'no reading')]; const w = m.P[q.a] && m.P[q.a][q.h]; return [`${r.name}, ${now ? L('nu', 'now') : when(g, q.h)}`, `${nl(now ? temp(g, q.a) : T)} °C` + (r.ctrl ? w ? `, ${L('ingesteld', 'set to')} ${nl(w)} °C` : '' : L(', niet geregeld', ', not controlled')), r.ctrl ? (m.dem[q.a][q.h] > .05 ? L('vraagt warmte', 'asks for heat') : L('warm genoeg', 'warm enough')) : '']; }
-      if (q.g === 'C' && g.series[q.a]) return [`${CAR[q.a]}, ${isNow(g) && q.h === hour(g) ? L('nu', 'now') : when(g, q.h)}`, carrierText(g, q.a, q.h), q.h < NOW ? L('gemeten', 'measured') : q.h > NOW ? L('gepland', 'planned') : ''];
+      if (q.g === 'C' && g.series[q.a]) return [`${CAR[q.a]}, ${isNow(g) && q.h === hour(g) ? L('nu', 'now') : when(g, q.h)}`, carrierText(g, q.a, q.h), q.h < X.NOW || X.W && X.W.measured ? L('gemeten', 'measured') : q.h > X.NOW ? L('gepland', 'planned') : ''];
     };
     const PAN = g => [...ROOMS.map((_, r) => ['R', r]), ...g.cars.map(c => ['C', c])];
     const norm = (g, c, h) => { const v = g.series[c][h]; return c === 5 ? clamp((v - 15) / 50, 0, 1) : c === 7 ? pH(g, v) : Math.abs(v) / g.mx[c]; };
@@ -266,7 +268,7 @@
 
     // ---------- the views
     const plat = {
-      id: 'plat', name: L('Plat', 'Flat'), sky: ['#2b6165', '#17393c'], text: L('Het gewone dashboard: elke kamer en elk apparaat als grafiek van 48 uur. Alles wat hierna komt is met dezelfde korrels gebouwd.', 'The ordinary dashboard: every room and device as a 48-hour chart. Everything after this is built from the same grains.'),
+      id: 'plat', name: L('Plat', 'Flat'), sky: ['#2b6165', '#17393c'], text: L(`Het gewone dashboard: elke kamer en elk apparaat als grafiek van ${SPAN[0]}. Alles wat hierna komt is met dezelfde korrels gebouwd.`, `The ordinary dashboard: every room and device as a chart of ${SPAN[1]}. Everything after this is built from the same grains.`),
       grid(g) { const n = PAN(g).length; const c = g.tall ? 2 : n < 4 ? n : Math.max(2, Math.ceil(Math.sqrt(n * .95))); return [c, Math.ceil(n / c)]; },
       cell(g, n) { const [c, r] = this.grid(g); return [(n % c - (c - 1) / 2) * 6.5, ((r - 1) / 2 - ((n / c) | 0)) * 3.85]; },
       top: 206, cam(g) { const [c, r] = this.grid(g), w = c * 3.25, h = r * 1.925; return { yaw: 0, pitch: 0, pts: box([-w, w, -h + .3, h + .1, 0, 0]) }; },
@@ -277,7 +279,7 @@
           for (let h = 0; h < H; h++) for (let k = 0; k < K; k++) {
             const x = cx - 2.8 + (h + .5) / H * 5.6, y = cy - 1.4 + (k + .5) / K * 2.8, now = h === hh; let on, col, ws = 0, neg = 0;
             if (room) { const T = m.T[a][h], l = tl(g, k, K); on = m.kT[a][h] && T >= l - sp / 2; ws = m.P[a] && Math.abs(l - m.P[a][h]) <= sp / 2; col = tc(T); } else { on = g.known[a][h] && norm(g, a, h) * K >= k + .5; col = cLit(g, a, h); neg = g.series[a][h] < 0; }
-            Z.set(room ? iR(a, h, k) : iC(a, h, k), x, y, .12 + (now && on ? .1 : 0), 5.6 / H * (on ? .92 : .25), 2.8 / K * (on ? .94 : .25), on ? .22 : .05, on ? col : ws ? WHITE : DIM, on ? (now ? .45 : .05) : ws ? .3 : 0, on && h < NOW ? .6 : on && neg ? .55 : 1);
+            Z.set(room ? iR(a, h, k) : iC(a, h, k), x, y, .12 + (now && on ? .1 : 0), 5.6 / H * (on ? .92 : .25), 2.8 / K * (on ? .94 : .25), on ? .22 : .05, on ? col : ws ? WHITE : DIM, on ? (now ? .45 : .05) : ws ? .3 : 0, on ? Math.min(shade(h, .6), neg ? .55 : 1) : 1);
           }
           const nx = Math.max(1, Math.round(Math.sqrt(per * 2))), nz = Math.floor(per / nx);
           for (let k = 0; k < per; k++) { const ix = k % nx, iz = (k / nx) | 0, i = BD + n * per + k; if (iz >= nz) Z.hide(i, cx, cy, 0); else Z.set(i, cx - 3 + (ix + .5) * 6 / nx, cy - 1.55 + (iz + .5) * 3.1 / nz, -.1, 6 / nx, 3.1 / nz, .16, PLATE2, 0, .8); }
@@ -341,26 +343,26 @@
           const room = kind === 'R', K = room ? KR : KC, LL0 = K / 2, big = any && g.sel.g === kind && g.sel.a === a, on = !any || big, z = big ? 9.6 : this.row(g, n), sc = 6.6 / (g.tr[1] - g.tr[0]);
           for (let h = 0; h < H; h++) { const kn = room ? m.kT[a][h] : g.known[a][h], v = room ? (m.T[a][h] - g.tr[0]) * sc : norm(g, a, h) * 6, ht = kn ? Math.max(.03, v * (big ? 1 : on ? (room ? .42 : .38) : .03)) : .03, now = h === hh, heat = room ? m.dem[a][h] * (m.hp && m.hp[h] > .06 ? 1 : 0) : 0, wy = room && m.P[a] ? (m.P[a][h] - g.tr[0]) * sc : -1, neg = !room && g.series[a][h] < 0;
             for (let k = 0; k < K; k++) { const l = (k / 2) | 0, i = room ? iR(a, h, k) : iC(a, h, k), top = l === LL0 - 1;
-              if (big && wy > 0 && top) { Z.set(i, (h - 23.5) * .52, wy + .02, z + (k % 2 - .5) * .4 + .1, .5, .05, .34, WHITE, .35); continue; }
-              const LL = big && wy > 0 ? LL0 - 1 : LL0; if (!kn && l) { Z.hide(i, (h - 23.5) * .52, 0, z); continue; } Z.set(i, (h - 23.5) * .52, .05 + (l + .5) * ht / (kn ? LL : 1), z + (k % 2 - .5) * .44, big ? .52 : .47, ht / (kn ? LL : 1) * .96, .42, !kn ? DIM : room ? tc(m.T[a][h]) : cLit(g, a, h), kn ? (now ? .4 : 0) + (heat > .05 && l >= LL - 3 ? heat * .5 : 0) : 0, (h < NOW ? .62 : 1) * (neg ? .55 : 1) * (on ? 1 : .55)); } }
+              if (big && wy > 0 && top) { Z.set(i, (h - MID) * U, wy + .02, z + (k % 2 - .5) * .4 + .1, U * .96, .05, .34, WHITE, .35); continue; }
+              const LL = big && wy > 0 ? LL0 - 1 : LL0; if (!kn && l) { Z.hide(i, (h - MID) * U, 0, z); continue; } Z.set(i, (h - MID) * U, .05 + (l + .5) * ht / (kn ? LL : 1), z + (k % 2 - .5) * .44, big ? U : U * .9, ht / (kn ? LL : 1) * .96, .42, !kn ? DIM : room ? tc(m.T[a][h]) : cLit(g, a, h), kn ? (now ? .4 : 0) + (heat > .05 && l >= LL - 3 ? heat * .5 : 0) : 0, shade(h, .62) * (neg ? .55 : 1) * (on ? 1 : .55)); } }
         });
-        const e = Math.max(5, -this.row(g, 0) + .9); plate(Z, -13, 13, -e, any ? 11.2 : e, -.08, u => bands(g, (u * 26 - .52) / .52));
+        const e = Math.max(5, -this.row(g, 0) + .9); plate(Z, -13, 13, -e, any ? 11.2 : e, -.08, u => bands(g, (u * 26 - (26 - H * U) / 2) / U));
       },
-      sheet(g) { const e = Math.max(5, -this.row(g, 0) + .9); return { p: [(g.t - 24) * .52, 1.8, g.sel ? 9.6 : 0], s: [.05, 3.6, g.sel ? 1.4 : e * 2], o: .14 }; },
+      sheet(g) { const e = Math.max(5, -this.row(g, 0) + .9); return { p: [(g.t - H / 2) * U, 1.8, g.sel ? 9.6 : 0], s: [.05, 3.6, g.sel ? 1.4 : e * 2], o: .14 }; },
       labels(g) {
-        if (g.sel) { const r = g.sel.g === 'R', sc = 6.6 / (g.tr[1] - g.tr[0]), ys = [14, 16, 18, 20, 22, 24, 26].filter(T => T > g.tr[0] && T < g.tr[1]); return [{ id: 'st', p: [-13, 7.1, 9.6], left: 1, big: 1, a: r ? ROOMS[g.sel.a].name : CAR[g.sel.a], b: r ? deg(temp(g, g.sel.a)) : carrierText(g, g.sel.a, hour(g)) }, ...hourMarks(g, h => (h - 23.5) * .52, -.5, 10.3), ...(r ? ys.map(T => ({ id: 'y' + T, p: [-13.1, (T - g.tr[0]) * sc, 9.6], a: T + '°', soft: 1 })) : [])]; }
-        return [...PAN(g).map(([k, a], n) => ({ id: 's' + n, p: [n % 2 ? -13.2 : 13.1, .2, this.row(g, n)], left: 1 - n % 2, right: n % 2, a: k === 'R' ? ROOMS[a].name : CAR[a], pick: { g: k, a } })), ...hourMarks(g, h => (h - 23.5) * .52, .2, Math.max(5, -this.row(g, 0) + 1.5))]; },
+        if (g.sel) { const r = g.sel.g === 'R', sc = 6.6 / (g.tr[1] - g.tr[0]), ys = [14, 16, 18, 20, 22, 24, 26].filter(T => T > g.tr[0] && T < g.tr[1]); return [{ id: 'st', p: [-13, 7.1, 9.6], left: 1, big: 1, a: r ? ROOMS[g.sel.a].name : CAR[g.sel.a], b: r ? deg(temp(g, g.sel.a)) : carrierText(g, g.sel.a, hour(g)) }, ...hourMarks(g, h => (h - MID) * U, -.5, 10.3), ...(r ? ys.map(T => ({ id: 'y' + T, p: [-13.1, (T - g.tr[0]) * sc, 9.6], a: T + '°', soft: 1 })) : [])]; }
+        return [...PAN(g).map(([k, a], n) => ({ id: 's' + n, p: [n % 2 ? -13.2 : 13.1, .2, this.row(g, n)], left: 1 - n % 2, right: n % 2, a: k === 'R' ? ROOMS[a].name : CAR[a], pick: { g: k, a } })), ...hourMarks(g, h => (h - MID) * U, .2, Math.max(5, -this.row(g, 0) + 1.5))]; },
     };
     const angle = c => -2.3 + EL.indexOf(c) / Math.max(1, EL.length) * PI2;
     const stroom = {
-      id: 'stroom', name: L('Stroom', 'Power'), left: 250, need: () => EL.length > 1, sky: ['#28595f', '#143338'], text: L('Elk apparaat draagt zijn eigen klok van 24 uur. De binnenste kroon loopt van 12 uur terug tot 12 uur vooruit, de buitenste is de dag erna. In het midden komt alles samen, met de stroomprijs eromheen.', 'Every device wears its own 24-hour clock. The inner crown runs from 12 hours ago to 12 hours ahead, the outer one is the day after. Everything meets in the middle, with the power price around it.'),
+      id: 'stroom', name: L('Stroom', 'Power'), left: 250, need: () => EL.length > 1, sky: ['#28595f', '#143338'], text: L('Elk apparaat draagt zijn eigen klok van 24 uur. ' + (X.W ? 'De binnenste kroon is de eerste dag, elke volgende dag ligt eromheen.' : 'De binnenste kroon loopt van 12 uur terug tot 12 uur vooruit, de buitenste is de dag erna.') + ' In het midden komt alles samen, met de stroomprijs eromheen.', 'Every device wears its own 24-hour clock. ' + (X.W ? 'The inner crown is the first day, every next day lies around it.' : 'The inner crown runs from 12 hours ago to 12 hours ahead, the outer one is the day after.') + ' Everything meets in the middle, with the power price around it.'),
       pos: c => { const a = angle(c); return [Math.sin(a) * 9.2, 0, Math.cos(a) * 9.2]; },
       cam(g) { return g.sel && g.sel.g === 'C' && EL.includes(g.sel.a) ? { yaw: angle(g.sel.a), pitch: .72, pts: box([-2.7, 2.7, 0, 2, -2.7, 2.7]).map(p => p.map((v, j) => v + this.pos(g.sel.a)[j])) } : { yaw: .25, pitch: .85, pts: circle(11.6, .4) }; },
       lay(g, Z) {
         rooms(Z, g, g.m, { S: .34, oy: .1 }); const hh = hour(g), LL = KC / 2;
         for (let c = 0; c < 8; c++) { if (!g.series[c] || c === 5) { hideC(Z, c, 0, 0, 0); continue; } const [px, , pz] = c === 7 ? [0, 0, 0] : this.pos(c);
-          for (let h = 0; h < H; h++) { const d = (hod(g, h) + .5) / 24 * PI2, lap = h < 24 ? 0 : 1, R = c === 7 ? (lap ? 4.9 : 4) : lap ? 2.3 : 1.55, ht = Math.max(.04, norm(g, c, h) * (c === 7 ? 1.5 : 1.7)), now = h === hh, w = R * PI2 / 24 * .9, kn = g.known[c][h];
-            for (let k = 0; k < KC; k++) { const l = (k / 2) | 0, i = iC(c, h, k), rr = R + (k % 2 - .5) * .3; if (!kn && l) { Z.hide(i, px, 0, pz); continue; } Z.set(i, px + Math.sin(d) * rr, .05 + (kn ? (l + .5) * ht / LL : 0), pz - Math.cos(d) * rr, w, kn ? ht / LL * .96 : .05, .28, !kn ? DIM : c === 7 ? pc(g.w.price[h]) : CC[c], now ? .7 : .04, (h < NOW ? .55 : 1) * (g.series[c][h] < 0 ? .6 : 1), -d); } } }
+          for (let h = 0; h < H; h++) { const d = (hod(g, h) + .5) / 24 * PI2, lap = Math.floor(h / 24), R = c === 7 ? (H > 48 ? 3.5 : 4) + lap * (H > 48 ? .85 : .9) : (H > 48 ? 1.2 : 1.55) + lap * (H > 48 ? .65 : .75), ht = Math.max(.04, norm(g, c, h) * (c === 7 ? 1.5 : 1.7)), now = h === hh, w = R * PI2 / 24 * .9, kn = g.known[c][h];
+            for (let k = 0; k < KC; k++) { const l = (k / 2) | 0, i = iC(c, h, k), rr = R + (k % 2 - .5) * .3; if (!kn && l) { Z.hide(i, px, 0, pz); continue; } Z.set(i, px + Math.sin(d) * rr, .05 + (kn ? (l + .5) * ht / LL : 0), pz - Math.cos(d) * rr, w, kn ? ht / LL * .96 : .05, .28, !kn ? DIM : c === 7 ? pc(g.w.price[h]) : CC[c], now ? .7 : .04, shade(h, .55) * (g.series[c][h] < 0 ? .6 : 1), -d); } } }
         const M = EL.length + 2, n1 = Math.floor(ND / M); for (let q = 0; q < M; q++) for (let k = 0; k < n1; k++) { const dev = q < EL.length, [px, , pz] = dev ? this.pos(EL[q]) : [0, 0, 0], a = k * 2.39996, f = Math.sqrt((k + .5) / n1), R = dev ? 2.75 * f : 5.5 * Math.sqrt((q - EL.length + (k + .5) / n1) / 2); Z.set(BD + q * n1 + k, px + Math.sin(a) * R, -.08, pz + Math.cos(a) * R, dev ? .22 : .3, .14, dev ? .22 : .3, dev ? PLATE : PLATE2, 0, .9, a); }
         for (let i = BD + n1 * M; i < BF; i++) Z.hide(i, 0, 0, 0);
       },
@@ -382,7 +384,7 @@
         for (let j = 0; j < D.n; j++) {
           const i = BC + j, inn = D.tin[j] <= t, gone = D.tout[j] <= t, fresh = Math.min(Math.abs(t - D.tin[j]), Math.abs(t - D.tout[j])) < .5 ? .55 : 0; let x, y, z, col, dim = 1, R, k, nn;
           if (inn && !gone) { R = SI.R * .96; nn = n; k = j % n; y = y0 + Math.max(0, j + .5 - out) / n * s; [x, z] = [0, SI.z]; col = D.src[j] === 1 ? CC[1] : pc(D.pin[j]); }
-          else { const w = inn ? 2 + D.dst[j] : D.src[j] === 1 ? 1 : 0, rk = inn ? D.rd[j] : D.rs[j] - come[D.src[j]]; [x, z] = PILE[w]; R = 1.8; nn = np; k = (inn ? D.rd[j] : D.rs[j]) % np; y = y0 + rk / np * s; col = inn ? pc(D.pout[j]) : w ? CC[1] : pc(D.pin[j]); dim = inn ? 1 : .72; g.pile[w] += D.q; if (inn && D.tout[j] >= NOW && num(D.pout[j])) g.worth += D.pout[j] * D.q; }
+          else { const w = inn ? 2 + D.dst[j] : D.src[j] === 1 ? 1 : 0, rk = inn ? D.rd[j] : D.rs[j] - come[D.src[j]]; [x, z] = PILE[w]; R = 1.8; nn = np; k = (inn ? D.rd[j] : D.rs[j]) % np; y = y0 + rk / np * s; col = inn ? pc(D.pout[j]) : w ? CC[1] : pc(D.pin[j]); dim = inn ? 1 : .72; g.pile[w] += D.q; if (inn && D.tout[j] >= X.NOW && num(D.pout[j])) g.worth += D.pout[j] * D.q; }
           const a = k * 2.39996, f = Math.sqrt((k + .5) / nn) * R; Z.set(i, x + Math.sin(a) * f, y, z + Math.cos(a) * f, s * .86, s * .8, s * .86, col, fresh, dim * (.9 + .14 * hash(j)), a);
         }
         for (let i = BC + D.n; i < BD; i++) Z.hide(i, 0, .2, SI.z);
@@ -430,7 +432,7 @@
       cam() { return { yaw: .35, pitch: .3, pts: [...circle(12.4, 1), ...box([-2, 2, this.topY() + 1, this.topY() + 1.6, -1, 1])] }; },
       lay(g, Z) {
         const m = g.m, hh = hour(g), spin = g.t / H * PI2;
-        for (let r = 0; r < NR; r++) { const [x, y, z] = this.pos(r), R = this.rad(r); for (let h = 0; h < H; h++) { const lo = (h + .5) / H * PI2 - spin + .35, u = m.hp && m.hp[h] > .06 ? m.dem[r][h] : 0, now = h === hh, kn = m.kT[r][h]; for (let k = 0; k < KR; k++) { const la = Math.asin(-1 + 2 * (k + .5) / KR), q = R * (1 + u * .2 * Math.cos(la)), w = q * Math.cos(la) * PI2 / H; Z.set(iR(r, h, k), x + Math.sin(lo) * Math.cos(la) * q, y + Math.sin(la) * q, z + Math.cos(lo) * Math.cos(la) * q, Math.max(.05, w), R * 2.9 / KR, .16, kn ? tc(m.T[r][h]) : DIM, now ? .55 : u * .25, h < NOW ? .6 : 1, lo); } } }
+        for (let r = 0; r < NR; r++) { const [x, y, z] = this.pos(r), R = this.rad(r); for (let h = 0; h < H; h++) { const lo = (h + .5) / H * PI2 - spin + .35, u = m.hp && m.hp[h] > .06 ? m.dem[r][h] : 0, now = h === hh, kn = m.kT[r][h]; for (let k = 0; k < KR; k++) { const la = Math.asin(-1 + 2 * (k + .5) / KR), q = R * (1 + u * .2 * Math.cos(la)), w = q * Math.cos(la) * PI2 / H; Z.set(iR(r, h, k), x + Math.sin(lo) * Math.cos(la) * q, y + Math.sin(la) * q, z + Math.cos(lo) * Math.cos(la) * q, Math.max(.05, w), R * 2.9 / KR, .16, kn ? tc(m.T[r][h]) : DIM, now ? .55 : u * .25, h < X.NOW ? .6 : 1, lo); } } }
         const e0 = i => i < 4 * NC ? BC + i : BC + i + NC, E1 = g.edges, tot = 7 * NC, per = E1.length ? Math.min(210, Math.floor(tot * .4 / E1.length / 3) * 3) : 0;   // everything but the heat pump: pipes and slabs
         E1.forEach((e, q) => { const A = this.pos(e.i), B = this.pos(e.j), th = .05 + Math.min(.25, e.ua / 120); for (let k = 0; k < per; k++) { const u = (Math.floor(k / 3) + .5) / (per / 3), a = k % 3 / 3 * PI2 + u * 7; Z.set(e0(q * per + k), A[0] + (B[0] - A[0]) * u + Math.cos(a) * th, A[1] + (B[1] - A[1]) * u + Math.sin(a) * th, A[2] + (B[2] - A[2]) * u, .06, .06, .06, CREAM, 0, .55); } });
         let o = E1.length * per; const nm = g.mass.length ? Math.floor((tot - o) / g.mass.length) : 0;
@@ -619,9 +621,9 @@
         if (two) { ax('x1', -9.6, L('goedkoper', 'cheaper')); ax('x2', -2.4, L('duurder', 'dearer')); ax('x3', 2.6, L('bespaart minder', 'saves less')); ax('x4', 9.4, L('bespaart meer', 'saves more')); } else { ax('x1', -9, L('goedkoper', 'cheaper')); ax('x2', 9, L('duurder', 'dearer')); } return Q; },
     };
     // ---------- the same house twice
-    const past0 = (g, m) => at(m.cum, Math.max(NOW, g.t));
+    const past0 = (g, m) => at(m.cum, X.W ? g.t : Math.max(X.NOW, g.t));
     const tweeling = {
-      id: 'tweeling', name: L('Tweeling', 'Twin'), need: g => g.hasBase, house: 1, text: L('Hetzelfde huis, hetzelfde weer. Links het plan van HeatMind, rechts wat het normale schema zou doen. Elke munt is een cent aan verwarming vanaf nu, elke laag een euro. Laat de tijd lopen.', 'The same house, the same weather. On the left HeatMind’s plan, on the right what the normal schedule would do. Every coin is a cent of heating from now on, every layer a hundred. Let time run.'),
+      id: 'tweeling', name: L('Tweeling', 'Twin'), need: g => g.hasBase, house: 1, text: L('Hetzelfde huis, hetzelfde weer. Links het plan van HeatMind, rechts wat het normale schema zou doen. ' + (X.W ? 'Elke munt is een cent aan verwarming sinds het begin, elke laag een euro.' : 'Elke munt is een cent aan verwarming vanaf nu, elke laag een euro. Laat de tijd lopen.') + '', 'The same house, the same weather. On the left HeatMind’s plan, on the right what the normal schedule would do. ' + (X.W ? 'Every coin is a cent of heating since the start, every layer a hundred.' : 'Every coin is a cent of heating from now on, every layer a hundred. Let time run.') + ''),
       top: 206, cam: () => ({ yaw: 0, pitch: .36, pts: [...box([-11, 11, 0, TOP * .74 + 2.4, -4, -1]), ...box([-12, 12, 0, .2, 0, 7])] }),
       lay(g, Z) {
         [[g.m, -6.6, 0], [g.base, 6.6, 1]].forEach(([m, ox, half]) => { rooms(Z, g, m, { S: .74, ox, oz: -1.5, half, e: .16 }); shell(Z, g, { S: .74, ox, oz: -1.5, half, e: .3 }); });
@@ -664,17 +666,17 @@
           const i = iR(a, h, k);
           if (a !== r) { const [x, y, z] = this.nb(g, a), v = 1 - 2 * (h * KR + k + .5) / (H * KR), s = Math.sqrt(1 - v * v), f = (h * KR + k) * 2.39996, R = .55; Z.set(i, x + Math.cos(f) * s * R, y + v * R, z + Math.sin(f) * s * R, .085, .085, .085, tc(temp(g, a)), .06); continue; }
           const T = m.T[r][h], l = tl(g, k, KR), on = m.kT[r][h] && T >= l - st / 2, ws = m.P[r] && Math.abs(l - m.P[r][h]) <= st / 2, bd = !ws && m.lo[r] && m.lo[r][h] !== null && Math.abs(l - m.lo[r][h]) <= st / 2, now = h === hh;
-          Z.set(i, (h - 23.5) * W / H, .2 + (k + .5) / KR * HT, -2.6 + (now ? .14 : 0) + (ws || bd ? .16 : 0), W / H * (on || ws || bd ? .93 : .16), HT / KR * (ws || bd ? .3 : on ? .95 : .16), on ? .3 : .06, ws ? WHITE : bd ? AMBER : on ? tc(T) : DIM, ws ? .4 : bd ? .1 : on ? (now ? .5 : .04) : 0, on && !ws && h < NOW ? .6 : 1);
+          Z.set(i, (h - MID) * W / H, .2 + (k + .5) / KR * HT, -2.6 + (now ? .14 : 0) + (ws || bd ? .16 : 0), W / H * (on || ws || bd ? .93 : .16), HT / KR * (ws || bd ? .3 : on ? .95 : .16), on ? .3 : .06, ws ? WHITE : bd ? AMBER : on ? tc(T) : DIM, ws ? .4 : bd ? .1 : on ? (now ? .5 : .04) : 0, on && !ws ? shade(h, .6) : 1);
         }
         const LN1 = this.lanes(g);
-        for (let c = 0; c < 8; c++) { const q = LN1.indexOf(c); for (let h = 0; h < H; h++) for (let k = 0; k < KC; k++) { const i = iC(c, h, k), x = (h - 23.5) * W / H, j = (k / 2) | 0; if (q < 0 || !g.known[c][h] && j) { Z.hide(i, x, .1, 5); continue; } const kn = g.known[c][h], ht = kn ? Math.max(.03, norm(g, c, h) * 1.5) : .03, LL = KC / 2; Z.set(i, x, .04 + (kn ? (j + .5) * ht / LL : 0), -.6 + q * 1.9 + (k % 2 - .5) * .5, W / H * .92, kn ? ht / LL * .96 : .04, .47, kn ? cLit(g, c, h) : DIM, h === hh ? .55 : .04, h < NOW ? .55 : 1); } }
+        for (let c = 0; c < 8; c++) { const q = LN1.indexOf(c); for (let h = 0; h < H; h++) for (let k = 0; k < KC; k++) { const i = iC(c, h, k), x = (h - MID) * W / H, j = (k / 2) | 0; if (q < 0 || !g.known[c][h] && j) { Z.hide(i, x, .1, 5); continue; } const kn = g.known[c][h], ht = kn ? Math.max(.03, norm(g, c, h) * 1.5) : .03, LL = KC / 2; Z.set(i, x, .04 + (kn ? (j + .5) * ht / LL : 0), -.6 + q * 1.9 + (k % 2 - .5) * .5, W / H * .92, kn ? ht / LL * .96 : .04, .47, kn ? cLit(g, c, h) : DIM, h === hh ? .55 : .04, h < X.NOW ? .55 : 1); } }
         plate(Z, -W / 2 - .3, W / 2 + .3, -3, 4.4, -.08, u => bands(g, (u * (W + .6) - .3) / W * H));
       },
       paths(g) { const r = g.sel.a, P = [], T = temp(g, r); for (const e of g.edges) if (e.i === r || e.j === r) { const o = e.i === r ? e.j : e.i, x = flowAB(g, e) * (e.i === o ? 1 : -1), p = this.nb(g, o), s = Math.sign(p[0]) || 1; P.push(swap(p, g.tall ? [p[0] * .8, 5.6, -2.3] : [s * 7.6, 1.2, -2.2], x, 8 + Math.min(90, Math.abs(x) * 1.2), tc(Math.max(T, temp(g, o)) + .5), { up: .7, w: .25, s: .15 })); } return P; },
-      sheet: g => ({ p: [(g.t - 24) * 16 / H, 1.1, .9], s: [.05, 2.2, 6.6], o: .2 }),
+      sheet: g => ({ p: [(g.t - H / 2) * 16 / H, 1.1, .9], s: [.05, 2.2, 6.6], o: .2 }),
       labels(g) { const r = g.sel.a, m = g.m, h = hour(g), W = 16, [lo, hi] = g.tr; return [{ id: 'kt', p: g.tall ? [-8.1, 6.4, -2.6] : [-8.1, 6.7, -2.6], left: 1, big: 1, a: ROOMS[r].name, b: deg(temp(g, r)) + 'C' }, ...ROOMS.map((q, o) => { if (o === r) return null; const e = g.edges.find(e => e.i === o && e.j === r || e.j === o && e.i === r), x = e ? flowAB(g, e) * (e.i === o ? 1 : -1) : 0; return { id: 'kn' + o, p: this.nb(g, o).map((v, i) => i === 1 ? v - .75 : v), a: q.name, b: g.tall ? '' : e && Math.abs(x) >= 1 ? (x >= 0 ? L('geeft ', 'gives ') : L('krijgt ', 'gets ')) + watt(Math.abs(x) / 1000) : deg(temp(g, o)), pick: { g: 'R', a: o }, soft: 1 }; }).filter(Boolean),
         ...this.lanes(g).map((c, q) => ({ id: 'k' + c, p: [g.tall ? 4 : 8.6, g.tall ? .9 : .3, -.6 + q * 1.9], left: 1, a: CAR[c], b: c === 7 ? eur(g.w.price[h]) : carrierText(g, c, h).split(', ')[0] })),
-        ...[14, 18, 22, 26].filter(q => q > lo && q < hi).map(q => ({ id: 'ky' + q, p: [-8.5, .2 + (q - lo) / (hi - lo) * 5.6, -2.6], a: q + '°', soft: 1 })), ...hourMarks(g, q => (q - 23.5) * W / H, -.1, 4.9)]; },
+        ...[14, 18, 22, 26].filter(q => q > lo && q < hi).map(q => ({ id: 'ky' + q, p: [-8.5, .2 + (q - lo) / (hi - lo) * 5.6, -2.6], a: q + '°', soft: 1 })), ...hourMarks(g, q => (q - MID) * W / H, -.1, 4.9)]; },
     };
     function cube(Z) { const s = Math.ceil(Math.cbrt(N)); for (let i = 0; i < N; i++) { const x = i % s, z = ((i / s) | 0) % s, y = (i / s / s) | 0, q = 7 / s; Z.set(i, (x - s / 2 + .5) * q, (y - s / 2 + .5) * q + 1, (z - s / 2 + .5) * q, q * .94, q * .94, q * .94, i < BC ? tc(16 + 6 * hash((i / KR / H) | 0)) : CREAM, 0, .9); } }
     const ALL = [huis, plat, tijd, stroom, accu, warmte, energie, week, keuzes, tweeling, leren];

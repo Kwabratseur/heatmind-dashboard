@@ -1,9 +1,12 @@
 // Diorama: from HeatMind's published data (mpc.json, live.json) to the model the 3D views draw.
 // Nothing is made up here: a value HeatMind does not have stays unknown (known = 0) and is drawn as empty.
-// Units: °C, kW, kWh, currency. The window is 48 hours; index NOW is the current clock hour.
+// Units: °C, kW, kWh, currency. The window is 48 hours; index NOW is the current clock hour, the 13th of them.
+// With "window": { t0, hours, measured } in mpc.json it is another one, that stays where it is while NOW moves through it (the game:
+// a whole mission). measured: it is over, nothing in it is a plan. Its length is that of the first picture and does not change.
 (function () {
-  const X = window.HM_DIO = window.HM_DIO || {}, H = 48, NOW = 12, HR = 3600;
-  X.H = H; X.NOW = NOW;
+  const X = window.HM_DIO = window.HM_DIO || {}, HR = 3600; let H = 48, NOW = 12, W = null;
+  X.H = H; X.NOW = NOW; X.W = null;
+  X.shade = (h, v) => (W ? h > NOW && !W.measured : h < NOW) ? v : 1;      // the plan is in the light; in a window of its own that is what was measured
   X.C = { grid: 0, pv: 1, bat: 2, ev: 3, hp: 4, tank: 5, rest: 6, price: 7 };
   const num = v => typeof v === "number" && isFinite(v);
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -75,8 +78,10 @@
 
   // ---------- mpc.json + live.json -> model
   X.build = function (D, live) {
-    const g = { D, live }, step = D.step_s || 900, tn = D.t_now, T0 = Math.floor(tn / HR) * HR - NOW * HR, P = D.past || {}, F = D.future || {};
-    g.T0 = T0; g.tn = NOW + (tn % HR) / HR; g.generated = D.generated;
+    if (D.window && !W) H = X.H = Math.max(24, Math.min(168, Math.round(D.window.hours)));
+    const step = D.step_s || 900, tn = D.t_now; W = X.W = D.window || W; if (W) NOW = X.NOW = clamp(Math.floor((tn - W.t0) / HR), 0, H - 1);
+    const g = { D, live }, T0 = W ? W.t0 : Math.floor(tn / HR) * HR - NOW * HR, P = D.past || {}, F = D.future || {};
+    g.T0 = T0; g.tn = Math.min(H - .01, NOW + (tn % HR) / HR); g.generated = D.generated;
     const pt = i => D.t_past0 + i * step, ft = j => tn + j * step, near = Math.max(step, 1200);
     // mean per hour of what is known in that hour; the past counts up to now, the plan from now on
     const mean = (past, fut, k = 1) => {
@@ -135,7 +140,7 @@
     });
 
     // devices, all per hour in kW (tank in °C, battery content in kWh)
-    const eh = (D.energy || {}).hist || {}, hist = key => { if (!eh.t || !eh[key]) return null; const s = new Float64Array(H + 1), n = new Uint32Array(H + 1); eh.t.forEach((t, i) => { const h = Math.floor((t - T0) / HR); if (h >= 0 && h < NOW && num(eh[key][i])) { s[h] += eh[key][i] / 1000; n[h]++; } }); return Array.from(s, (v, h) => n[h] ? v / n[h] : null); };
+    const eh = (D.energy || {}).hist || {}, hist = key => { if (!eh.t || !eh[key]) return null; const s = new Float64Array(H + 1), n = new Uint32Array(H + 1); eh.t.forEach((t, i) => { const h = Math.floor((t - T0) / HR); if (h >= 0 && (W ? h < H : h < NOW) && num(eh[key][i])) { s[h] += eh[key][i] / 1000; n[h]++; } }); return Array.from(s, (v, h) => n[h] ? v / n[h] : null); };
     const some = (s, min = .02) => s && s.v.some((x, h) => s.k[h] && Math.abs(x) > min) ? s : null;
     const caps = (D.level || {}).caps || {}, hp = mean(P.P, F.P, .001), hb = mean(P.P, F.P_base, .001), cop = mean(P.cop, F.cop), pv = caps.pv ? mix(known(mean(P.pv, F.pv, .001)), hist("solar")) : some(mean(P.pv, F.pv, .001));
     const evp = mean(P.ev, F.ev_plan, .001), ev = D.ev_charge || caps.ev ? evp : some(evp), tank = sample(P.tank, F.tank), K = { };
@@ -144,18 +149,18 @@
     b.hp = hb ? hb.v : m.hp; m.heat = m.hp && m.hp.map((p, h) => p * (m.cop ? m.cop[h] : 1)); b.heat = b.hp && b.hp.map((p, h) => p * (m.cop ? m.cop[h] : 1));
     const obt = (D.outlook || {}).t0, hpH = ((D.outlook || {}).P || {}).p50 ? hourly(D.outlook.P.p50, obt, 0, .001) : null, loadH = ob.load_h ? hourly(ob.load_h, obt, 0, .001) : null, dhwH = ob.dhw_h ? hourly(ob.dhw_h, obt, 0, .001) : null, evH = ob.ev_h ? hourly(ob.ev_h, obt, 0, .001) : null, prof = ((D.house_load || {}).profile_w || []);
     const restF = loadH ? loadH.map((x, h) => h < NOW || x === null ? null : Math.max(0, x - (hpH ? hpH[h] || 0 : m.hp ? m.hp[h] : 0) - (dhwH ? dhwH[h] || 0 : 0) - (evH ? evH[h] || 0 : 0))) : prof.some(num) ? Array.from({ length: H + 1 }, (_, h) => h < NOW ? null : num(prof[new Date((T0 + h * HR) * 1000).getHours()]) ? prof[new Date((T0 + h * HR) * 1000).getHours()] / 1000 : null) : null;
-    put("rest", mix(hist("rest"), restF));
+    put("rest", mix(hist("rest"), W && W.measured ? null : restF));
     g.cap = num(bp0.cap_kwh) ? bp0.cap_kwh : num(ob.cap_kwh) ? ob.cap_kwh : num(D.battery_kwh) && D.battery_kwh > 0 ? D.battery_kwh : 0;
     if (g.cap > 0 && (bp || (P.bat_soc || []).some(num))) {
       const socP = known(sample((P.bat_soc || []).map(x => num(x) ? x / 100 * g.cap : null), null)) || [], cur = num(nv.bat_soc) ? nv.bat_soc / 100 * g.cap : num(bp0.soc_kwh) ? bp0.soc_kwh : null;
-      const plan = bp ? hourly(bp.soc_kwh, bp.t0, 1) : []; for (let h = 0; h <= NOW; h++) if (plan.length) plan[h] = null;      // soc_kwh[i] = content at the end of hour i
-      const a = socP.length ? socP.map((x, h) => h <= NOW ? x : null) : new Array(H + 1).fill(null); if (!num(a[NOW])) a[NOW] = cur;
+      const plan = bp ? hourly(bp.soc_kwh, bp.t0, 1) : []; for (let h = 0; h <= (W && W.measured ? H : NOW); h++) if (plan.length) plan[h] = null;      // soc_kwh[i] = content at the end of hour i
+      const a = socP.length ? socP.map((x, h) => W || h <= NOW ? x : null) : new Array(H + 1).fill(null); if (!num(a[NOW])) a[NOW] = cur;
       put("soc", mix(a, plan)); g.now.soc = cur;
     } else put("soc", null);
     m.bat = m.soc && m.soc.map((x, h) => h < H ? m.soc[h + 1] - x : 0);
     g.w.sell = bp && bp.sell_h ? (mix(hourly(bp.sell_h, bp.t0)) || {}).v : null;
-    const gridF = bp && bp.grid_w ? hourly(bp.grid_w, bp.t0, 0, .001).map((x, h) => h < NOW ? null : x) : m.rest ? Array.from({ length: H + 1 }, (_, h) => h < NOW ? null : m.rest[h] + (m.hp ? m.hp[h] : 0) + (m.ev ? m.ev[h] : 0) - (m.pv ? m.pv[h] : 0)) : null;
-    put("grid", mix(hist("grid"), gridF)); g.K = K; K.bat = K.soc; K.price = g.w.kPrice;
+    const gridF = bp && bp.grid_w ? hourly(bp.grid_w, bp.t0, 0, .001).map((x, h) => h < NOW ? null : x === null && W && m.rest ? m.rest[h] + (m.hp ? m.hp[h] : 0) + (m.ev ? m.ev[h] : 0) - (m.pv ? m.pv[h] : 0) : x) : m.rest ? Array.from({ length: H + 1 }, (_, h) => h < NOW ? null : m.rest[h] + (m.hp ? m.hp[h] : 0) + (m.ev ? m.ev[h] : 0) - (m.pv ? m.pv[h] : 0)) : null;
+    put("grid", mix(hist("grid"), W && W.measured ? null : gridF)); g.K = K; K.bat = K.soc; K.price = g.w.kPrice;
     const pvx = m.pv ? Math.max(...m.pv) : 0; g.w.sun = m.pv && pvx > .02 ? m.pv.map(x => clamp(x / pvx, 0, 1)) : null;
 
     // the sun through the windows: watts of heat per room for every kW the panels give (what HeatMind learned)
@@ -165,7 +170,8 @@
 
     // money for heating from now on, with HeatMind and with the normal schedule
     const cum = a => { const c = new Array(H + 1).fill(0); let s = 0, j = 0; for (let h = NOW; h <= H; h++) { while (a && j < a.length && ft(j) < T0 + h * HR) { if (num(a[j])) s += a[j] / 1000 * step / HR * (num((F.price || [])[j]) ? F.price[j] : num(nv.price) ? nv.price : 0); j++; } c[h] = s; } return c; };
-    m.cum = cum(F.P); b.cum = cum((F.P_base || []).some(num) ? F.P_base : F.P); g.hasBase = (F.P_base || []).some(num);
+    const whole = s => { const c = new Array(H + 1).fill(0); for (let h = 0; h < H; h++) c[h + 1] = c[h] + (s && s.k[h] && g.w.price ? s.v[h] * g.w.price[h] : 0); return c; };      // a window of its own counts from its start
+    if (W) { m.cum = whole(hp); b.cum = whole(mean(P.P_base, F.P_base, .001) || hp); } else { m.cum = cum(F.P); b.cum = cum((F.P_base || []).some(num) ? F.P_base : F.P); } g.hasBase = (F.P_base || []).some(num) || !!(W && (P.P_base || []).some(num));
 
     // which devices exist, and their scale
     const C = X.C; g.series = [m.grid, m.pv, m.bat, m.ev, m.hp, m.tank, m.rest, g.w.price]; g.known = [K.grid, K.pv, K.soc, K.ev, K.hp, K.tank, K.rest, K.price];

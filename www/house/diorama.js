@@ -48,7 +48,7 @@
   const take = (d, l) => { D = d; Object.assign(g, X.build(d, l)); };
   take(D, live); g.t = g.tn; let follow = true;                      // follow: the clock stands on now and moves with it
   const shape = () => JSON.stringify(g.rooms.map(r => [r.id, r.name, r.fl])) + g.cars, shape0 = shape();
-  const V = X.views(E, g, small, L, TR), { nl, eur, watt, deg, clock, when, hour, isNow, temp } = V, ROOMS = g.rooms, H = X.H, NOW = X.NOW; X.ledger(g, V.NC);
+  const V = X.views(E, g, small, L, TR), { nl, eur, watt, deg, clock, when, hour, isNow, temp } = V, ROOMS = g.rooms, H = X.H; X.ledger(g, V.NC);
   { const k = store.get('hm_dio_energy'); if (V.energie.KINDS[k]) V.energie.kind = k; }
   const VIEWS = V.ALL.filter(v => (!v.need || v.need(g)) && (!BOARD || !BOARD.views || v.id === 'huis' || BOARD.views.includes(v.id))), HUIS = VIEWS.find(v => v.id === 'huis'), Z = new E.Swarm(V.N); stage.scene.add(Z.mesh);
   let view = HUIS, playing = false, dirty = true, tour = 0;
@@ -124,7 +124,7 @@
     if (cur() === V.kamer) return `${pre}: ${V.kamer.why(g, h)}`;
     if (now && b.backup && b.backup.active) return `${pre}: ${L('stroomstoring, het huis draait op de accu', 'power cut, the house runs on the battery')}${num(b.backup.hours_left) ? `, ${L('nog ongeveer', 'about')} ${nl(b.backup.hours_left, 0)} ${L('uur', 'hours left')}` : ''}.`;
     if (now && D.reason) return `${pre}: ${TR(String(D.reason))}`;
-    const parts = [], bat = -P[2], why = g.bw && h >= NOW ? V.accu.why(g, h) : '';
+    const parts = [], bat = -P[2], why = g.bw && h >= X.NOW ? V.accu.why(g, h) : '';
     if (view.id === 'energie') { const w = V.energie.why(g); if (w) return `${pre}: ${w}.`; }
     if (view.id === 'accu') return `${pre}: ${why || (bat > .03 ? L('laadt ', 'charging ') + watt(bat) : bat < -.03 ? L('levert ', 'supplying ') + watt(-bat) : L('de accu rust', 'the battery rests'))}.`;
     if (P[3] < -.1) parts.push(`${L('de auto laadt met', 'the car charges at')} ${watt(-P[3])}`);
@@ -214,7 +214,7 @@
   // ---------- timeline
   function timeline() {
     const c = $('lijndoek'), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1; if (!w) return; c.width = w * r; c.height = h * r; const x = c.getContext('2d'); x.scale(r, r); x.clearRect(0, 0, w, h); const b = w / H, S = g.w.price || (g.m.hp && g.m.hp.slice(0, H)), mx = S ? Math.max(.05, ...S.slice(0, H)) : 1;
-    if (S) for (let i = 0; i < H; i++) { const p = Math.max(1.5, S[i] / mx * (h - 17)); x.globalAlpha = i < NOW ? .45 : 1; x.fillStyle = g.w.price ? V.priceHex(S[i]) : V.HX[4]; if (g.w.price && !g.known[7][i]) { x.globalAlpha = .2; } x.beginPath(); x.roundRect(i * b + 1, h - 15 - p, Math.max(1, b - 2), p, 2); x.fill(); }
+    if (S) for (let i = 0; i < H; i++) { const p = Math.max(1.5, S[i] / mx * (h - 17)); x.globalAlpha = X.shade(i, .45); x.fillStyle = g.w.price ? V.priceHex(S[i]) : V.HX[4]; if (g.w.price && !g.known[7][i]) { x.globalAlpha = .2; } x.beginPath(); x.roundRect(i * b + 1, h - 15 - p, Math.max(1, b - 2), p, 2); x.fill(); }
     x.globalAlpha = 1; x.fillStyle = '#b9cbc6'; x.font = '500 13px Figtree,system-ui,sans-serif'; x.textAlign = 'center'; const few = w < 420, nx = g.tn * b; for (const i of few ? [22, 32, 42] : [2, 6, 18, 24, 30, 36, 42]) if (Math.abs(i * b - nx) > 44) x.fillText(few ? clock(g, i).slice(0, 2) : clock(g, i), i * b, h - 1); x.fillText(L('nu', 'now'), nx, h - 1);
     const tx = g.t * b; x.fillStyle = '#f8f0e2'; x.fillRect(tx - 1.5, 0, 3, h - 14); x.beginPath(); x.arc(tx, 5, 5, 0, 7); x.fill();
   }
@@ -330,7 +330,7 @@
   let prev = performance.now(), why = '', wt = 0, raf = 0, skip = 0;
   function tick(now, fixed) {
     const real = now - prev, dt = fixed || Math.min(.1, real / 1000); prev = now; g.time += dt; idle += fixed || Math.min(2, real / 1000); const v = cur();
-    if (playing) { const t = g.t + dt * 1.9; if (t >= H - .02) { if (tour) setT(NOW); else toNow(); } else setT(t); }
+    if (playing) { const t = g.t + dt * 1.9; if (t >= H - .02) { if (tour) setT(X.NOW); else toNow(); } else setT(t); }
     if (v.id === 'huis' && V.facing(g, stage.rig.x[0])) dirty = true;
     if (dirty || v.live && !calm) layout();
     V.streams(Z, v.paths ? v.paths(g) : [], g.time, calm); V.weatherGrains(Z, g, g.time, !!v.house); if (v.id === 'huis') V.fan(Z, g, dt);
@@ -357,7 +357,7 @@
   const weather = () => { const h = hass(), w = h && h.states && Object.keys(h.states).find(k => k.startsWith('weather.')); g.sky = w ? h.states[w].state : ''; };
   async function poll() {
     if (document.hidden) return; const l = await get('live.json'); if (l) { live = l; X.live(g, l); }
-    const before = g.tn; g.tn = clamp((Date.now() / 1000 - g.T0) / 3600, NOW, NOW + .999); weather();
+    const before = g.tn; g.tn = clamp((Date.now() / 1000 - g.T0) / 3600, X.NOW, X.NOW + .999); weather();
     if (l && (l.t || 0) >= (D.t_now || 0) + 840 || asked || ++polls % 6 === 0) { const d = await get('mpc.json'); if (d && d.generated !== D.generated && d.zones && d.zones.length) { const p = g.pick; take(d, live); g.pick = -1; if (shape() !== shape0) return location.reload(); V.setPrices(g.pr); X.ledger(g, V.NC); note = asked ? L('Het nieuwe plan is binnen.', 'The new plan is in.') : ''; if (asked) setTimeout(() => { note = ''; stand(); }, 8000); asked = 0; if (p >= 0) { barKey = ''; bar(); } if (follow) g.t = g.tn; timeline(); } }
     if (follow && !playing) { g.t = g.tn; $('klok').textContent = clock(g, g.t); if (Math.abs(before - g.tn) > .01) timeline(); } dirty = true; panel(); stand();
   }
