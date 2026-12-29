@@ -4,9 +4,9 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
-
-## Unreleased (branch `game`)
-- The Diorama can be the board of a page around it: `window.HM_BOARD` there chooses the views, says what they show, and fills the panel and the place of the time bar. Used by the game in HeatMind Lab; without it nothing changes.
+## v1.27.0
+Preparation for a game around the Diorama, a package of its own (heatmind-game). In Home Assistant nothing changes.
+- The Diorama can be the board of a page around it: `window.HM_BOARD` there chooses the views, says what they show, and fills the panel and the place of the time bar. Used by the game; without it nothing changes.
 - The Diorama can show another window than 12 hours back and 36 ahead: `"window": {"t0", "hours", "measured"}` in mpc.json. It stays where it is while the time moves through it, so what is measured grows from left to right. Used by the game for a whole mission; without it nothing changes. The *Learning* view names the first and last hour of such a window.
 
 ## v1.26.1
