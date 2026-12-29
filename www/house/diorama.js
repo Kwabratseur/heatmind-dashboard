@@ -9,6 +9,10 @@
   if (lang !== 'nl' && lang !== 'en') lang = ((hass() || {}).language || navigator.language || 'nl').toLowerCase().startsWith('nl') ? 'nl' : 'en';
   const L = (nl, en) => lang === 'nl' ? nl : en; document.documentElement.lang = lang;
   let I18 = window.HM_I18N, mk = window.HM_makeTr; try { I18 = I18 || parent.HM_I18N; mk = mk || parent.HM_makeTr; } catch (e) { /* other origin */ }
+  // A page around the Diorama can use it as a board: window.HM_BOARD there says which views there are ({ views: [ids] }), what
+  // the page is called ({ title }), says something else about a view ({ text(id) }) and fills the panel or the place of the time bar
+  // itself ({ panel(element), time(element) }, once). Without it nothing changes.
+  let BOARD = null; try { BOARD = parent !== window && parent.HM_BOARD || null; } catch (e) { /* other origin */ }
   const TR = lang === 'nl' || !I18 || !mk ? s => s : mk(I18.P, I18.TPL);        // texts that come from the integration
   X.cur = () => { const c = ((hass() || {}).config || {}).currency || 'EUR'; if (X._cc !== c) { X._cc = c; try { X._cs = new Intl.NumberFormat(L('nl-NL', 'en-GB'), { style: 'currency', currency: c }).format(0).replace(/[\d\s.,-]/g, '') || c; } catch (e) { X._cs = c + ' '; } } return X._cs; };
   X.place = () => { const c = (hass() || {}).config || {}; return { lat: num(c.latitude) ? clamp(c.latitude, -66, 66) : 52, lon: num(c.longitude) ? c.longitude : 5 }; };
@@ -44,9 +48,9 @@
   const take = (d, l) => { D = d; Object.assign(g, X.build(d, l)); };
   take(D, live); g.t = g.tn; let follow = true;                      // follow: the clock stands on now and moves with it
   const shape = () => JSON.stringify(g.rooms.map(r => [r.id, r.name, r.fl])) + g.cars, shape0 = shape();
-  const V = X.views(E, g, small, L, TR), { nl, eur, watt, deg, clock, when, hour, isNow, temp } = V, ROOMS = g.rooms, H = X.H, NOW = X.NOW; X.ledger(g, V.NC);
+  const V = X.views(E, g, small, L, TR), { nl, eur, watt, deg, clock, when, hour, isNow, temp } = V, ROOMS = g.rooms, H = X.H; X.ledger(g, V.NC);
   { const k = store.get('hm_dio_energy'); if (V.energie.KINDS[k]) V.energie.kind = k; }
-  const VIEWS = V.ALL.filter(v => !v.need || v.need(g)), HUIS = VIEWS.find(v => v.id === 'huis'), Z = new E.Swarm(V.N); stage.scene.add(Z.mesh);
+  const VIEWS = V.ALL.filter(v => (!v.need || v.need(g)) && (!BOARD || !BOARD.views || v.id === 'huis' || BOARD.views.includes(v.id))), HUIS = VIEWS.find(v => v.id === 'huis'), Z = new E.Swarm(V.N); stage.scene.add(Z.mesh);
   let view = HUIS, playing = false, dirty = true, tour = 0;
   const cur = () => g.kamer && g.sel && g.sel.g === 'R' ? V.kamer : view;
 
@@ -120,7 +124,7 @@
     if (cur() === V.kamer) return `${pre}: ${V.kamer.why(g, h)}`;
     if (now && b.backup && b.backup.active) return `${pre}: ${L('stroomstoring, het huis draait op de accu', 'power cut, the house runs on the battery')}${num(b.backup.hours_left) ? `, ${L('nog ongeveer', 'about')} ${nl(b.backup.hours_left, 0)} ${L('uur', 'hours left')}` : ''}.`;
     if (now && D.reason) return `${pre}: ${TR(String(D.reason))}`;
-    const parts = [], bat = -P[2], why = g.bw && h >= NOW ? V.accu.why(g, h) : '';
+    const parts = [], bat = -P[2], why = g.bw && h >= X.NOW ? V.accu.why(g, h) : '';
     if (view.id === 'energie') { const w = V.energie.why(g); if (w) return `${pre}: ${w}.`; }
     if (view.id === 'accu') return `${pre}: ${why || (bat > .03 ? L('laadt ', 'charging ') + watt(bat) : bat < -.03 ? L('levert ', 'supplying ') + watt(-bat) : L('de accu rust', 'the battery rests'))}.`;
     if (P[3] < -.1) parts.push(`${L('de auto laadt met', 'the car charges at')} ${watt(-P[3])}`);
@@ -166,7 +170,10 @@
     p.replaceChildren(el('b', { text: on ? L('HeatMind regelt.', 'HeatMind is in control.') : L('HeatMind kijkt mee, maar stuurt niet.', 'HeatMind is watching, not controlling.') }), ' ' + (note || `${L('Plan van', 'Plan of')} ${new Date(D.t_now * 1000).toLocaleTimeString(L('nl-NL', 'en-GB'), { hour: '2-digit', minute: '2-digit' })}${age > 3600 ? `, ${L('ouder dan een uur', 'more than an hour old')}` : ''}.`));
   }
   let panelKey = '';
+  if (BOARD && BOARD.title) document.querySelector('h1').textContent = BOARD.title;
+  if (BOARD && BOARD.time) { const own = el('div', { id: 'bordtijd' }); $('tijdbalk').style.display = 'none'; $('tijdbalk').after(own); BOARD.time(own); }
   function panel(force) {
+    if (BOARD && BOARD.panel) { if (!panelKey) { panelKey = 'board'; $('paneel').replaceChildren(); BOARD.panel($('paneel')); } return; }
     const P = $('paneel'), b = (D.battery || {}).cap_kwh ? D.battery : null, k = D.kpi || {}, hrs = Math.round((D.n_future || 0) * (D.step_s || 900) / 3600), v = cur(), ev = D.ev_charge, bv = (b || {}).value || {}, L1 = D.learning || {};
     const key = JSON.stringify([v.id, g.generated, g.now.T, [D.toggle, EN.profile, EN.offset, AHEAD, EV.mode, EV.target, BE.mode, BE.control, BE.safety].map(val), ROOMS.map(r => val(pref(r.id))), g.lr]); if (!force && key === panelKey || P.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return; panelKey = key;
     const act = document.activeElement, fa = P.contains(act) ? act.getAttribute('aria-label') || act.textContent : null, sc = P.scrollTop, save = num(k.cost_base) && num(k.cost_plan) ? k.cost_base - k.cost_plan : null, out = [];
@@ -202,12 +209,12 @@
   // a click in the scene only looks; a setting changes with this button
   function adopt(o) { if (o.set === 'heat') setOpt(EN.profile, o.id); else { setNum(BE.trading, o.r.trading); setNum(BE.safety, o.r.safety_pct); } g.opts.forEach(q => { if (q.set === o.set) q.active = q === o; }); dirty = true; barKey = ''; bar(); }
   const aimSoft = () => { const y = stage.rig.g[0], p = stage.rig.g[1]; free(); stage.rig.aim({ ...view.cam(g), yaw: y, pitch: p }, stage.W, stage.H); };
-  function ui() { const v = cur(); $('uitleg').textContent = v.text; if (readV !== v.id) { readV = v.id; const k = 'hm_dio_read_' + v.id; read(!store.get(k)); store.set(k, '1'); } VIEWS.forEach(q => q.btn.setAttribute('aria-current', q === view)); const n = $('beelden'); const vb = view.btn.getBoundingClientRect(), nb = n.getBoundingClientRect(); n.scrollLeft += vb.left + vb.width / 2 - nb.left - nb.width / 2; bar(); panel(); }
+  function ui() { const v = cur(); $('uitleg').textContent = BOARD && BOARD.text && BOARD.text(v.id) || v.text; if (readV !== v.id) { readV = v.id; const k = 'hm_dio_read_' + v.id; read(!store.get(k)); store.set(k, '1'); } VIEWS.forEach(q => q.btn.setAttribute('aria-current', q === view)); const n = $('beelden'); const vb = view.btn.getBoundingClientRect(), nb = n.getBoundingClientRect(); n.scrollLeft += vb.left + vb.width / 2 - nb.left - nb.width / 2; bar(); panel(); }
 
   // ---------- timeline
   function timeline() {
     const c = $('lijndoek'), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1; if (!w) return; c.width = w * r; c.height = h * r; const x = c.getContext('2d'); x.scale(r, r); x.clearRect(0, 0, w, h); const b = w / H, S = g.w.price || (g.m.hp && g.m.hp.slice(0, H)), mx = S ? Math.max(.05, ...S.slice(0, H)) : 1;
-    if (S) for (let i = 0; i < H; i++) { const p = Math.max(1.5, S[i] / mx * (h - 17)); x.globalAlpha = i < NOW ? .45 : 1; x.fillStyle = g.w.price ? V.priceHex(S[i]) : V.HX[4]; if (g.w.price && !g.known[7][i]) { x.globalAlpha = .2; } x.beginPath(); x.roundRect(i * b + 1, h - 15 - p, Math.max(1, b - 2), p, 2); x.fill(); }
+    if (S) for (let i = 0; i < H; i++) { const p = Math.max(1.5, S[i] / mx * (h - 17)); x.globalAlpha = X.shade(i, .45); x.fillStyle = g.w.price ? V.priceHex(S[i]) : V.HX[4]; if (g.w.price && !g.known[7][i]) { x.globalAlpha = .2; } x.beginPath(); x.roundRect(i * b + 1, h - 15 - p, Math.max(1, b - 2), p, 2); x.fill(); }
     x.globalAlpha = 1; x.fillStyle = '#b9cbc6'; x.font = '500 13px Figtree,system-ui,sans-serif'; x.textAlign = 'center'; const few = w < 420, nx = g.tn * b; for (const i of few ? [22, 32, 42] : [2, 6, 18, 24, 30, 36, 42]) if (Math.abs(i * b - nx) > 44) x.fillText(few ? clock(g, i).slice(0, 2) : clock(g, i), i * b, h - 1); x.fillText(L('nu', 'now'), nx, h - 1);
     const tx = g.t * b; x.fillStyle = '#f8f0e2'; x.fillRect(tx - 1.5, 0, 3, h - 14); x.beginPath(); x.arc(tx, 5, 5, 0, 7); x.fill();
   }
@@ -323,7 +330,7 @@
   let prev = performance.now(), why = '', wt = 0, raf = 0, skip = 0;
   function tick(now, fixed) {
     const real = now - prev, dt = fixed || Math.min(.1, real / 1000); prev = now; g.time += dt; idle += fixed || Math.min(2, real / 1000); const v = cur();
-    if (playing) { const t = g.t + dt * 1.9; if (t >= H - .02) { if (tour) setT(NOW); else toNow(); } else setT(t); }
+    if (playing) { const t = g.t + dt * 1.9; if (t >= H - .02) { if (tour) setT(X.NOW); else toNow(); } else setT(t); }
     if (v.id === 'huis' && V.facing(g, stage.rig.x[0])) dirty = true;
     if (dirty || v.live && !calm) layout();
     V.streams(Z, v.paths ? v.paths(g) : [], g.time, calm); V.weatherGrains(Z, g, g.time, !!v.house); if (v.id === 'huis') V.fan(Z, g, dt);
@@ -350,7 +357,7 @@
   const weather = () => { const h = hass(), w = h && h.states && Object.keys(h.states).find(k => k.startsWith('weather.')); g.sky = w ? h.states[w].state : ''; };
   async function poll() {
     if (document.hidden) return; const l = await get('live.json'); if (l) { live = l; X.live(g, l); }
-    const before = g.tn; g.tn = clamp((Date.now() / 1000 - g.T0) / 3600, NOW, NOW + .999); weather();
+    const before = g.tn; g.tn = clamp((Date.now() / 1000 - g.T0) / 3600, X.NOW, X.NOW + .999); weather();
     if (l && (l.t || 0) >= (D.t_now || 0) + 840 || asked || ++polls % 6 === 0) { const d = await get('mpc.json'); if (d && d.generated !== D.generated && d.zones && d.zones.length) { const p = g.pick; take(d, live); g.pick = -1; if (shape() !== shape0) return location.reload(); V.setPrices(g.pr); X.ledger(g, V.NC); note = asked ? L('Het nieuwe plan is binnen.', 'The new plan is in.') : ''; if (asked) setTimeout(() => { note = ''; stand(); }, 8000); asked = 0; if (p >= 0) { barKey = ''; bar(); } if (follow) g.t = g.tn; timeline(); } }
     if (follow && !playing) { g.t = g.tn; $('klok').textContent = clock(g, g.t); if (Math.abs(before - g.tn) > .01) timeline(); } dirty = true; panel(); stand();
   }

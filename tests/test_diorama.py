@@ -486,3 +486,45 @@ def test_no_drawing_behind_another_tab(browser, rich):
         p.frame.wait_for_function(f"() => HM_DIO.app.stage.n > {before}", timeout=30000)
     finally:
         p.close()
+
+
+def test_a_page_around_it_can_use_it_as_a_board(browser):
+    """window.HM_BOARD of the page around it: which views, which title, and a panel of its own that stays."""
+    p = _Page(browser, PROFILES[0], "en")
+    p.pg.add_init_script("""if (window === top) window.HM_BOARD = { title: 'Warm at seven', views: ['plat'], filled: 0, text: id => id === 'huis' ? 'Measured now.' : '', time(box) { box.textContent = 'Friday'; },
+      panel(box) { this.filled++; const b = document.createElement('button'); b.id = 'start'; b.textContent = 'Go'; box.append(b); } };""")
+    p.open()
+    try:
+        assert p.frame.evaluate("HM_DIO.app.VIEWS.map(v => v.id)") == ["huis", "plat"]
+        p.frame.evaluate("async () => { HM_DIO.app.go('plat'); HM_DIO.app.go('huis'); await HM_DIO.app.poll(); }")
+        p.pg.wait_for_timeout(2500)                                       # the panel looks for changes every two seconds
+        assert p.frame.evaluate("[document.querySelector('h1').textContent, document.getElementById('paneel').innerText.trim()]") == ["Warm at seven", "Go"]
+        assert p.frame.evaluate("[document.getElementById('uitleg').textContent, document.getElementById('bordtijd').innerText, document.getElementById('tijdbalk').offsetHeight]") == ["Measured now.", "Friday", 0]
+        assert p.pg.evaluate("HM_BOARD.filled") == 1 and not p.problems, p.problems
+    finally:
+        p.close()
+
+
+def test_a_window_of_its_own(browser, rich):
+    """"window" in mpc.json: 72 hours that stay where they are, with now moving through them; at the end all of it is measured."""
+    p = _Page(browser, "L5_battery", "en", extra=rich)
+    path = os.path.join(p.root, "local", "house", "mpc.json")
+    with open(path) as fh:
+        m = json.load(fh)
+    m["window"] = {"t0": m["t_now"] // 3600 * 3600 - 5 * 3600, "hours": 72, "measured": False}
+    with open(path, "w") as fh:
+        json.dump(m, fh)
+    p.open()
+    see = "() => { const g = HM_DIO.app.g; return [HM_DIO.H, HM_DIO.NOW, g.T0, g.m.T[0].length, g.K.price.reduce((a, b) => a + b), HM_DIO.shade(3, .5), HM_DIO.shade(9, .5)]; }"
+    try:
+        hours, now, t0, n, first, lived, ahead = p.frame.evaluate(see)
+        assert [hours, now, t0, n, lived, ahead] == [72, 5, m["window"]["t0"], 73, 1, .5]
+        _check(p.frame.evaluate(WALK), p.problems, "en")
+        m |= {"generated": "over", "t_now": m["t_now"] + 40 * 3600, "window": {**m["window"], "measured": True}, "future": {}, "n_future": 0}
+        p.frame.evaluate("m => HM_DIO.app.take(m, {})", m)
+        assert p.frame.evaluate(see)[:4] == [72, 45, t0, 73] and p.frame.evaluate("HM_DIO.shade(60, .5)") == 1
+        edges = p.frame.evaluate("() => { const { V, g } = HM_DIO.app, v = V.ALL.find(v => v.id === 'leren'); return Object.fromEntries(v.labels(g).map(l => [l.id, l.a])); }")
+        assert edges["l2"].endswith(":00") and edges["l3"].endswith(":00") and "ago" not in edges["l2"] and edges["l3"] != "now"
+        _check(p.frame.evaluate(WALK), p.problems, "en")
+    finally:
+        p.close()
