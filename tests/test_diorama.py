@@ -491,7 +491,7 @@ def test_no_drawing_behind_another_tab(browser, rich):
 def test_a_page_around_it_can_use_it_as_a_board(browser):
     """window.HM_BOARD of the page around it: which views, which title, and a panel of its own that stays."""
     p = _Page(browser, PROFILES[0], "en")
-    p.pg.add_init_script("""if (window === top) window.HM_BOARD = { title: 'Warm at seven', views: ['plat'], filled: 0,
+    p.pg.add_init_script("""if (window === top) window.HM_BOARD = { title: 'Warm at seven', views: ['plat'], filled: 0, text: id => id === 'huis' ? 'Measured now.' : '', time(box) { box.textContent = 'Friday'; },
       panel(box) { this.filled++; const b = document.createElement('button'); b.id = 'start'; b.textContent = 'Go'; box.append(b); } };""")
     p.open()
     try:
@@ -499,6 +499,7 @@ def test_a_page_around_it_can_use_it_as_a_board(browser):
         p.frame.evaluate("async () => { HM_DIO.app.go('plat'); HM_DIO.app.go('huis'); await HM_DIO.app.poll(); }")
         p.pg.wait_for_timeout(2500)                                       # the panel looks for changes every two seconds
         assert p.frame.evaluate("[document.querySelector('h1').textContent, document.getElementById('paneel').innerText.trim()]") == ["Warm at seven", "Go"]
+        assert p.frame.evaluate("[document.getElementById('uitleg').textContent, document.getElementById('bordtijd').innerText, document.getElementById('tijdbalk').offsetHeight]") == ["Measured now.", "Friday", 0]
         assert p.pg.evaluate("HM_BOARD.filled") == 1 and not p.problems, p.problems
     finally:
         p.close()

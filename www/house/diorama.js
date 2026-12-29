@@ -10,7 +10,8 @@
   const L = (nl, en) => lang === 'nl' ? nl : en; document.documentElement.lang = lang;
   let I18 = window.HM_I18N, mk = window.HM_makeTr; try { I18 = I18 || parent.HM_I18N; mk = mk || parent.HM_makeTr; } catch (e) { /* other origin */ }
   // A page around the Diorama can use it as a board: window.HM_BOARD there says which views there are ({ views: [ids] }), what
-  // the page is called ({ title }) and fills the panel itself ({ panel(element) }, once). Without it nothing changes.
+  // the page is called ({ title }), says something else about a view ({ text(id) }) and fills the panel or the place of the time bar
+  // itself ({ panel(element), time(element) }, once). Without it nothing changes.
   let BOARD = null; try { BOARD = parent !== window && parent.HM_BOARD || null; } catch (e) { /* other origin */ }
   const TR = lang === 'nl' || !I18 || !mk ? s => s : mk(I18.P, I18.TPL);        // texts that come from the integration
   X.cur = () => { const c = ((hass() || {}).config || {}).currency || 'EUR'; if (X._cc !== c) { X._cc = c; try { X._cs = new Intl.NumberFormat(L('nl-NL', 'en-GB'), { style: 'currency', currency: c }).format(0).replace(/[\d\s.,-]/g, '') || c; } catch (e) { X._cs = c + ' '; } } return X._cs; };
@@ -170,6 +171,7 @@
   }
   let panelKey = '';
   if (BOARD && BOARD.title) document.querySelector('h1').textContent = BOARD.title;
+  if (BOARD && BOARD.time) { const own = el('div', { id: 'bordtijd' }); $('tijdbalk').style.display = 'none'; $('tijdbalk').after(own); BOARD.time(own); }
   function panel(force) {
     if (BOARD && BOARD.panel) { if (!panelKey) { panelKey = 'board'; $('paneel').replaceChildren(); BOARD.panel($('paneel')); } return; }
     const P = $('paneel'), b = (D.battery || {}).cap_kwh ? D.battery : null, k = D.kpi || {}, hrs = Math.round((D.n_future || 0) * (D.step_s || 900) / 3600), v = cur(), ev = D.ev_charge, bv = (b || {}).value || {}, L1 = D.learning || {};
@@ -207,7 +209,7 @@
   // a click in the scene only looks; a setting changes with this button
   function adopt(o) { if (o.set === 'heat') setOpt(EN.profile, o.id); else { setNum(BE.trading, o.r.trading); setNum(BE.safety, o.r.safety_pct); } g.opts.forEach(q => { if (q.set === o.set) q.active = q === o; }); dirty = true; barKey = ''; bar(); }
   const aimSoft = () => { const y = stage.rig.g[0], p = stage.rig.g[1]; free(); stage.rig.aim({ ...view.cam(g), yaw: y, pitch: p }, stage.W, stage.H); };
-  function ui() { const v = cur(); $('uitleg').textContent = v.text; if (readV !== v.id) { readV = v.id; const k = 'hm_dio_read_' + v.id; read(!store.get(k)); store.set(k, '1'); } VIEWS.forEach(q => q.btn.setAttribute('aria-current', q === view)); const n = $('beelden'); const vb = view.btn.getBoundingClientRect(), nb = n.getBoundingClientRect(); n.scrollLeft += vb.left + vb.width / 2 - nb.left - nb.width / 2; bar(); panel(); }
+  function ui() { const v = cur(); $('uitleg').textContent = BOARD && BOARD.text && BOARD.text(v.id) || v.text; if (readV !== v.id) { readV = v.id; const k = 'hm_dio_read_' + v.id; read(!store.get(k)); store.set(k, '1'); } VIEWS.forEach(q => q.btn.setAttribute('aria-current', q === view)); const n = $('beelden'); const vb = view.btn.getBoundingClientRect(), nb = n.getBoundingClientRect(); n.scrollLeft += vb.left + vb.width / 2 - nb.left - nb.width / 2; bar(); panel(); }
 
   // ---------- timeline
   function timeline() {

@@ -6,7 +6,7 @@ outside that range.
 
 
 ## Unreleased (branch `game`)
-- The Diorama can be the board of a page around it: `window.HM_BOARD` there chooses the views and fills the panel. Used by the game in HeatMind Lab; without it nothing changes.
+- The Diorama can be the board of a page around it: `window.HM_BOARD` there chooses the views, says what they show, and fills the panel and the place of the time bar. Used by the game in HeatMind Lab; without it nothing changes.
 
 ## v1.26.1
 Fixes on *Control*, found with the data of a real house:
