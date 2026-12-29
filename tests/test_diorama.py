@@ -523,6 +523,8 @@ def test_a_window_of_its_own(browser, rich):
         m |= {"generated": "over", "t_now": m["t_now"] + 40 * 3600, "window": {**m["window"], "measured": True}, "future": {}, "n_future": 0}
         p.frame.evaluate("m => HM_DIO.app.take(m, {})", m)
         assert p.frame.evaluate(see)[:4] == [72, 45, t0, 73] and p.frame.evaluate("HM_DIO.shade(60, .5)") == 1
+        edges = p.frame.evaluate("() => { const { V, g } = HM_DIO.app, v = V.ALL.find(v => v.id === 'leren'); return Object.fromEntries(v.labels(g).map(l => [l.id, l.a])); }")
+        assert edges["l2"].endswith(":00") and edges["l3"].endswith(":00") and "ago" not in edges["l2"] and edges["l3"] != "now"
         _check(p.frame.evaluate(WALK), p.problems, "en")
     finally:
         p.close()
