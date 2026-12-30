@@ -24,7 +24,7 @@ button{font:inherit;color:inherit;border:0;border-radius:11px;min-height:44px;pa
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
   const TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>', HAND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>', CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
   const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
-  const nl = d => String(d.hmLang || d.documentElement.lang || "").toLowerCase().startsWith("nl"), say = d => (a, b) => nl(d) ? a : b;
+  const nl = d => String(d.hmLang || d.documentElement.lang || "").toLowerCase().startsWith("nl"), say = d => { const w = d.defaultView, H = w && w.HM_DATA || window.HM_DATA; return (a, b) => H ? H.swap(nl(d) ? a : b, nl(d) ? "nl" : "en") : nl(d) ? a : b; };
   const live = new WeakMap();      // document -> what is open there
 
   // the card: one per document, in its own shadow root so page styles and the page translator stay out

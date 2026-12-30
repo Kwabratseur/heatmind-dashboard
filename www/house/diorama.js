@@ -7,13 +7,13 @@
   const store = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } } };
   let lang = null; try { lang = localStorage.getItem('heatmind_lang'); } catch (e) { /* private mode */ }
   if (lang !== 'nl' && lang !== 'en') lang = ((hass() || {}).language || navigator.language || 'nl').toLowerCase().startsWith('nl') ? 'nl' : 'en';
-  const L = (nl, en) => lang === 'nl' ? nl : en; document.documentElement.lang = lang;
+  const L = (nl, en) => HM_DATA.swap(lang === 'nl' ? nl : en); document.documentElement.lang = lang;
   let I18 = window.HM_I18N, mk = window.HM_makeTr; try { I18 = I18 || parent.HM_I18N; mk = mk || parent.HM_makeTr; } catch (e) { /* other origin */ }
   // A page around the Diorama can use it as a board: window.HM_BOARD there says which views there are ({ views: [ids] }), what
   // the page is called ({ title }), says something else about a view ({ text(id) }) and fills the panel or the place of the time bar
   // itself ({ panel(element), time(element) }, once). Without it nothing changes.
   let BOARD = null; try { BOARD = parent !== window && parent.HM_BOARD || null; } catch (e) { /* other origin */ }
-  const TR = lang === 'nl' || !I18 || !mk ? s => s : mk(I18.P, I18.TPL);        // texts that come from the integration
+  const TR0 = lang === 'nl' || !I18 || !mk ? s => s : mk(I18.P, I18.TPL), TR = s => HM_DATA.swap(TR0(s));        // texts that come from the integration
   X.cur = () => { const c = ((hass() || {}).config || {}).currency || 'EUR'; if (X._cc !== c) { X._cc = c; try { X._cs = new Intl.NumberFormat(L('nl-NL', 'en-GB'), { style: 'currency', currency: c }).format(0).replace(/[\d\s.,-]/g, '') || c; } catch (e) { X._cs = c + ' '; } } return X._cs; };
   X.place = () => { const c = (hass() || {}).config || {}; return { lat: num(c.latitude) ? clamp(c.latitude, -66, 66) : 52, lon: num(c.longitude) ? c.longitude : 5 }; };
 
@@ -22,7 +22,7 @@
   $('doek').setAttribute('aria-label', L('3D-weergave van het huis; sleep om te draaien, scroll of knijp om te zoomen', '3D view of the house; drag to turn, scroll or pinch to zoom')); $('paneel').setAttribute('aria-label', L('Bediening', 'Controls')); $('beelden').setAttribute('aria-label', L('Beelden', 'Views')); $('s-tijd').setAttribute('aria-label', L('Tijd', 'Time')); $('klok').title = L('Terug naar nu', 'Back to now');
 
   // ---------- data
-  const get = async f => { for (const c of ['/local/house/' + f, f, '/hacsfiles/heatmind-dashboard/www/house/' + f]) { try { const r = await fetch(c + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (e) { /* next place */ } } return null; };
+  const get = f => HM_DATA.get(f).catch(() => null);
   const wait = ms => new Promise(r => setTimeout(r, ms));
   // three.js travels along compressed; the browser unpacks it
   async function unpack() {
@@ -45,6 +45,7 @@
 
   // ---------- state: g holds the plan plus where you are looking
   const g = { e: .42, cut: 0, how: 'kant', side: 0, sel: null, pick: -1, calm, time: 0, night: 0, hx: 0, tall: false, lr: null, sky: '' };
+  HM_DATA.use(D);      // which heat source it is decides how the texts below call it
   const take = (d, l) => { D = d; Object.assign(g, X.build(d, l)); };
   take(D, live); g.t = g.tn; let follow = true;                      // follow: the clock stands on now and moves with it
   const shape = () => JSON.stringify(g.rooms.map(r => [r.id, r.name, r.fl])) + g.cars, shape0 = shape();

@@ -15,7 +15,7 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WWW = ROOT / "www" / "house"
 TARGET = ROOT / "heatmind-dashboard.js"
-SIBLINGS = ("i18n_table.js", "i18n.js", "huis_bediening.js", "iframe_fit.js",
+SIBLINGS = ("i18n_table.js", "huis_data.js", "i18n.js", "huis_bediening.js", "iframe_fit.js",
             "diorama_3d.js", "diorama_data.js", "diorama_zwerm.js", "diorama_beelden.js", "diorama.js")
 BUNDLE_MARK = "window.__HEATMAMD_PAGES"
 

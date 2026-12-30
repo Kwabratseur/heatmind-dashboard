@@ -318,6 +318,7 @@ table.learned td.mute{color:var(--mute)}
 .showerdays i{display:block;width:100%;background:var(--water);border-radius:2px;min-height:2px}
 </style>
 <script src="i18n_table.js?v=1"></script>
+<script src="huis_data.js?v=1"></script>
 <script src="i18n.js?v=2"></script>
 </head>
 <body>
@@ -1018,7 +1019,7 @@ function energyCombo(into, H) {
     g += line(soc, Y2, SOC_COL, 2.4);
   }
   const wrap = document.createElement("div"); wrap.className = "combo";
-  const L = [["rest", T("huis (overig)"), "area"], ["heat_pump", T("warmtepomp"), "area"], ...(car.some(v => v) ? [["car", T("auto"), "area"]] : []),
+  const L = [["rest", T("huis (overig)"), "area"], ...(hp.some(v => v) ? [["heat_pump", T("warmtepomp"), "area"]] : []), ...(car.some(v => v) ? [["car", T("auto"), "area"]] : []),
     ["battery", T("batterij (+ = laden)"), "bar"], ["plan", T("batterij gepland"), "dash"], ["grid", T("net (+ = afname)"), "line"],
     ...(sol.some(v => v) ? [["solar", T("zon"), "line"]] : []),
     ...(hasSoc ? [["soc", T("lading (rechts)"), "line"], ["soc_plan", T("lading gepland"), "dash"], ["floor", T("ondergrens"), "dot"]] : [])];
@@ -1034,7 +1035,7 @@ function energyCombo(into, H) {
     const i = Math.max(0, Math.min(n - 1, Math.round((x - ml) / pw * (n - 1))));
     cur.setAttribute("x1", X(i)); cur.setAttribute("x2", X(i)); cur.setAttribute("opacity", ".5");
     const rows = [[T("net"), fk(grid[i]), "grid"], ...(sol[i] ? [[T("zon"), fk(sol[i]), "solar"]] : []),
-      [T("batterij"), fk(bat[i]), "battery"], [T("gepland"), fk(plan[i]), "plan"], [T("warmtepomp"), fk(hp[i]), "heat_pump"],
+      [T("batterij"), fk(bat[i]), "battery"], [T("gepland"), fk(plan[i]), "plan"], ...(hp[i] ? [[T("warmtepomp"), fk(hp[i]), "heat_pump"]] : []),
       ...(car[i] ? [[T("auto"), fk(car[i]), "car"]] : []), [T("huis (overig)"), fk(rest[i]), "rest"],
       ...(hasSoc ? [[T("lading"), fp(soc[i]), "soc"], [T("lading gepland"), fp(socp[i]), "soc_plan"], [T("ondergrens"), fp(flo[i]), "floor"]] : [])];
     const d = new Date(H.t[i] * 1000);
@@ -1078,7 +1079,8 @@ function renderOverview() {
              { name: "prijs", data: price, color: C("price"), step: true, width: 1.6 }] });
   const k = D.kpi;
   card({ title: "Warmtepomp elektrisch", tag: ["gevolg", ""], value: Math.round(nv.P ?? last(D.past.P) ?? 0), unit: "W", common, zero: true,
-    fmt: v => Math.round(v), kv: [["COP", `${num(D.future.cop?.[0], 1)} verwacht${last(D.past.cop) != null ? ` · ${num(last(D.past.cop), 1)} gemeten` : ""}`],
+    fmt: v => Math.round(v), kv: [HM_DATA.pump ? ["COP", `${num(D.future.cop?.[0], 1)} verwacht${last(D.past.cop) != null ? ` · ${num(last(D.past.cop), 1)} gemeten` : ""}`]
+        : ["geeft nu", `${num((nv.source || {}).heat_w, 0)} W warmte`],
       [`${Math.round((D.n_future || 144) / 4)} u met MPC`, `${num(k.kwh_plan)} kWh`, null, C("plan")], ["normaal", `${num(k.kwh_base)} kWh`, null, C("base")]],
     series: [{ name: "gemeten", data: pastOnly(D.past.P), color: C("meas"), area: true, opacity: .25 },
              { name: "zonder MPC", data: futOnly(D.future.P_base), color: C("base"), width: 1.1 }, { name: "met MPC", data: futOnly(D.future.P), color: C("plan"), width: 1.8 }] });
@@ -1088,7 +1090,7 @@ function renderOverview() {
     series: [{ name: "geladen", data: pastOnly(D.past.ev), color: C("water"), area: true, opacity: .35 }, { name: "plan", data: futOnly(D.future.ev_plan), color: C("water"), step: true, width: 1.6 }] });
   if (D.battery_kwh > 0 && !(D.battery && D.battery.cap_kwh)) card({ title: "Thuisbatterij", tag: ["HAEO", ""], value: num(nv.bat_soc ?? last(D.past.bat_soc), 0), unit: `% van ${D.battery_kwh} kWh`, common,
     sub: "laadtoestand", series: [{ name: "SOC", data: pastOnly(D.past.bat_soc), color: C("price"), width: 1.8 }] });
-  else if (((D.level || {}).entities || []).some(e => e.role === "Thuisbatterij" && e.entity)) card({ title: "Thuisbatterij", tag: ["niet actief", ""], sub: "Vul de capaciteit in onder Opties → Energie zodra de batterij is aangesloten; dan telt hij mee in de autonomie en de stroomdoelen." });
+  else if (((D.level || {}).entities || []).some(e => e.role === "Thuisbatterij" && e.entity)) card({ title: "Thuisbatterij", tag: ["niet actief", ""], sub: "Vul de capaciteit in onder Configureren → Energie zodra de batterij is aangesloten; dan telt hij mee in de autonomie en de stroomdoelen." });
   // island operation
   const a = D.autonomy;
   if (a) {
@@ -1478,11 +1480,11 @@ function renderPerf(N) {
   for (const k of ["wall_rc", "window_u", "floor_rc", "roof_rc"])
     if (P.elements && P.elements[k] != null) bullet(k, P.effective ? P.effective[k] : null, P.elements[k], []);
   bullet("tau", P.tau_h, null, hist.map(h => h.Cz != null && h.Cm0 != null && h.H_tr ? ((h.Cz * N.nodes.filter(n => n.inputs).length + h.Cm0 + (h.Cm1 || 0)) * 1e6 / (h.H_tr + P.H_vent) / 3600) : null));
-  bullet("eta", P.eta, null, hist.map(h => h.eta));
+  if (HM_DATA.pump) bullet("eta", P.eta, null, hist.map(h => h.eta));
   bullet("val", P.val, null, hist.map(h => h.val));
   const miss = (!area ? 1 : 0) + ["wall_rc", "window_u", "floor_rc", "roof_rc"].filter(k => !(P.elements && P.elements[k] != null)).length;
   if (miss) { const p = document.createElement("p"); p.className = "mute";
-    p.textContent = "Meer kentallen (warmteverlies per m², gevel, dak, vloer, ramen): vul gebruiksoppervlak en labelwaarden in bij Opties → Regelinstellingen.";
+    p.textContent = "Meer kentallen (warmteverlies per m², gevel, dak, vloer, ramen): vul gebruiksoppervlak en labelwaarden in bij Configureren → Het gebouw.";
     $("#perf").append(p); }
 }
 
@@ -1729,7 +1731,7 @@ function renderParams() {
     ["Capaciteit C (som)", P.C_MJ, "MJ/K", cSum],
     ["Tijdconstante τ C/H", P.tau_h, "uur", h => cSum(h) != null && h.H_tr != null && P.H_vent ? cSum(h) * 1e6 / (h.H_tr + P.H_vent) / 3600 : null],
     ["Gevelfactor k_env", P.k_env, "×", h => h.k_env],
-    ["η Carnot warmtepomp", P.eta, "", h => h.eta],
+    ...(HM_DATA.pump ? [["η Carnot warmtepomp", P.eta, "", h => h.eta]] : []),
     ["Validatiefout 24 u", P.val, "K", h => h.val],
     ["Vloeroppervlak", P.area, "m²", null],
     ["Gemeten H (referentie)", P.h_reference, "W/K", null],
@@ -1751,7 +1753,7 @@ function renderParams() {
     ["K0", "Binnenmuur begane grond K0", "W/K"], ["K1", "Binnenmuur verdieping K1", "W/K"],
     ["k_env", "Gevelfactor k_env", "×"], ["Cz", "C lucht (gem.)", "MJ/K"], ["Cm0", "C massa begane grond", "MJ/K"],
     ["Cm1", "C massa verdieping", "MJ/K"], ["g", "Zonfactor (som)", ""], ["kI", "Interne winst kI", "×"],
-    ["eta", "η Carnot", ""], ["val", "Validatiefout", "K"]];
+    ...(HM_DATA.pump ? [["eta", "η Carnot", ""]] : []), ["val", "Validatiefout", "K"]];
   $("#phist").innerHTML = `<tr><th>parameter</th><th>nu</th><th>verloop</th><th>bereik</th></tr>` +
     spec.map(([k, label, unit]) => {
       const vals = hist.map(h => h[k]).filter(v => v != null && isFinite(v));
@@ -1823,7 +1825,7 @@ function renderShower() {
   const box = $("#showerBox"); if (!box) return;
   const T = window.T || (v => v);
   const S = (D.learning || {}).shower;
-  if (!S) { box.innerHTML = `<p class="note">${T("Geen doucheruimte ingesteld. Zet bij Opties → Kamers het vinkje 'De douche zit in deze kamer' (en kies bij voorkeur een absolute-vochtsensor).")}</p>`; return; }
+  if (!S) { box.innerHTML = `<p class="note">${T("Geen doucheruimte ingesteld. Zet bij Configureren → Kamers het vinkje 'De douche zit in deze kamer' (en kies bij voorkeur een absolute-vochtsensor).")}</p>`; return; }
   const td = S.today || {}, lg = S.log || [], prof = S.profile || [];
   const home = lg.filter(d => d.home).length;
   // learned profile: expected hot water per quarter of the day
@@ -3283,7 +3285,7 @@ function renderHeatExtra() {
       CC.points.map(q => `<tr><td>${q.dk > 0 ? "+" : ""}${num(q.dk, 1)} K</td><td>${q.week_eur > 0 ? "+" : ""}${CUR()} ${num(q.week_eur, 2)}</td>` +
         `<td>${q.evening_eur > 0 ? "+" : ""}${CUR()} ${num(q.evening_eur, 2)}</td>` +
         `<td style="width:40%"><i style="display:inline-block;height:8px;width:${(100 * Math.abs(q.week_eur) / mx).toFixed(0)}%;background:${q.week_eur < 0 ? "var(--ok,#43a047)" : C("sp")}"></i></td></tr>`).join("") +
-      `</tbody></table></div><p class="note">${T("Warmteverlies")} ${num(CC.h_w_k, 0)} W/K · COP ${num(CC.cop, 1)} · ${T("prijs")} ${CUR()} ${num(CC.price, 3)}/kWh · ${num(100 * CC.heating_share, 0)} % ${T("van de uren verwarmen")}</p>`;
+      `</tbody></table></div><p class="note">${T("Warmteverlies")} ${num(CC.h_w_k, 0)} W/K · ${HM_DATA.pump ? `COP ${num(CC.cop, 1)} · ` : ""} ${T("prijs")} ${CUR()} ${num(CC.price, 3)}/kWh · ${num(100 * CC.heating_share, 0)} % ${T("van de uren verwarmen")}</p>`;
     hb.append(sec);
   }
 }
@@ -3395,15 +3397,10 @@ function renderQuick() {
 }
 // "Nodig: …" items on the health ladder -> where to set them (the integration page opens; HA cannot open a step)
 const HEALTH_WHERE = [
-  [/aanvoertemp|supply temp|outlet/i, "Configureren → Extra entiteiten → Warmtepomp"],
-  [/compressor/i, "Configureren → Extra entiteiten → Warmtepomp"],
-  [/vermogen|power/i, "Configureren → Sensoren"],
-  [/prijs|price/i, "Configureren → Sensoren"],
-  [/buren|neighbour|klep|valve/i, "Configureren → Kamers"],
-  [/weer|weather|zon|pv|solcast/i, "Configureren → Extra entiteiten → Weer & zon"],
-  [/ventilat/i, "Configureren → Extra entiteiten → Weer & zon"],
-  [/batterij|battery|soc/i, "Configureren → Extra entiteiten → Energie"],
-  [/net|grid|meter/i, "Configureren → Extra entiteiten → Energie"],
+  [/prijs|price|batterij|battery|soc|net|grid|laadplan|charge plan/i, "Configureren → Energie"],
+  [/weer|weather|zon|pv|solcast|ventilat|buiten|outdoor/i, "Configureren → Weer en ventilatie"],
+  [/buren|neighbour|klep|valve|kamer|room|thermosta/i, "Configureren → Kamers"],
+  [/aanvoer|supply|outlet|compressor|vermogen|power|meter|brander|burner|warmte|heat/i, "Configureren → Verwarming en tapwater"],
 ];
 function healthWhere(item) {
   const hit = HEALTH_WHERE.find(([rx]) => rx.test(String(item)));
@@ -3456,7 +3453,7 @@ const SRC_LBL = { T_o: "buitentemperatuur", T_o_fb: "buitentemperatuur (reserve)
   Qv: "ventilatiedebiet", S: "zonnewinst ramen", I: "interne warmte", price: "prijs", tank: "boilertemperatuur", tank_sp: "boiler-setpoint",
   solcast: "PV nu (Solcast)", master: "master setpoint", master_T: "master temperatuur", master_on: "master geeft vrij",
   fan: "ventilator", co2: "CO2", blind: "zonwering", bat_soc: "accu", ev: "EV", ev_soc: "EV-lading" };
-const HEAT_SRC = { thermal: "gemeten warmtepompvermogen", electric: "elektrisch vermogen × COP", nominal: "ventielstanden × nominaal vermogen" };
+const HEAT_SRC = { thermal: "gemeten warmtepompvermogen", meter: "gemeten verbruik × rendement", level: "vermogen van de brander in %", burner: "brander aan × vermogen", electric: "elektrisch vermogen × COP", nominal: "ventielstanden × nominaal vermogen" };
 // ---------- entiteiten & databronnen: één tabel met 3 kolommen (naam, status, dekking).
 // Entiteiten (report.entities) en historie-reeksen (sources.rows) worden gematcht op entity-id;
 // heeft een rij maar één van de twee stats, dan staat de andere kolom op inactief (–).
@@ -3747,7 +3744,7 @@ function renderDetail() {
     { name: "Zonder MPC", data: futOnly(D.future.P_base), color: C("base"), width: 1.4 },
     { name: "Met MPC", data: cat(D.past.P_plan, D.future.P), color: C("plan"), width: 2 },
   ]});
-  if (caps.hp_thermal !== false) chart({ ...common, title: "COP warmtepomp (ruimteverwarming)", height: innerWidth < 700 ? 130 : 150, fmt: v => num(v, 1), series: [
+  if (caps.hp_thermal !== false && HM_DATA.pump) chart({ ...common, title: "COP warmtepomp (ruimteverwarming)", height: innerWidth < 700 ? 130 : 150, fmt: v => num(v, 1), series: [
     { name: "Gemeten (per kwartier)", data: pastOnly(D.past.cop), color: C("meas"), width: 1.8 },
     { name: "Voorspeld door model", data: pastOnly(D.past.cop_pred), color: C("pred"), dash: "dot", width: 1.8 },
     { name: "Plan (als hij draait)", data: futOnly(D.future.cop), color: C("plan"), width: 1.4, opacity: .45 },
@@ -3878,8 +3875,8 @@ function header() {
     ["Afgewezen refits op rij", mo.mismatch || 0],
     [mo.plant_info && mo.plant_info.stooklijn_n ? "Stooklijn (gemeten)" : "Stooklijn (standaard)", pl.stooklijn ? `water = ${num(pl.stooklijn[0], 1)} + ${num(pl.stooklijn[1], 2)}·setpoint ${pl.stooklijn[2] < 0 ? "−" : "+"} ${num(Math.abs(pl.stooklijn[2]), 2)}·T buiten` : "–"],
     ["Warmteverlies model", mo.plant_info && mo.plant_info.h_model ? `${num(mo.plant_info.h_model, 0)} W/K transmissie (doel ${num(mo.plant_info.h_target, 0)} W/K)` : "–"],
-    ["Rendement t.o.v. Carnot", pl.eta ? num(pl.eta, 2) : "–"],
-    ["Warmtepompfit", mo.plant_info && mo.plant_info.skipped ? `niet van toepassing (${mo.plant_info.skipped}; warmte geschat uit ${({ electric: "elektrisch vermogen × COP", nominal: "klepstand × nominaal vermogen" })[mo.plant_info.heat_source] || mo.plant_info.heat_source})`
+    HM_DATA.pump ? ["Rendement t.o.v. Carnot", pl.eta ? num(pl.eta, 2) : "–"] : ["Rendement van de warmtebron", num(HM_DATA.heat.eta, 2)],
+    ["Warmtepompfit", mo.plant_info && mo.plant_info.skipped ? `niet van toepassing (${mo.plant_info.skipped}; warmte uit: ${HEAT_SRC[mo.plant_info.heat_source] || mo.plant_info.heat_source})`
       : mo.plant_info ? (mo.plant_info.usable > 30
         ? `${mo.plant_info.usable} bruikbare kwartieren` + (mo.plant_info.cop_median ? `, COP mediaan ${num(mo.plant_info.cop_median, 1)}` : "") + (mo.plant_info.emitter_r2 != null ? `, afgifte R² ${num(mo.plant_info.emitter_r2, 2)}` : "")
         : `overgeslagen: ${mo.plant_info.usable} van ${mo.plant_info.steps} bruikbaar (warmte aan ${mo.plant_info.heat_on}, zonder tapwater ${mo.plant_info.no_tapwater}, aanvoer gemeten ${mo.plant_info.outlet_known}, setpoint bekend ${mo.plant_info.supply_sp_known})`) : "–"],
@@ -3897,22 +3894,11 @@ function header() {
 
 // databronnen: de HACS-integratie (mpc_heating) schrijft www/house/mpc.json; de AppDaemon-app deed dat eerst.
 // Kandidaten op volgorde: /local/house (gedeelde www), relatief (als de pagina zelf uit /local/house/ komt), hacsfiles.
-async function fetchFirstJson(rel) {
-  const cands = ["/local/house/" + rel, rel, "/hacsfiles/heatmind-dashboard/www/house/" + rel];
-  const probe = [];
-  for (const c of cands) {
-    try {
-      const r = await fetch(c + "?t=" + Date.now(), { cache: "no-store" });
-      probe.push(`${c} -> HTTP ${r.status}`);
-      if (r.ok) return await r.json();
-    } catch (e) { probe.push(`${c} -> fout: ${e.message}`); }
-  }
-  throw new Error("geen " + rel + " gevonden (" + probe.join(" · ") + ")");
-}
+const fetchFirstJson = window.HM_DATA.get;
 
 async function load() {
   try {
-    D = await fetchFirstJson("mpc.json");
+    D = window.HM_DATA.use(await fetchFirstJson("mpc.json"));      // from here on "P" is what the heat source uses, whatever it runs on
     window.D = D;            // the shared control bar (huis_bediening.js) reads presence/zones from it
   } catch (e) {
     $("#charts").innerHTML = `<p class="err">Geen MPC-data gevonden. Draait de mpc_heating-integratie (HACS) of de AppDaemon-app mpc_engine? (${e.message})</p>`;
@@ -3952,7 +3938,7 @@ async function loadLive() {
     const ls = $("#liveStatus");
     if (ls && j.t) ls.textContent = "live " + Math.max(0, Math.round((Date.now() - j.t * 1000) / 1000)) + " s geleden" +
       (j.cycle && j.cycle.next_in_s != null ? " · volgende cyclus over " + Math.round(j.cycle.next_in_s / 60) + " min" : "");
-    const nv = j.now_values || {};
+    const nv = window.HM_DATA.live(j.now_values || {});
     let eChanged = false;
     if (j.energy && j.energy.now && D.energy && !D.energy.error) {
       const e = j.energy;

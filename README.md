@@ -178,7 +178,7 @@ car, solar, hot water) is left out, and hours without a reading stay empty.
 - **Battery** — a silo where every grain is a fixed piece of energy: gold came from the sun, any other colour is the price
   paid. Point at a grain to see when it was charged and what it earns; seven days of planned charge stand around it. Which
   energy leaves first can't be measured: the page assumes first in, first out.
-- **Energy** — one Sankey for power and heat, joined by the heat pump, in three layouts. Buying, selling, charging and
+- **Energy** — one Sankey for power and heat, joined by the heat source, in three layouts. Gas and district heat are a flow of their own. Buying, selling, charging and
   discharging always have their own place. The heat side is measured where HeatMind has a sensor and worked out with the
   learned model elsewhere; what doesn't add up goes to or comes from the building's mass.
 - **Heat / Week / Choices / Twin / Learning** — the thermal model with its flows, seven days ahead, the profiles HeatMind

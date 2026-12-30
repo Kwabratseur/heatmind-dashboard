@@ -54,7 +54,7 @@
     const lots = [], cin = [0], cout = [0]; const e0 = Math.max(0, S[0]);
     for (let h = 0; h < H; h++) {
       const d = S[h + 1] - S[h], up = Math.max(0, d), dn = Math.max(0, -d); cin.push(cin[h] + up); cout.push(cout[h] + dn);
-      const sur = m.pv && m.rest ? Math.max(0, m.pv[h] - m.rest[h] - (m.hp ? m.hp[h] : 0)) : m.pv ? m.pv[h] * .5 : 0, exp = m.grid ? Math.max(0, -m.grid[h]) : 0;
+      const sur = m.pv && m.rest ? Math.max(0, m.pv[h] - m.rest[h] - (m.hpe ? m.hpe[h] : 0)) : m.pv ? m.pv[h] * .5 : 0, exp = m.grid ? Math.max(0, -m.grid[h]) : 0;
       lots.push({ up, dn, p: g.w.price ? g.w.price[h] : null, sell: g.w.sell ? g.w.sell[h] : null, sun: up > 0 ? clamp(sur / up, 0, 1) : 0, sold: dn > 0 ? clamp(exp / dn, 0, 1) : 0 });
     }
     const tot = e0 + cin[H]; if (tot < .05) return null;
@@ -79,8 +79,9 @@
   // ---------- mpc.json + live.json -> model
   X.build = function (D, live) {
     if (D.window && !W) H = X.H = Math.max(24, Math.min(168, Math.round(D.window.hours)));
+    HM_DATA.use(D); if (live) HM_DATA.live(live.now_values);
     const step = D.step_s || 900, tn = D.t_now; W = X.W = D.window || W; if (W) NOW = X.NOW = clamp(Math.floor((tn - W.t0) / HR), 0, H - 1);
-    const g = { D, live }, T0 = W ? W.t0 : Math.floor(tn / HR) * HR - NOW * HR, P = D.past || {}, F = D.future || {};
+    const g = { D, live, src: HM_DATA.heat, pump: HM_DATA.pump, burns: HM_DATA.burns }, T0 = W ? W.t0 : Math.floor(tn / HR) * HR - NOW * HR, P = D.past || {}, F = D.future || {};
     g.T0 = T0; g.tn = Math.min(H - .01, NOW + (tn % HR) / HR); g.generated = D.generated;
     const pt = i => D.t_past0 + i * step, ft = j => tn + j * step, near = Math.max(step, 1200);
     // mean per hour of what is known in that hour; the past counts up to now, the plan from now on
@@ -146,9 +147,11 @@
     const evp = mean(P.ev, F.ev_plan, .001), ev = D.ev_charge || caps.ev ? evp : some(evp), tank = sample(P.tank, F.tank), K = { };
     const put = (key, s) => { m[key] = s ? s.v : null; K[key] = s ? s.k : null; };
     put("hp", hp); put("pv", pv); put("ev", ev); put("tank", tank); put("cop", cop);
-    b.hp = hb ? hb.v : m.hp; m.heat = m.hp && m.hp.map((p, h) => p * (m.cop ? m.cop[h] : 1)); b.heat = b.hp && b.hp.map((p, h) => p * (m.cop ? m.cop[h] : 1));
-    const obt = (D.outlook || {}).t0, hpH = ((D.outlook || {}).P || {}).p50 ? hourly(D.outlook.P.p50, obt, 0, .001) : null, loadH = ob.load_h ? hourly(ob.load_h, obt, 0, .001) : null, dhwH = ob.dhw_h ? hourly(ob.dhw_h, obt, 0, .001) : null, evH = ob.ev_h ? hourly(ob.ev_h, obt, 0, .001) : null, prof = ((D.house_load || {}).profile_w || []);
-    const restF = loadH ? loadH.map((x, h) => h < NOW || x === null ? null : Math.max(0, x - (hpH ? hpH[h] || 0 : m.hp ? m.hp[h] : 0) - (dhwH ? dhwH[h] || 0 : 0) - (evH ? evH[h] || 0 : 0))) : prof.some(num) ? Array.from({ length: H + 1 }, (_, h) => h < NOW ? null : num(prof[new Date((T0 + h * HR) * 1000).getHours()]) ? prof[new Date((T0 + h * HR) * 1000).getHours()] / 1000 : null) : null;
+    b.hp = hb ? hb.v : m.hp; 
+    // hp: what the heat source takes in, whatever it runs on; hpe: the part of it that is electricity; heat: what it gives
+    const give = (s, p) => s ? s.v : p && p.map((x, h) => x * (g.pump ? m.cop ? m.cop[h] : 1 : g.src.eta || 1)); m.heat = give(mean(P.Qh, F.Qh, .001), m.hp); b.heat = give(mean(P.Qh, F.Qh_base, .001), b.hp); m.hpe = g.burns ? null : m.hp;
+    const obt = (D.outlook || {}).t0, hpH = !g.burns && ((D.outlook || {}).P || {}).p50 ? hourly(D.outlook.P.p50, obt, 0, .001) : null, loadH = ob.load_h ? hourly(ob.load_h, obt, 0, .001) : null, dhwH = ob.dhw_h ? hourly(ob.dhw_h, obt, 0, .001) : null, evH = ob.ev_h ? hourly(ob.ev_h, obt, 0, .001) : null, prof = ((D.house_load || {}).profile_w || []);
+    const restF = loadH ? loadH.map((x, h) => h < NOW || x === null ? null : Math.max(0, x - (hpH ? hpH[h] || 0 : m.hpe ? m.hpe[h] : 0) - (dhwH ? dhwH[h] || 0 : 0) - (evH ? evH[h] || 0 : 0))) : prof.some(num) ? Array.from({ length: H + 1 }, (_, h) => h < NOW ? null : num(prof[new Date((T0 + h * HR) * 1000).getHours()]) ? prof[new Date((T0 + h * HR) * 1000).getHours()] / 1000 : null) : null;
     put("rest", mix(hist("rest"), W && W.measured ? null : restF));
     g.cap = num(bp0.cap_kwh) ? bp0.cap_kwh : num(ob.cap_kwh) ? ob.cap_kwh : num(D.battery_kwh) && D.battery_kwh > 0 ? D.battery_kwh : 0;
     if (g.cap > 0 && (bp || (P.bat_soc || []).some(num))) {
@@ -159,7 +162,7 @@
     } else put("soc", null);
     m.bat = m.soc && m.soc.map((x, h) => h < H ? m.soc[h + 1] - x : 0);
     g.w.sell = bp && bp.sell_h ? (mix(hourly(bp.sell_h, bp.t0)) || {}).v : null;
-    const gridF = bp && bp.grid_w ? hourly(bp.grid_w, bp.t0, 0, .001).map((x, h) => h < NOW ? null : x === null && W && m.rest ? m.rest[h] + (m.hp ? m.hp[h] : 0) + (m.ev ? m.ev[h] : 0) - (m.pv ? m.pv[h] : 0) : x) : m.rest ? Array.from({ length: H + 1 }, (_, h) => h < NOW ? null : m.rest[h] + (m.hp ? m.hp[h] : 0) + (m.ev ? m.ev[h] : 0) - (m.pv ? m.pv[h] : 0)) : null;
+    const gridF = bp && bp.grid_w ? hourly(bp.grid_w, bp.t0, 0, .001).map((x, h) => h < NOW ? null : x === null && W && m.rest ? m.rest[h] + (m.hpe ? m.hpe[h] : 0) + (m.ev ? m.ev[h] : 0) - (m.pv ? m.pv[h] : 0) : x) : m.rest ? Array.from({ length: H + 1 }, (_, h) => h < NOW ? null : m.rest[h] + (m.hpe ? m.hpe[h] : 0) + (m.ev ? m.ev[h] : 0) - (m.pv ? m.pv[h] : 0)) : null;
     put("grid", mix(hist("grid"), W && W.measured ? null : gridF)); g.K = K; K.bat = K.soc; K.price = g.w.kPrice;
     const pvx = m.pv ? Math.max(...m.pv) : 0; g.w.sun = m.pv && pvx > .02 ? m.pv.map(x => clamp(x / pvx, 0, 1)) : null;
 
@@ -169,8 +172,9 @@
     g.dhw = mean(P.dhw, F.dhw); g.Qv = mean(P.Qv, F.Qv);
 
     // money for heating from now on, with HeatMind and with the normal schedule
-    const cum = a => { const c = new Array(H + 1).fill(0); let s = 0, j = 0; for (let h = NOW; h <= H; h++) { while (a && j < a.length && ft(j) < T0 + h * HR) { if (num(a[j])) s += a[j] / 1000 * step / HR * (num((F.price || [])[j]) ? F.price[j] : num(nv.price) ? nv.price : 0); j++; } c[h] = s; } return c; };
-    const whole = s => { const c = new Array(H + 1).fill(0); for (let h = 0; h < H; h++) c[h + 1] = c[h] + (s && s.k[h] && g.w.price ? s.v[h] * g.w.price[h] : 0); return c; };      // a window of its own counts from its start
+    const paid = num(g.src.price_kwh) && g.burns ? g.src.price_kwh : null;      // gas and heat have one price, power has one per hour
+    const cum = a => { const c = new Array(H + 1).fill(0); let s = 0, j = 0; for (let h = NOW; h <= H; h++) { while (a && j < a.length && ft(j) < T0 + h * HR) { if (num(a[j])) s += a[j] / 1000 * step / HR * (paid !== null ? paid : num((F.price || [])[j]) ? F.price[j] : num(nv.price) ? nv.price : 0); j++; } c[h] = s; } return c; };
+    const whole = s => { const c = new Array(H + 1).fill(0); for (let h = 0; h < H; h++) c[h + 1] = c[h] + (s && s.k[h] && (paid !== null || g.w.price) ? s.v[h] * (paid ?? g.w.price[h]) : 0); return c; };      // a window of its own counts from its start
     if (W) { m.cum = whole(hp); b.cum = whole(mean(P.P_base, F.P_base, .001) || hp); } else { m.cum = cum(F.P); b.cum = cum((F.P_base || []).some(num) ? F.P_base : F.P); } g.hasBase = (F.P_base || []).some(num) || !!(W && (P.P_base || []).some(num));
 
     // which devices exist, and their scale
@@ -208,7 +212,7 @@
   // Right now these are HeatMind's own numbers; at other hours the learned model with the planned temperatures.
   // What comes into a room and does not leave it stays in its air, floor and walls, so every room always closes.
   X.KINDS = ["rad", "buf", "sun", "int", "odd", "wall", "roof", "vent", "ground", "store"];
-  X.heat = function (g, now, h, el) {                      // el: power of the heat pump (kW)
+  X.heat = function (g, now, h, el) {                      // el: what the heat source takes in (kW)
     const m = g.m, HH = Math.min(H - 1, Math.floor(h)), pick = (a, r) => a[r][HH], T = r => m.kT[r][HH] ? now && num(g.now.T[r]) ? g.now.T[r] : pick(m.T, r) : null;
     const To = now && num(g.now.To) ? g.now.To : g.w.To[HH], flow = (e, a, b) => now && num(e.flow) ? e.flow : num(a) && num(b) ? (e.ua || 0) * (a - b) : 0;
     const pv = m.pv ? (now && g.now.flows && num(g.now.flows.solar) ? g.now.flows.solar / 1000 : m.pv[HH]) : 0, rest0 = m.rest && m.rest[NOW] > .02 ? clamp(m.rest[HH] / m.rest[NOW], .2, 5) : 1, low = Math.min(...g.rooms.map(r => r.fl)), T0r = g.rooms.map((_, r) => T(r));
@@ -226,13 +230,13 @@
       v.need = q.ctrl && t !== null ? Math.max(0, -(v.sun + v.int + v.wall + v.roof + v.vent + v.ground) + q.C * 1e6 * (m.T[r][Math.min(H, HH + 1)] - m.T[r][HH]) / HR) * (m.dem[r][HH] > .02 ? 1 : .35) : 0; return v; });
     // too much in one room and too little in another moved between them (an open door): only what the whole house has over is unexplained
     { const net = R.reduce((s, v) => s + v.odd, 0), same = R.reduce((s, v) => s + (v.odd * net > 0 ? Math.abs(v.odd) : 0), 0), f = same > 0 ? Math.abs(net) / same : 0; R.forEach(v => { v.odd = v.odd * net > 0 ? v.odd * f : 0; }); }
-    // the heat pump: what it draws, what it takes from the outside air, and what reaches the rooms
-    const cop = now && num(g.now.cop) && g.now.cop > 1 ? g.now.cop : m.cop && g.K.cop[HH] ? m.cop[HH] : null, water = !!(g.dhw && g.dhw.k[HH] && g.dhw.v[HH] > .5), sum = k => R.reduce((s, v) => s + v[k], 0), hp = { el: Math.max(0, el || 0) * 1000, cop, water: 0, pipe: 0, air: 0, q: 0, any: !!m.hp };
+    // the heat source: what it takes in, what a heat pump takes from the outside air or a boiler loses, and what reaches the rooms
+    const cop = !g.pump ? g.src.eta || 1 : now && num(g.now.cop) && g.now.cop > 1 ? g.now.cop : m.cop && g.K.cop[HH] ? m.cop[HH] : null, water = !!(g.dhw && g.dhw.k[HH] && g.dhw.v[HH] > .5), sum = k => R.reduce((s, v) => s + v[k], 0), hp = { el: Math.max(0, el || 0) * 1000, cop, water: 0, pipe: 0, air: 0, lost: 0, q: 0, any: !!m.hp };
     if (!now && hp.any) { const q = water ? 0 : hp.el > 60 ? hp.el * (cop || 3) : 0, n = sum("need"); R.forEach((v, r) => { v.rad = q * (n > 1 ? v.need / n : g.rooms[r].ctrl ? 1 / Math.max(1, g.rooms.filter(x => x.ctrl).length) : 0); }); }
     const given = sum("rad"); hp.q = hp.any && cop ? hp.el * cop : given;
     if (hp.any && cop) { if (hp.el < 60) hp.q = 0; if (given > hp.q) R.forEach(v => { const w = v.rad * (1 - hp.q / given); v.buf += w; v.rad -= w; }); else hp[water ? "water" : "pipe"] = hp.q - given;
       const left = sum("buf"), f = left > 0 ? Math.min(1, hp.pipe / left) : 0; if (f) { hp.pipe -= left * f; R.forEach(v => { v.rad += v.buf * f; v.buf *= 1 - f; }); } }      // radiators can give more than the heat pump makes: warm water from earlier
-    hp.air = hp.any ? Math.max(0, hp.q - hp.el) : 0;
+    if (hp.any) hp[g.pump ? "air" : "lost"] = Math.max(0, g.pump ? hp.q - hp.el : hp.el - hp.q);
     // between the rooms, and what stays behind
     const near = g.edges.map(e => { const w = flow(e, T0r[e.i], T0r[e.j]); R[e.i].near -= w; R[e.j].near += w; return { i: e.i, j: e.j, w }; });
     R.forEach(v => { v.store = -(v.rad + v.buf + v.sun + v.int + v.odd + v.wall + v.roof + v.vent + v.ground + v.near); });
@@ -240,7 +244,7 @@
     return { R, hp, near, tot, pv, sun: tot.sun.in };
   };
   // live.json: only what is true right now; the plan stays as it is
-  X.live = function (g, live) { const nv = (live || {}).now_values || {}, nz = nv.zones || {}; g.live = live;
+  X.live = function (g, live) { const nv = HM_DATA.live((live || {}).now_values) || {}, nz = nv.zones || {}; g.live = live;
     g.rooms.forEach((r, i) => { const q = nz[r.id] || nz[r.name]; if (q && num(q.t)) g.now.T[i] = q.t; if (q && num(q.sp)) g.now.sp[i] = q.sp; });
     if (num(nv.bat_soc) && g.cap) g.now.soc = nv.bat_soc / 100 * g.cap; if (num(nv.tank)) g.now.tank = nv.tank; if (num(nv.t_out)) g.now.To = nv.t_out; if (num(nv.cop)) g.now.cop = nv.cop; if (num(nv.hp_power_w)) g.now.hp = nv.hp_power_w / 1000; if (num(nv.price_live ?? nv.price)) g.now.price = nv.price_live ?? nv.price; if (live && live.energy) g.now.flows = live.energy.flows || g.now.flows; };
 })();

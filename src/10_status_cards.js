@@ -25,10 +25,11 @@
         (plan.state && plan.state !== "ok" ? this._chip({ waiting: this.T("waiting", "wacht"), error: this.T("error", "fout"),
           fallback: this.T("safety net", "vangnet"), baseline: this.T("normal schedule", "normaal schema") }[plan.state] || plan.state,
           plan.state === "error" ? "var(--error-color)" : "var(--warning-color)") : "");
+      const used = window.HM_DATA.burns ? (live.source || {}).in_w : live.hp_power_w;
       const bits = [
         live.t_out != null ? `${this.T("outside", "buiten")} ${this.n(live.t_out, 1)} °C` : null,
         live.price != null ? `${HM.cur(h)} ${this.n(live.price, 3)}/kWh` : null,
-        live.hp_power_w != null ? `${this.T("heat pump", "warmtepomp")} ${Math.round(live.hp_power_w)} W` : null,
+        used != null ? `${this.T("heat pump", "warmtepomp")} ${Math.round(used)} W` : null,
         (status.attributes.split || {}).running ? this.T("airco cooling", "airco koelt") : null,
         live.next_cycle_in_s != null ? `${this.T("next plan in", "volgend plan over")} ${Math.max(0, Math.round(live.next_cycle_in_s / 60))} min` : null,
       ].filter(Boolean).join(" · ");

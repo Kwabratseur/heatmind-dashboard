@@ -39,11 +39,12 @@
     host.appendChild(b);
   }
   document.readyState === "loading" ? addEventListener("DOMContentLoaded", addSwitch) : addSwitch();
-  if (LANG === "nl") { window.T = s => s; return; }
-  const tr = window.HM_makeTr(P, TPL);
+  // the texts are written for a heat pump: HM_DATA.swap names the heat source that really stands here (both languages)
+  const base = LANG === "nl" ? s => s : window.HM_makeTr(P, TPL), swap = s => window.HM_DATA ? window.HM_DATA.swap(s) : s;
+  const tr = s => swap(base(s));
   window.T = tr;
   const ATTRS = ["title", "aria-label", "placeholder"];
-  const done = new WeakMap();
+  let done = new WeakMap(), on = false;
   function walk(root) {
     if (!root) return;
     if (root.nodeType === 3) {
@@ -69,10 +70,12 @@
     finally { busy = false; }
   });
   function start() {
-    walk(document.body);
+    done = new WeakMap(); busy = true; walk(document.body); busy = false; mo.takeRecords();
+    document.title = tr(document.title); if (on) return; on = true;
     mo.observe(document.body, { childList: true, subtree: true, characterData: true });
-    document.title = tr(document.title);
   }
+  if (window.HM_DATA) window.HM_DATA.on(start);
+  if (LANG === "nl") return;      // Dutch texts stay as they are until another heat source turns up
   document.readyState === "loading" ? addEventListener("DOMContentLoaded", start) : start();
 })();
 
