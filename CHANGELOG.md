@@ -4,6 +4,13 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+## v1.28.0
+Goes with HeatMind 1.55.0 and moprecont 1.34.0; older versions keep working and show a heat pump as before.
+- **A house on gas, district heat or an electric boiler is shown as one.** House, Diorama, Control and the cards name and draw what stands there: a boiler with flame and flue, or the exchanger of district heating. No heat pump, compressor or COP ([#99](https://github.com/Kwabratseur/heatmind-dashboard/issues/99)). The tour and *Explain every field* use the same names.
+- **Fuel is a flow of its own** in the energy pictures, with its own price, and with the heat that leaves through the flue. It no longer counts as electricity.
+- **Every page and card reads the house in one place** (`www/house/huis_data.js`): one way to fetch the data, one description of the installation. They no longer guess what is there from the sensors that happen to exist.
+- Health names the forms of HeatMind 1.55 when a sensor is missing.
+
 ## v1.27.0
 Preparation for a game around the Diorama, a package of its own (heatmind-game). In Home Assistant nothing changes.
 - The Diorama can be the board of a page around it: `window.HM_BOARD` there chooses the views, says what they show, and fills the panel and the place of the time bar. Used by the game; without it nothing changes.

@@ -52,8 +52,8 @@
       const title = c.title != null ? c.title : T("Car charging", "Auto laden");
       if (!HM.st(h, HM.STATUS)) return this._missing(title);
       const ev = evAttr(h);
-      if (!ev || !ev.charge) return this._shell(title, "", "", `<div class="empty">${T("HeatMind does not charge a car yet (Options → Devices → Electric car: the charger's current entity).",
-        "HeatMind laadt nog geen auto (Opties → Apparaten → Elektrische auto: de stroom-entiteit van de laadpaal).")}</div>`);
+      if (!ev || !ev.charge) return this._shell(title, "", "", `<div class="empty">${T("HeatMind does not charge a car yet (Configure → Devices → Electric car: the charger's current entity).",
+        "HeatMind laadt nog geen auto (Configureren → Apparaten → Elektrische auto: de stroom-entiteit van de laadpaal).")}</div>`);
       const ch = ev.charge, st = e => (HM.st(h, e) || {}).state;
       const ctl = st(EVE.control) === "on", mode = st(EVE.mode) || ev.mode || "cheapest";
       const chips = this._chip(ev.connected ? (ch.amps_now > 0 ? T("charging", "laden") : T("plugged in", "ingeplugd")) : T("not plugged in", "niet ingeplugd"),

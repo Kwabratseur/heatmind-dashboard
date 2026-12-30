@@ -58,8 +58,8 @@
       const title = c.title != null ? c.title : this.T("Home battery", "Thuisbatterij");
       if (!HM.st(h, HM.STATUS)) return this._missing(title);
       const b = batAttr(h);
-      if (!b) return this._shell(title, "", "", `<div class="empty">${this.T("No home battery configured (Options → Energy: battery capacity and charge).",
-        "Geen thuisbatterij ingesteld (Opties → Energie: capaciteit en laadtoestand).")}</div>`);
+      if (!b) return this._shell(title, "", "", `<div class="empty">${this.T("No home battery configured (Configure → Energy: battery capacity and charge).",
+        "Geen thuisbatterij ingesteld (Configureren → Energie: capaciteit en laadtoestand).")}</div>`);
       const n = (v, d) => this.n(v, d), cur = HM.money;
       const MODE = { own_use: this.T("own use", "eigen verbruik"), bill: this.T("lower bill", "lagere rekening"), arbitrage: this.T("arbitrage", "handel") };
       const chips = this._chip(MODE[b.mode] || b.mode) + this._chip(b.control ? this.T("controlling", "stuurt") : this.T("plan only", "alleen plan"),

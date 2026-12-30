@@ -21,7 +21,7 @@
  */
 (function () {
   "use strict";
-  window.__heatmindDashV = "1.27.0";   // set by tools/release.sh; shown as "ingebed v…" and busts the iframe cache
+  window.__heatmindDashV = "1.28.0";   // set by tools/release.sh; shown as "ingebed v…" and busts the iframe cache
 
   const HM = window.HM = window.HM || {};
   const STATUS = "sensor.mpc_heating_status", PLAN = "sensor.mpc_heating_plan", ACTIVE = "switch.mpc_heating_active";
@@ -61,13 +61,13 @@
       `De HeatMind-integratie is te oud voor dit dashboard (dataformaat ${v}, nodig ${HM.API_MIN} of nieuwer). Werk de integratie bij (HACS).`);
     return null;
   };
-  HM.t = (hass, en, nl) => (HM.lang(hass) === "nl" && nl != null) ? nl : en;
+  HM.t = (hass, en, nl) => window.HM_DATA.swap((HM.lang(hass) === "nl" && nl != null) ? nl : en);
   // texts that come from the integration are Dutch: translated with the shared page table
   HM.tr = (hass, s) => {
     if (s == null) return "";
-    if (HM.lang(hass) === "nl") return String(s);
+    if (HM.lang(hass) === "nl") return window.HM_DATA.swap(String(s));
     if (!HM._tr) HM._tr = (window.HM_makeTr && window.HM_I18N) ? window.HM_makeTr(window.HM_I18N.P, window.HM_I18N.TPL) : (x => x);
-    return HM._tr(String(s));
+    return window.HM_DATA.swap(HM._tr(String(s)));
   };
   HM.locale = hass => HM.lang(hass) === "nl" ? "nl-NL" : ((hass && hass.locale && hass.locale.language) || "en-GB");
   HM.num = (hass, v, d = 1) => (v == null || v === "" || isNaN(Number(v))) ? "—"
@@ -134,8 +134,7 @@
     const c = HM._mpc;
     if (!force && c.data && Date.now() - c.t < 60000) return Promise.resolve(c.data);
     if (c.p) return c.p;
-    c.p = fetch("/local/house/mpc.json?t=" + Date.now(), { cache: "no-store" })
-      .then(r => r.ok ? r.json() : null).catch(() => null)
+    c.p = window.HM_DATA.get("mpc.json").then(window.HM_DATA.use).catch(() => null)
       .then(d => { c.p = null; if (d) { c.data = d; c.t = Date.now(); } return c.data; });
     return c.p;
   };
@@ -200,6 +199,7 @@
     setConfig(cfg) { this._config = Object.assign({}, cfg || {}); this._sig = null; this._soon(); }
     set hass(h) {
       this._hass = h;
+      { const s = (((h && h.states[STATUS]) || {}).attributes || {}).live, t = s && s.source && s.source.type; if (t && t !== window.HM_DATA.heat.type) window.HM_DATA.set({ type: t }); }      // the names of the heat source before mpc.json is in
       const sig = this._watch().map(e => { const s = h && h.states[e]; return s ? s.last_updated + s.state : "-"; }).join("|") + HM.lang(h);
       if (sig !== this._sig) { this._sig = sig; this._soon(); }
     }
