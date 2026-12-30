@@ -476,6 +476,40 @@ def test_overview_battery_card_and_energy_timeline(browser):
         shutil.rmtree(root, ignore_errors=True)
 
 
+BOUGHT = {"24": {"hours": 24, "price": .222, "uses": {
+    "heat_pump": {"kwh": 16.9, "bought_kwh": 16.1, "solar_kwh": .8, "battery_kwh": 9, "paid": .2, "ratio": .901, "moment": 1.08},
+    "car": {"kwh": 20, "bought_kwh": 20, "solar_kwh": 0, "battery_kwh": 0, "paid": .178, "ratio": .802, "moment": .802},
+    "rest": {"kwh": 1.2, "bought_kwh": 0, "solar_kwh": 1.2, "battery_kwh": 0, "paid": None, "ratio": None, "moment": 1.2},
+    "total": {"kwh": 38.1, "bought_kwh": 36.1, "solar_kwh": 2, "battery_kwh": 9, "paid": .188, "ratio": .847, "moment": .94}}}}
+BOUGHT["48"] = {**BOUGHT["24"], "hours": 48, "price": .25}
+
+
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_what_each_use_paid_against_the_average(browser, lang):
+    ctx, srv, root, frame, problems = _open(browser, "L5_battery", "mpc.html", lang)
+    try:
+        frame.wait_for_selector("#overview .flowcard", timeout=10000)
+        check = {"id": "price_timing", "status": "ok", "title": "Stroom ingekocht tegen 0.85× de gemiddelde prijs", "advice": "",
+                 "detail": "afgelopen 24 u, gemiddelde prijs € 0.222/kWh: warmtepomp 0.90×, auto 0.80×; 48 u: 0.88×"}
+        frame.evaluate("([b, c]) => { D.energy.bought = b; D.health = [...(D.health || []), c]; }", [BOUGHT, check])
+        for view, box in (("electric", "#elecflow .bought"), ("health", "#checks .bought")):
+            frame.evaluate("v => { ui.view = v; header(); render(); }", view)
+            table = frame.locator(box)
+            table.wait_for(timeout=5000)
+            rows = [r.inner_text().replace(",", ".") for r in table.locator("tbody tr").all()]
+            assert len(rows) == 4 and "0.90×" in rows[0] and "1.08×" in rows[0] and "–" in rows[2] and "0.85×" in rows[3], rows
+            assert frame.evaluate("s => { const w = document.querySelector(s + ' .tblwrap'); return w.scrollWidth <= w.clientWidth + 1; }", box)
+            assert ("household" if lang == "en" else "huishouden") in rows[2]
+            table.locator("button.chip").nth(1).click()
+            assert "250" in table.inner_text()
+            table.locator("button.chip").nth(0).click()
+        text = frame.locator("#checks li").last.inner_text()
+        assert ("average price € 0.222/kWh: heat pump 0.90×, car 0.80×; 48 h: 0.88×" if lang == "en" else check["detail"]) in text, text
+        assert not problems, problems
+    finally:
+        ctx.close(); srv.shutdown()
+
+
 def test_energy_flows_sankey_and_battery_plan_vs_done(browser):
     """L5 (HeatMind 1.40): the overview has a 'Power now' card with a Sankey right after the battery
     card; the Electric tab has the Sankey with now / today and the 48 h battery plan against what it

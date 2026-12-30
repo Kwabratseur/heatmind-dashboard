@@ -201,6 +201,7 @@
   .tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); margin-top: 6px; }
   .tbl th { text-align: right; font-weight: 400; color: var(--mute); padding: 5px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   .tbl th:first-child, .tbl td:first-child { text-align: left; }
+  .bought .tbl th { white-space: normal; vertical-align: bottom; } .bought .tbl th, .bought .tbl td { padding-left: 5px; padding-right: 5px; }
   .tbl td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tbl tr.act td { background: var(--raised); font-weight: 600; }
   .tbl tr[data-p] { cursor: pointer; }
@@ -944,6 +945,34 @@ function energyOverviewCard() {
     `<div style="flex:1;min-width:0">${sankeySvg(energyLinks(E, "now"), "kW", 1, true, true)}</div></div>`;
   $("#overview").append(c);
 }
+// what each use paid for its electricity against the average price (HeatMind 1.57): the battery and own solar power counted
+let boughtHours = "24";
+function boughtTable(into, note) {
+  const B = (D.energy || {}).bought;
+  if (!B || !B["24"]) return;
+  const T = window.T || (v => v), box = document.createElement("div"), draw = document.createElement("div");
+  const twice = B["48"] && B["48"].hours >= 36;
+  box.className = "bought";
+  const paint = () => {
+    const b = twice && B[boughtHours] || B["24"];
+    const times = v => v == null ? "–" : num(v, 2) + "×";
+    const rows = [["heat_pump", T("warmtepomp")], ["car", T("auto")], ["rest", T("huishouden")], ["total", T("totaal")]].filter(([u]) => b.uses[u]).map(([u, name]) => {
+      const x = b.uses[u], col = x.ratio == null ? "" : x.ratio <= 0.97 ? "price" : x.ratio > 1.03 ? "sp" : "";
+      return `<tr class="${u === "total" ? "act" : ""}"><td>${name}</td><td${col ? ` style="color:var(--${col})"` : ""}><b>${times(x.ratio)}</b></td><td>${times(x.moment)}</td>` +
+        `<td>${x.paid == null ? "–" : `${CUR()} ${num(x.paid, 3)}`}</td><td>${num(x.kwh, 1)} kWh</td></tr>`; });
+    draw.innerHTML = `<div class="tblwrap"><table class="tbl"><thead><tr><th>${T("Verbruik")}</th><th>${T("t.o.v. gemiddelde")}</th><th>${T("zonder accu en zon")}</th><th>${T("betaald per kWh")}</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table></div>` +
+      `<p class="note">${T("Gemiddelde prijs")}: ${CUR()} ${num(b.price, 3)}/kWh</p>`;
+  };
+  if (twice) chips(box, ["24", "48"], boughtHours, o => { boughtHours = o; paint(); return true; }, o => T(o === "24" ? "24 uur" : "48 uur"));
+  box.append(draw);
+  if (note) {
+    const p = document.createElement("p"); p.className = "note";
+    p.textContent = T("Onder 1× is goedkoper dan gemiddeld. Stroom uit de accu telt voor wat hij bij het laden kostte, met het verlies erbij. Eigen zonnestroom is niet gekocht en telt niet mee in de prijs.");
+    box.append(p);
+  }
+  paint();
+  into.append(box);
+}
 function renderEnergyFlows() {
   const T = window.T || (v => v), box = $("#elecflow");
   if (!box) return;
@@ -967,6 +996,11 @@ function renderEnergyFlows() {
     `<p class="note">${T("Nog niets gemeten vandaag.")}</p>`; };
   paint();
   box.append(sec);
+  if ((E.bought || {})["24"]) {
+    const paid = document.createElement("section"), hd = document.createElement("h2");
+    hd.textContent = T("Wat de stroom kostte"); paid.append(hd);
+    boughtTable(paid, true); box.append(paid);
+  }
   // the last 48 h per quarter in one chart: power on the left axis (uses stacked, battery as bars,
   // its plan dashed, the grid as a line), charge on the right axis (measured, planned, floor)
   const H = E.hist || {}, n = (H.t || []).length;
@@ -3434,6 +3468,8 @@ function renderHealth() {
         [...new Set(lv.next.map(healthWhere))].map(w => `<a class="setlink" href="/config/integrations/integration/mpc_heating" target="_top">${(window.T || (v => v))(w)} →</a>`).join(" · ") : ""}</div>`).join("");
   $("#checks").innerHTML = (D.health || []).map(h => `<li><span class="st ${h.status}"></span><div><b>${h.title}</b>
       ${h.detail ? `<small>${h.detail}</small>` : ""}${h.advice ? `<em>${h.advice}</em>` : ""}</div></li>`).join("") || "<li>Nog geen controles.</li>";
+  const paid = (D.health || []).findIndex(h => h.id === "price_timing");
+  if (paid >= 0) boughtTable($("#checks").children[paid].lastElementChild);
   renderEntSrc(lv);
   const plain = () => { const n = $("#anonNote"); if (n) n.textContent = $("#anonReport").checked ? "Kamers en entiteiten krijgen een nummer." : "Namen van kamers en entiteiten staan erin."; };
   $("#anonReport").onchange = plain; plain();
