@@ -988,4 +988,19 @@
     "mediaan {} W, 95 % {} W, max {} W; {} % van de tijd boven de grens van {} W (afgekapt)": "median {} W, 95 % {} W, max {} W; {} % of the time above the limit of {} W (cut off)",
     "{} heeft geen forecast-attribuut; de vooruitblik gebruikt het gemeten EV-patroon van afgelopen week.": "{} has no forecast attribute; the outlook uses the measured charging of last week.",
     "{} heeft geen forecast-attribuut; de vooruitblik ziet het EV-verbruik niet (ev_h = 0).": "{} has no forecast attribute; the outlook does not see what the car uses (ev_h = 0)."});
+  Object.assign(I.P, {
+    "Kopieer debugrapport": "Copy debug report",
+    "Anonimiseren": "Anonymise",
+    "Kamers en entiteiten krijgen een nummer.": "Rooms and entities get a number.",
+    "Namen van kamers en entiteiten staan erin.": "Names of rooms and entities are in it.",
+    "rapport maken…": "making the report…",
+    "Sluiten": "Close",
+    "Dit werkt alleen binnen het Home Assistant-dashboard.": "This only works inside the Home Assistant dashboard.",
+    "Het debugrapport komt met HeatMind 1.56. Werk HeatMind bij in HACS.": "The debug report comes with HeatMind 1.56. Update HeatMind in HACS.",
+    "HeatMind gaf geen rapport.": "HeatMind gave no report."});
+  Object.assign(I.P, {
+    "Doet HeatMind iets vreemds? Kopieer dan het debugrapport: daar staan ook je instellingen in en wat HeatMind de laatste 24 uur las, besloot en aanstuurde.": "Does HeatMind do something odd? Then copy the debug report: it also holds your settings and what HeatMind read, decided and sent in the last 24 hours.",
+    "PV-verwachting": "PV forecast", "Vrijgave-thermostaat": "Release thermostat", "EV-laadplan": "Car charging plan"});
+  Object.assign(I.TPL, {
+    "gekopieerd ({} tekens)": "copied ({} characters)"});
 })();

@@ -79,7 +79,8 @@ goals** additionally has the **EV charging section** with the 36 h plan (v1.14),
 headroom**, learned battery efficiency/capacity and the **export cap** at negative prices with its
 switch (v1.15), and an **incident banner** above the tabs for every open incident with the 14-day list
 on the Health tab (v1.14). The Health tab's "next level needs" links straight to the integration
-settings with the step to open (v1.16).
+settings with the step to open (v1.16). Below the sensors are two reports to copy, for help or for an issue: the
+diagnostic report and the **debug report** (v1.29), with a box to take the names of rooms and entities out of both.
 
 ### A ready-made dashboard
 

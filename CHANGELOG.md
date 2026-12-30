@@ -4,6 +4,14 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+## v1.29.0
+Goes with HeatMind 1.56.0 and moprecont 1.35.0.
+
+- Health tab: **Copy debug report**, with your settings, the state of every sensor and what HeatMind read, decided and sent in the last 24 hours. With an older HeatMind the button says which version it needs.
+- Health tab: **Anonymise**, ticked by default. Rooms and entities get a number in both reports; without the tick they keep their names. People are never in it.
+- Copying works in Safari too. Where the browser does not allow it (Home Assistant over http), the text is shown to copy by hand, and that box can now be closed.
+- Three sensor names on the Health tab were still Dutch on the English page.
+
 ## v1.28.0
 Goes with HeatMind 1.55.0 and moprecont 1.34.0; older versions keep working and show a heat pump as before.
 - **A house on gas, district heat or an electric boiler is shown as one.** House, Diorama, Control and the cards name and draw what stands there: a boiler with flame and flue, or the exchanger of district heating. No heat pump, compressor or COP ([#99](https://github.com/Kwabratseur/heatmind-dashboard/issues/99)). The tour and *Explain every field* use the same names.
