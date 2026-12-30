@@ -4,6 +4,11 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+## v1.30.0
+Goes with HeatMind 1.57.0 and moprecont 1.36.0.
+
+- **What the electricity cost**, on the Electric tab and with its check on the Health tab: what heat pump, car, household and all of them together paid per kWh against the average price, over 24 or 48 hours. Electricity from the battery counts for what it cost when it was charged; own solar power is not bought and stays out of it. Next to it is what it would have been without battery and sun.
+
 ## v1.29.0
 Goes with HeatMind 1.56.0 and moprecont 1.35.0.
 
