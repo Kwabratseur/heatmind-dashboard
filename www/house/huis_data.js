@@ -40,16 +40,17 @@
   function words(type) {
     const N = NAME[type]; if (!N) return null; const to = new Map(), fill = (s, w) => s.replace("{n}", w[0]).replace("{u}", w[1]).replace("{i}", w[2]).replace("{p}", w[3]);
     [[NL, N[0]], [EN, N[1]]].forEach(([list, w]) => list.forEach(([a, b]) => to.set(a.toLowerCase(), fill(b, w))));
+    const both = [["nl", N[0][3]], ["en", N[1][3]]];      // "compressor" is the same word in both languages
     if (type === "electric") for (const k of ["huis + warmtepomp", "house + heat pump", " − warmtepomp", " − heat pump", "(warmtepomp + ", "(heat pump + "]) to.set(k, k.replace("warmtepomp", N[0][0]).replace("heat pump", N[1][0]));
     if (type === "electric") to.set("a heat pump", "an electric boiler");
     if (type === "district") { to.set("een warmtepomp", "stadsverwarming"); to.set("a heat pump", "district heating"); to.set("the heat pump", "district heating"); }
     const keys = [...to.keys()].sort((a, b) => b.length - a.length);      // never inside the name of an entity
     const some = l => l.map(esc).join("|"), word = k => /^\p{L}/u.test(k);
-    return { to, re: new RegExp("(?:" + some(keys.filter(k => !word(k))) + "|(?<![\\p{L}\\d_.])(?:" + some(keys.filter(word)) + "))(?![\\w]*_)", "giu") };
+    return { to, both: Object.fromEntries(both), re: new RegExp("(?:" + some(keys.filter(k => !word(k))) + "|(?<![\\p{L}\\d_.])(?:" + some(keys.filter(word)) + "))(?![\\w]*_)", "giu") };
   }
   // the name must match whole words in Dutch compounds too ("warmtepomp-integratie"), so only what comes before is looked at
-  me.swap = s => !swaps || typeof s !== "string" || !/pump|warmtepomp|compressor|stroom|power|graad|degree/i.test(s) ? s
-    : s.replace(swaps.re, m => { const t = swaps.to.get(m.toLowerCase()); return t === undefined ? m : m.trim() && m.trim()[0] !== m.trim()[0].toLowerCase() ? up(t) : t; });
+  me.swap = (s, lang) => !swaps || typeof s !== "string" || !/pump|warmtepomp|compressor|stroom|power|graad|degree/i.test(s) ? s
+    : s.replace(swaps.re, m => { const k = m.toLowerCase(), t = k === "compressor" ? swaps.both[lang === "nl" || !lang && /^nl/.test(document.documentElement.lang) ? "nl" : "en"] : swaps.to.get(k); return t === undefined ? m : m.trim() && m.trim()[0] !== m.trim()[0].toLowerCase() ? up(t) : t; });
   me.word = (k, lang) => { const N = NAME[me.heat.type], i = lang === "nl" ? 0 : 1; return N ? N[i][k] : [["warmtepomp", "stroomverbruik", "stroom", "compressor"], ["heat pump", "power use", "power", "compressor"]][i][k]; };
   me.on = fn => { told.push(fn); };
   me.set = heat => { const h = { ...PUMP, carrier: { gas_boiler: "gas", district: "heat" }[(heat || {}).type] || "electricity", ...(heat || {}) }, other = h.type !== me.heat.type; me.heat = h; me.pump = h.type === "heat_pump"; me.burns = h.carrier !== "electricity"; if (other) { swaps = words(h.type); told.forEach(f => { try { f(); } catch (e) { console.error(e); } }); } };

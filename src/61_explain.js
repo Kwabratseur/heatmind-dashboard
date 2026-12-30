@@ -33,12 +33,13 @@
   const borrow = (page, from) => { (loans[page] = loans[page] || []).push(from); added++; };
   const T = doc => { const w = doc.defaultView, f = w && w.T; return typeof f === "function" ? f : v => v; };      // the page's own translator, so one Dutch label is enough
   function table(doc, page) {      // the rows of one page, ready to look things up
-    const lang = doc.documentElement.lang, mine = cache.get(doc) || cache.set(doc, {}).get(doc), old = mine[page]; if (old && old.lang === lang && old.added === added && old.heat === window.HM_DATA.heat.type) return old;
-    const lent = (loans[page] || []).flatMap(f => ROWS.filter(r => r.ents.length && (!r.P || r.P.includes(f)))).map(r => copy(r, page)), rows = ROWS.filter(r => loans[page] ? r.P && r.P.includes(page) : !r.P || r.P.includes(page)).concat(lent).sort((a, b) => (a.area ? 0 : 1) - (b.area ? 0 : 1)), names = new Map(), ents = new Map(), keys = new Map(), t = T(doc), sw = window.HM_DATA.swap, put1 = (m, k, r) => { const l = m.get(k); if (!l) m.set(k, [r]); else if (!l.includes(r)) l.push(r); };
+    const H = (doc.defaultView || window).HM_DATA || window.HM_DATA, heat = H && H.heat.type;      // the page knows best what heats this house
+    const lang = doc.documentElement.lang, mine = cache.get(doc) || cache.set(doc, {}).get(doc), old = mine[page]; if (old && old.lang === lang && old.added === added && old.heat === heat) return old;
+    const lent = (loans[page] || []).flatMap(f => ROWS.filter(r => r.ents.length && (!r.P || r.P.includes(f)))).map(r => copy(r, page)), rows = ROWS.filter(r => loans[page] ? r.P && r.P.includes(page) : !r.P || r.P.includes(page)).concat(lent).sort((a, b) => (a.area ? 0 : 1) - (b.area ? 0 : 1)), names = new Map(), ents = new Map(), keys = new Map(), t = T(doc), sw = H ? H.swap : v => v, put1 = (m, k, r) => { const l = m.get(k); if (!l) m.set(k, [r]); else if (!l.includes(r)) l.push(r); };
     for (const r of rows) { for (const n of r.names) for (const l of [n, t(n), sw(n), sw(t(n))]) put1(names, flat(l), r);      // what the page says instead of "heat pump" too
       const src = r.re0 = r.re0 || r.re; r.re = src.flatMap(x => { const other = sw(x.source); return other === x.source ? [x] : [x, new RegExp(other, "i")]; });
       for (const e of r.ents) put1(ents, e, r); for (const k of r.keys) put1(keys, k, r); }
-    const me = { page, lang, added, heat: window.HM_DATA.heat.type, rows, names, ents, keys, css: rows.filter(r => r.css.length), re: rows.filter(r => r.re.length), stars: rows.filter(r => r.ents.some(e => e.endsWith("*"))) }; return mine[page] = me;
+    const me = { page, lang, added, heat, rows, names, ents, keys, css: rows.filter(r => r.css.length), re: rows.filter(r => r.re.length), stars: rows.filter(r => r.ents.some(e => e.endsWith("*"))) }; return mine[page] = me;
   }
 
   // ---------- what is this element about?

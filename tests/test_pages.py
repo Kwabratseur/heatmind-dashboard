@@ -756,7 +756,7 @@ def test_a_house_without_a_heat_pump_never_shows_one(browser, profile, lang):
                     tabs.nth(i).click()
                     frame.wait_for_timeout(250)
                 text = _visible_text(frame)
-                seen += text.lower()
+                seen += text.lower() if page != "house_gen.html" else ""      # the labels of that drawing are English
                 bad |= {f"{page}#{i}: {line.strip()[:150]}" for line in text.split("\n") if OTHER_SOURCE.search(line)}
         finally:
             ctx.close()
@@ -764,6 +764,7 @@ def test_a_house_without_a_heat_pump_never_shows_one(browser, profile, lang):
             shutil.rmtree(root, ignore_errors=True)
     assert not bad, "\n".join(sorted(bad))
     assert SOURCES[profile][lang] in seen
+    assert not re.search({"nl": r"\bburner\b|gas boiler|district heating", "en": r"\bbrander\b|cv-ketel|stadsverwarming"}[lang], seen), "the other language"
 
 
 def test_the_names_of_another_heat_source(browser):
@@ -777,6 +778,8 @@ def test_the_names_of_another_heat_source(browser):
         pg.evaluate("HM_DATA.set({ type: 'gas_boiler' })")
         assert swap("De warmtepomp draait. Warmtepomp elektrisch") == "De cv-ketel draait. Gasverbruik cv-ketel"
         assert swap("Heat pump: the compressor starts") == "Gas boiler: the starts"
+        pg.evaluate("document.documentElement.lang = 'nl'")
+        assert swap("De compressor start") == "De brander start"
         assert swap("sensor.warmtepomp_vermogen en heat_pump>battery") == "sensor.warmtepomp_vermogen en heat_pump>battery"
         nv = pg.evaluate("HM_DATA.live({ hp_power_w: 60, P: 60, cop: 1, source: { in_w: 5400, heat_w: 5000 } })")
         assert (nv["P"], nv["P_el"], nv["cop"]) == (5400, 60, None)

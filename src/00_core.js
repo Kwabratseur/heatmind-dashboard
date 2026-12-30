@@ -61,13 +61,13 @@
       `De HeatMind-integratie is te oud voor dit dashboard (dataformaat ${v}, nodig ${HM.API_MIN} of nieuwer). Werk de integratie bij (HACS).`);
     return null;
   };
-  HM.t = (hass, en, nl) => window.HM_DATA.swap((HM.lang(hass) === "nl" && nl != null) ? nl : en);
+  HM.t = (hass, en, nl) => window.HM_DATA.swap((HM.lang(hass) === "nl" && nl != null) ? nl : en, HM.lang(hass));
   // texts that come from the integration are Dutch: translated with the shared page table
   HM.tr = (hass, s) => {
     if (s == null) return "";
-    if (HM.lang(hass) === "nl") return window.HM_DATA.swap(String(s));
+    if (HM.lang(hass) === "nl") return window.HM_DATA.swap(String(s), "nl");
     if (!HM._tr) HM._tr = (window.HM_makeTr && window.HM_I18N) ? window.HM_makeTr(window.HM_I18N.P, window.HM_I18N.TPL) : (x => x);
-    return window.HM_DATA.swap(HM._tr(String(s)));
+    return window.HM_DATA.swap(HM._tr(String(s)), "en");
   };
   HM.locale = hass => HM.lang(hass) === "nl" ? "nl-NL" : ((hass && hass.locale && hass.locale.language) || "en-GB");
   HM.num = (hass, v, d = 1) => (v == null || v === "" || isNaN(Number(v))) ? "—"

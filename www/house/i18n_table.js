@@ -968,5 +968,8 @@
     "Controleer de fan-entiteit in de instellingen van HeatMind.": "Check the fan entity in the settings of HeatMind.",
     "Controleer de binary_sensor in de instellingen van HeatMind.": "Check the binary_sensor in the settings of HeatMind.",
     "Controleer de entiteit in de instellingen van HeatMind.": "Check the entity in the settings of HeatMind.",
+    "HeatMind gaat uit van een warmtepomp, maar er is geen sensor van ingesteld": "HeatMind assumes a heat pump, but none of its sensors is set",
+    "De warmte is nu een schatting uit de thermostaten.": "The heat is now an estimate from the thermostats.",
+    "Heb je een cv-ketel, stadsverwarming of elektrische ketel? Kies die bij Configureren → Verwarming en tapwater.": "Do you have a gas boiler, district heating or an electric boiler? Choose it under Configure → Heating and hot water.",
     "In te stellen per gebruik (ruimte / tapwater) bij Configureren → Verwarming en tapwater.": "Set per use (rooms / hot water) under Configure → Heating and hot water."});
 })();
