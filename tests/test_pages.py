@@ -404,7 +404,9 @@ def test_electric_goals_tab_shows_plan_why_and_tradeoff(browser):
                                  has_text="Energie per uur" if lang == "nl" else "Energy per hour").inner_text()
             for w in ("washer", "dryer", "dishwasher", "auto" if lang == "nl" else "car"):
                 assert w in etxt, (lang, w, etxt[:400])
-            assert frame.locator(".topt").count() == 15
+            with open(os.path.join(FIX, "L5_battery", "mpc.json"), encoding="utf-8") as fh:
+                choices = json.load(fh)["battery"]["tradeoff"]["points"]
+            assert frame.locator(".topt").count() == len(choices) >= 15
             m = BAD_TEXT.search(txt)
             assert not m, txt[max(0, m.start() - 80):m.end() + 40]
             assert not problems, problems

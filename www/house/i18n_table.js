@@ -615,6 +615,7 @@
 "Vaak: zones liggen ver onder hun voorkeur (opwarmen), of het model onderschat de warmteafgifte.": "Often: zones are far below their preference (heating up), or the model underestimates the heat output.",
 "Ventilator niet beschikbaar": "Fan not available",
 "Vergelijk de planning met de meting; controleer zonwering/ventilatie en handmatige overrides.": "Compare the plan with the measurement; check blinds/ventilation and manual overrides.",
+"Voeg de Solcast-dagsensoren toe onder Opties -> Geavanceerd (solcast_days).": "Add the Solcast day sensors under Configure → Energy → Solar panels (solcast_days).",
 "Voeg de Solcast-dagsensoren toe bij Configureren → Energie → Zonnepanelen (solcast_days).": "Add the Solcast day sensors under Configure → Energy → Solar panels (solcast_days).",
 "Voorspelfout wordt nog opgebouwd": "Prediction error is still being built up",
 "Vul kamers en t_out in via de integratie-opties.": "Fill in rooms and t_out in the integration options.",
@@ -972,4 +973,19 @@
     "De warmte is nu een schatting uit de thermostaten.": "The heat is now an estimate from the thermostats.",
     "Heb je een cv-ketel, stadsverwarming of elektrische ketel? Kies die bij Configureren → Verwarming en tapwater.": "Do you have a gas boiler, district heating or an electric boiler? Choose it under Configure → Heating and hot water.",
     "In te stellen per gebruik (ruimte / tapwater) bij Configureren → Verwarming en tapwater.": "Set per use (rooms / hot water) under Configure → Heating and hot water."});
+  Object.assign(I.P, {
+    "geen plan-sensor ingesteld; de vooruitblik gebruikt het gemeten EV-patroon van afgelopen week.": "no plan sensor set; the outlook uses the measured charging of last week.",
+    "geen plan-sensor ingesteld; de vooruitblik ziet het EV-verbruik niet (ev_h = 0).": "no plan sensor set; the outlook does not see what the car uses (ev_h = 0)."});
+  Object.assign(I.TPL, {
+    "{} heeft geen getal.": "{} has no number.",
+    "{} bedieningsentiteiten ontbreken: {}": "{} control entities are missing: {}",
+    "Kwartiercyclus duurt {} s": "The quarter-hour cycle takes {} s",
+    "{} varianten, {} s": "{} variants, {} s",
+    "Doucheruimte: constante warmte {} W": "Shower room: constant heat {} W",
+    "{}: validatie {} K": "{}: validation {} K",
+    "laatste: validatie {} K tegen huidig {} K": "last one: validation {} K against {} K now",
+    "mediaan {} W, 95 % {} W": "median {} W, 95 % {} W",
+    "mediaan {} W, 95 % {} W, max {} W; {} % van de tijd boven de grens van {} W (afgekapt)": "median {} W, 95 % {} W, max {} W; {} % of the time above the limit of {} W (cut off)",
+    "{} heeft geen forecast-attribuut; de vooruitblik gebruikt het gemeten EV-patroon van afgelopen week.": "{} has no forecast attribute; the outlook uses the measured charging of last week.",
+    "{} heeft geen forecast-attribuut; de vooruitblik ziet het EV-verbruik niet (ev_h = 0).": "{} has no forecast attribute; the outlook does not see what the car uses (ev_h = 0)."});
 })();
