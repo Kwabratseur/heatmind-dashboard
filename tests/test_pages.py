@@ -739,6 +739,53 @@ def test_health_next_level_links_to_the_settings(browser):
         shutil.rmtree(root, ignore_errors=True)
 
 
+@pytest.mark.parametrize("lang", ["nl", "en"])
+def test_reports_to_copy_with_and_without_names(browser, lang):
+    """Health: two reports for the clipboard and one box that takes the names out of both."""
+    ctx, srv, root, frame, problems = _tab(browser, "L5_battery", lang, ("Gezondheid", "Health"))
+    try:
+        frame.evaluate("""() => {
+          const p = parent; p.ws = []; p.got = null; p.fail = null;
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async t => { p.got = t; } } });
+          p.document.querySelector("home-assistant").hass.callWS = m => { p.ws.push(m); return p.fail ? Promise.reject(p.fail) : Promise.resolve({ response: { a: { text: "the log" } } }); };
+        }""")
+        def copied(button):
+            frame.evaluate("() => { parent.got = null; }")
+            frame.locator(button).click()
+            frame.wait_for_function("b => !document.querySelector(b).dataset.busy", arg=button)
+            frame.wait_for_timeout(200)
+            return frame.page.evaluate("() => window.got"), frame.locator("#copied").text_content()
+        with open(os.path.join(FIX, "L5_battery", "mpc.json"), encoding="utf-8") as fh:
+            data = json.load(fh)
+        rooms = [r["name"] for r in data["zones"] + data["uncontrolled"]]
+        ids = {e["entity"] for e in data["report"]["entities"] if e.get("entity") and "mpc_heating" not in e["entity"]}
+        assert frame.locator("#anonReport").is_checked(), "safe to share unless you say otherwise"
+        text, said = copied("#copyReport")
+        assert not [n for n in rooms if n.lower() in text.lower()] and not [e for e in ids if e in text] and "Room 1" in text
+        assert said == {"nl": f"gekopieerd ({len(text)} tekens)", "en": f"copied ({len(text)} characters)"}[lang]
+        assert copied("#copyDebug")[0] == "the log"
+        frame.locator("label.tick").click()
+        assert {"nl": "Namen van kamers", "en": "Names of rooms"}[lang] in frame.locator("#anonNote").text_content()
+        text, _ = copied("#copyReport")
+        assert [n for n in rooms if n in text] and [e for e in ids if e in text]
+        copied("#copyDebug")
+        assert frame.page.evaluate("() => window.ws") == [
+            {"type": "call_service", "domain": "mpc_heating", "service": "debug_report", "service_data": {"anonymise": a}, "return_response": True} for a in (True, False)]
+        frame.evaluate("() => { parent.fail = { code: 'not_found', message: 'Service mpc_heating.debug_report not found.' }; }")
+        assert "HeatMind 1.56" in copied("#copyDebug")[1]
+        # without a clipboard (Home Assistant over http) the text is shown, and it can be closed again
+        frame.evaluate("""() => { parent.fail = null; Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }); document.execCommand = () => false; }""")
+        copied("#copyDebug")
+        assert frame.locator("#copyBox textarea").input_value() == "the log"
+        frame.locator("#copyBox button").click()
+        assert frame.locator("#copyBox").count() == 0
+        assert not problems, problems
+    finally:
+        ctx.close()
+        srv.shutdown()
+        shutil.rmtree(root, ignore_errors=True)
+
+
 OTHER_SOURCE = re.compile(r"warmtepomp|heat.?pump|compressor|\bCOP\b|carnot|monoblock", re.I)
 SOURCES = {"L2_gas": {"nl": "cv-ketel", "en": "gas boiler"}, "L5_district": {"nl": "stadsverwarming", "en": "district heating"}}
 
