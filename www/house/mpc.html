@@ -3323,6 +3323,16 @@ function renderHeatExtra() {
     t.innerHTML = `<table class="tbl"><thead><tr><th>${T("Ruimte")}</th><th>${T("voelt t.o.v. lucht")}</th><th>RV</th><th>${T("setpoint → lucht")}</th></tr></thead><tbody>${rows}</tbody></table>`;
     hb.append(t);
   }
+  const US = D.usual;                                 // moprecont 1.38: days without the optimiser, to measure what it saves
+  if (US && helperControl(hb, "switch.mpc_heating_usual_control", T("Gewone regeling (om te vergelijken)"),
+    T("Het huis wordt verwarmd zoals zonder slimme regeling, om te meten wat HeatMind bespaart."))) {
+    const day = d => new Date(d + "T12:00").toLocaleDateString(LOC(), { day: "numeric", month: "short" });
+    const today = new Date().toLocaleDateString("sv"), next = US.days.filter(d => d >= today);
+    const q = document.createElement("p"); q.className = "note"; q.dataset.usual = "";
+    q.textContent = `${T("Deze maand")}: ${num(US.used_days, 1)} ${T("van")} ${num(US.max_days, 0)} ${T("dagen")}` +
+      (next.length ? ` · ${T("gepland")}: ${next.slice(0, 6).map(day).join(", ")}${next.length > 6 ? " …" : ""}` : "");
+    hb.append(q);
+  }
   if (CC && CC.points) {
     const sec = document.createElement("section");
     const mx = Math.max(...CC.points.map(q => Math.abs(q.week_eur)), 0.01);

@@ -4,6 +4,11 @@ Per minor version; numbers are pull requests. The dashboard checks the integrati
 (`api` on `sensor.mpc_heating_status` and in mpc.json): it understands 1–2 and shows a warning
 outside that range.
 
+## v1.31.0
+Goes with HeatMind 1.58.0 and moprecont 1.38.0.
+
+- Control page: the switch **Usual control (to compare)**, with the days used this month and the days that are planned. On those days the house is heated as without the optimiser, so you can measure what it saves.
+
 ## v1.30.0
 Goes with HeatMind 1.57.0 and moprecont 1.36.0.
 

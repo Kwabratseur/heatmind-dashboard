@@ -4,6 +4,7 @@
   const P = {
     // heating stage 4 / dashboard stage 5
     "Aanvoer, gevoel en kosten": "Supply, felt comfort and cost", "Laagste aanvoertemperatuur": "Lowest supply temperature",
+    "Deze maand": "This month", "gepland": "planned", "Gewone regeling (om te vergelijken)": "Usual control (to compare)", "Het huis wordt verwarmd zoals zonder slimme regeling, om te meten wat HeatMind bespaart.": "The house is heated as without the optimiser, to measure what HeatMind saves.",
     "De aanvoer volgt de kamer die het meeste nodig heeft (geleerd uit je eigen huis), nooit boven de stooklijn.":
       "The supply follows the room that needs the most (learned from your own house), never above the heating curve.",
     "Leidende kamer": "Leading room", "nodig nu": "needed now", "stooklijn": "heating curve", "basis": "baseline",

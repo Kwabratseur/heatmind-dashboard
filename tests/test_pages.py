@@ -718,9 +718,11 @@ def test_heating_goals_supply_felt_and_comfort_cost(browser):
     if "L5_battery" not in PROFILES:
         pytest.skip("no L5 fixture")
     for lang, names, words in (("en", ("Thermal goals",), ["Lowest supply temperature", "Leading room", "Felt temperature",
-                                                        "feels vs. air", "What comfort costs", "evenings only"]),
+                                                        "feels vs. air", "What comfort costs", "evenings only",
+                                                        "Usual control (to compare)", "This month: 2.0 of 6 days · planned: 14 Jan, 15 Jan"]),
                                ("nl", ("Doelen warmte",), ["Laagste aanvoertemperatuur", "Leidende kamer", "Gevoelstemperatuur",
-                                                          "voelt t.o.v. lucht", "Wat comfort kost", "alleen 's avonds"])):
+                                                          "voelt t.o.v. lucht", "Wat comfort kost", "alleen 's avonds",
+                                                          "Gewone regeling (om te vergelijken)", "Deze maand: 2,0 van 6 dagen · gepland: 14 jan, 15 jan"])):
         ctx, srv, root, frame, problems = _tab(browser, "L5_battery", lang, names)
         try:
             txt = frame.locator("#heatextra").inner_text()
